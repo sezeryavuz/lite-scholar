@@ -187,7 +187,7 @@ families, retained files, changed authority and an uncovered fifth page.
 | [TR Dizin](https://development.trdizin.gov.tr/) | Use explicit `relevance-DESC` ordering, limit 50 and one-based page numbers. The authored envelope does not establish live field names or retention rights. |
 | [Europe PMC](https://europepmc.org/RestfulWebService) and [DOAJ](https://doaj.org/docs/oai-pmh/) | Keep the Europe PMC source with its ID. Use a cursor or an [OAI resumption token](https://www.openarchives.org/OAI/openarchivesprotocol.html) only in the corresponding template. |
 | [GitHub](https://docs.github.com/en/rest/search/search) and [Stack Exchange](https://api.stackexchange.com/docs/wrapper) | Require the completeness flag and count for GitHub searches. An issue must match the selected repository. Reject drafts and pull requests. Scope question IDs by site and respect `has_more`. |
-| [OpenML](https://docs.openml.org/reference/datasets/) and [OpenAIRE Graph](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/) | Reconstruct offsets from the row limit. Graph v4 uses `page_size` in requests and `pageSize` in the response header. A mismatched page or conflicting DOI is invalid. |
+| [OpenML](https://docs.openml.org/reference/datasets/) and [OpenAIRE Graph](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/) | Reconstruct offsets from the row limit. Graph v4 uses `page_size` in requests and `pageSize` in the response header. Keep numbered and cursor modes separate. A mismatched page or conflicting DOI is invalid. |
 
 ### Checking a preprint
 
@@ -393,6 +393,41 @@ No data, models, files or runs are fetched. Public quota, maximum depth,
 applicable [terms](https://www.openml.org/terms) and attribution still need
 independent review before use.
 
+### Inspecting a grouped research product
+
+In **Simulate discovery**, select only **openaire**. Check the publication
+years in the preview. Open **Outdoor shade measurements**, then **Graph
+product and copies**. The graph groups a 2024 preprint and a 2026 journal
+copy. The reported year stays 2024. The collection timestamp and the two
+copy dates have separate fields. Use an independently permitted copy before
+citing any text.
+
+The [v4 selector](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/select/)
+asks for titles, graph IDs, authors, product type, PIDs, language, dates,
+origins and instances. Keep the returned [product](https://graph.openaire.eu/docs/data-model/entities/research-product/)
+distinct from its individual copies. The parser accepts a small set of
+[filters](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/filter-syntax/)
+and rejects conflicting identifiers. It projects only bounded metadata
+and inert HTTPS pointers. A reported location confers no rights. The
+[service terms](https://graph.openaire.eu/docs/apis/terms/) specify CC BY
+credit and up to 60 anonymous requests per hour. The installation simulation
+uses a slower 120-second interval, no contact or registration and no network.
+
+The [paging rules](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/sorting-and-paging/)
+allow numbered results through 10,000 or a cursor starting with `*`.
+The local checks follow at most four 50-result pages. The walkthrough
+previews only the requested initial pages. A repeated or absent cursor
+can indicate exhaustion only when counts agree. The calendar overlaps
+the preceding two years and the current publication year. It can miss a
+late item outside that range and cannot narrow publication to exact days.
+
+Manual refresh checks the original DOI first. A second start cannot fit in
+the discovery window. Inspect the gap, wait for the allowance shown in
+Providers and resume the missing search. The [controlled replay](../internal/provider/openaire_test.go)
+advances the clock, preserves the lookup and finds a Turkish deposit. Source
+credit travels with the redacted export. Real eligibility, wire format,
+per-item rights and service availability still need review.
+
 ### Checking a directory
 
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
@@ -417,7 +452,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Dataset|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Dataset|GraphProduct|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

@@ -335,6 +335,7 @@ async function inspect(h,jump,evidenceID,target){
   if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
   depositDetails(out,h)
+  productDetails(out,h)
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
   if(events.issues.some(v=>v.edition===m.id)) {
     out.append(el('p','Citation check pending. Quotations and dependent findings for this edition are unavailable.','warning'),button('Inspect citation issue',showCitationIssues))

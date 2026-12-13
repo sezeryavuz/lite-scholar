@@ -51,6 +51,9 @@ func numbered(p *Page, q Query, value any) error {
 }
 
 func pageDetails(p *Page, q Query, m obj, size int) error {
+	if q.Provider == "openaire" {
+		return productPage(p, q, m, size)
+	}
 	if q.Op == "resolve" || q.Op == "locate" {
 		return nil
 	}
@@ -159,15 +162,6 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 		} else {
 			p.Status, p.Warning = "partial", "missing Europe PMC hit count"
 		}
-	case "openaire":
-		h := dict(m["header"])
-		if !expectedCount(h, "page", q.Page+1) || !expectedCount(h, "pageSize", pageSize(q)) {
-			return library.Conflict
-		}
-		if h == nil || h["page"] == nil || h["pageSize"] == nil {
-			return library.Invalid
-		}
-		return numbered(p, q, h["numFound"])
 	case "openml":
 		if full {
 			p.Next = next

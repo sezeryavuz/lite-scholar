@@ -27,6 +27,10 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 		q.ID = "10.0000/plot-a"
 	case "unpaywall":
 		q.Terms, q.ID = "", "10.0000/plot-a"
+	case "openaire":
+		if op == "resolve" {
+			q.Terms, q.ID = "", "10.0000/outdoor-16"
+		}
 	case "datacite":
 		if op == "resolve" {
 			q.Terms, q.ID = "", "10.0000/sensor.2"

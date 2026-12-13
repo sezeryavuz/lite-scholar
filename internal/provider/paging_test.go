@@ -47,6 +47,7 @@ func pageCase(t *testing.T, q Query) []byte {
 		case "stack":
 			row["question_id"] = id
 		case "openaire":
+			row["id"] = fmt.Sprintf("demo::product-%d", id)
 			row["type"] = "dataset"
 			row["mainTitle"] = "Noon readings"
 			row["pids"] = []any{obj{"scheme": "doi", "value": doi}}

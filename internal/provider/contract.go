@@ -88,13 +88,13 @@ func Follow(t Template, next string) (Template, error) {
 	switch q.Provider {
 	case "crossref", "crossref_polite", "europepmc", "doaj":
 		q.Cursor = next
-	case "datacite":
+	case "datacite", "openaire":
 		if q.Cursor != "" {
 			q.Cursor = next
 		} else if next != string(library.JSON(q.Page)) {
 			return Template{}, library.Invalid
 		}
-	case "hn_search", "openalex", "arxiv", "pubmed", "zenodo", "trdizin", "github", "stack", "openaire", "openml":
+	case "hn_search", "openalex", "arxiv", "pubmed", "zenodo", "trdizin", "github", "stack", "openml":
 		if next != string(library.JSON(q.Page)) {
 			return Template{}, library.Invalid
 		}

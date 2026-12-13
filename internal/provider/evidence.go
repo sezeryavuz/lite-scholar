@@ -124,7 +124,7 @@ func review(p Profile) ReviewNotes {
 	case "doaj":
 		source("article metadata", "multilingual", "OAI-PMH Dublin Core · catalogue date and resumption token, then local title match", "https://www.openarchives.org/OAI/openarchivesprotocol.html", "https://doaj.org/terms/", "https://blog.doaj.org/2026/03/03/doajs-new-premium-metadata-services/")
 	case "openaire":
-		source("research products", "multilingual", "Graph v4 search with numbered pages", "https://graph.openaire.eu/docs/apis/graph-api-v4/quickstart/")
+		source("research products", "multilingual", "Graph v4 · type, publication years or exact DOI · numbered pages or bounded cursor", "https://graph.openaire.eu/docs/apis/graph-api-v4/quickstart/", "https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/sorting-and-paging/", "https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/select/", "https://graph.openaire.eu/docs/data-model/entities/research-product/")
 		n.Attribution = "OpenAIRE Graph, source repository and applicable CC BY credit"
 	case "oai":
 		source("repository records", "institution specific", "no institution or set authorized")

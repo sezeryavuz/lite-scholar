@@ -15,6 +15,10 @@ func routeKey(t Template) (string, string) {
 			basis = "latest"
 		case q.From != "" && q.Provider == "hn_search":
 			basis = "creation"
+		case q.Provider == "openaire":
+			// Only publication years are exposed. A completed page does not
+			// establish a daily watermark or rule out a late index event.
+			basis = "sample"
 		case q.From != "" && q.Op == "search":
 			basis = "publication"
 		default:
@@ -69,6 +73,10 @@ func (sc Scenario) rolling(templates []Template) ([]Template, error) {
 					q.From = prev.AddDate(0, 0, -2).Format(time.DateOnly)
 				}
 			}
+		case "openaire":
+			// Two previous publication years plus the last closed UTC day.
+			// The API can only filter by year. Do not claim an index watermark.
+			q.From = upper.AddDate(-2, 0, 0).Format("2006") + "-01-01"
 		case "openalex":
 			q.Clock = "publication"
 			backup := q

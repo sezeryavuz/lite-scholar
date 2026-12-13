@@ -71,7 +71,7 @@ func sourceRole(p Profile) (lane, purpose, paging string) {
 	case "zenodo":
 		return "research", "Deposited datasets and software", "numbered pages"
 	case "openaire":
-		return "research", "Repository research outputs", "numbered pages"
+		return "research", "Repository research outputs", "numbered pages or bounded cursor"
 	case "hn_search":
 		return "discussion", "Topic leads in public discussion", "two pages per story or comment query"
 	case "stack":
@@ -136,7 +136,7 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			return
 		}
 		switch p.ID {
-		case "openalex", "crossref", "datacite", "pmc_id", "trdizin":
+		case "openalex", "crossref", "datacite", "pmc_id", "trdizin", "openaire":
 			o.Operation = "resolve"
 		case "unpaywall":
 			o.Operation = "locate"
@@ -231,7 +231,7 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			if s.PublicationDays && (p.ID == "openalex" || p.ID == "crossref") {
 				shape.Date = "publication · inclusive days"
 			}
-			if s.PublicationDays && p.ID == "trdizin" {
+			if s.PublicationDays && (p.ID == "trdizin" || p.ID == "openaire") {
 				shape.Date = "publication · inclusive years"
 			}
 			if s.EventDays && p.ID == "hn_search" {

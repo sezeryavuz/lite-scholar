@@ -32,7 +32,7 @@ stack	api.stackexchange.com	/2.3/search/advanced	search	anonymous	link	site and 
 discourse	manual	/	feed	anonymous	link	topic link	activity	6h minimum, 100 entries, 1 MiB	github	https://meta.discourse.org/t/finding-discourse-rss-feeds/264134	Named public instance required
 openml	www.openml.org	/api/v1/json/data/list	search resolve	anonymous	facts	ID name status version upload date tag license creator and paper link	upload	unknown quota and depth	datacite	https://www.openml.org/terms	CC BY attribution and per-record license check pending · no files or runs
 doaj	doaj.org	/oai.article	pages	anonymous	open	ID article journal language ISSN DOI datestamp	datestamp	free lag up to 30 days	crossref	https://doaj.org/docs/oai-pmh/	REST unverified, exclude freshness claims
-openaire	api.openaire.eu	/graph/v4/research-products	search	anonymous	open	graph ID title type DOI	publication	60/hour, 10000 offset	datacite	https://graph.openaire.eu/docs/apis/terms/	CC BY attribution
+openaire	api.openaire.eu	/graph/v4/research-products	search resolve	anonymous	open	graph ID title type DOI authors repository instances publication and collection dates	publication	60/hour, 10000 offset, opaque cursor	datacite	https://graph.openaire.eu/docs/apis/terms/	CC BY source credit, copy rights separate
 oai	manual	/	pages resolve	unknown	link	repository ID and link	datestamp	unknown	openaire	https://www.openarchives.org/OAI/openarchivesprotocol.html	Institution and set rights pending
 ntrs	ntrs.nasa.gov	/citations/search	search	unknown	blocked	none	publication	unknown	nasa	https://ntrs.nasa.gov/api/openapi/	Public distribution, parameters and cost unverified
 neurips	neurips.cc	/	link	unknown	link	manual link	publication	manual	crossref	https://neurips.cc/	Feed not verified

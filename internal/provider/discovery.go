@@ -123,7 +123,12 @@ func (sc Scenario) Preview() ([]Template, error) {
 			// A dataset name and tag stay identical across query languages.
 			out = append(out, mustTemplate(Query{Provider: id, Op: "search", Terms: "Canopy-demo", Tag: "canopy"}))
 			continue
-		case "openaire", "stack":
+		case "openaire":
+			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) && !sc.Scheduled {
+				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "10.0000/outdoor-16"}))
+			}
+			q.From, q.To = "2024-01-01", "2026-12-10"
+		case "stack":
 		case "europepmc":
 			out = append(out, literaturePlan(sc.Bilingual, sc.Base != "" && (!sc.Resume || sc.rechecks[id]))...)
 			continue
@@ -313,6 +318,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if item.Product != nil {
+			keepProduct(&meta, item)
+		}
 		if item.Dataset != nil {
 			keepDataset(&meta, item)
 		}
@@ -479,6 +487,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if item.Product != nil {
+		productFields(&o, item)
+	}
 	if item.Deposit != nil {
 		depositFields(&o, q, item)
 	}
@@ -546,6 +557,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		}
 		if item.Deposit != nil {
 			depositAssertion(&a, k, q, item)
+		}
+		if item.Product != nil {
+			productAssertion(&a, k, item)
 		}
 		if item.Dataset != nil {
 			mlAssertion(&a, k, q, item)

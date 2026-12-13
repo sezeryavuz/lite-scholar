@@ -102,6 +102,9 @@ func TestOptionsBoundary(t *testing.T) {
 	q.Mode = "identifier"
 	q.Query = "doi:10.0000/CanaryIdentifier"
 	x = review(q)
+	if x["openaire"].Default || x["openaire"].Operation != "resolve" || len(x["openaire"].Shapes) != 1 || !slices.Contains(x["openaire"].Shapes[0].Fields, "filter") {
+		t.Fatal("graph product resolution")
+	}
 	if !x["crossref"].Default || x["openalex"].Operation != "resolve" || len(x["openalex"].Shapes) != 1 || x["openalex"].Shapes[0].Query != "DOI only" || x["hn_search"].Excluded == "" || x["pmc"].Excluded == "" || x["unpaywall"].Operation != "locate" {
 		t.Fatal("DOI resolution")
 	}

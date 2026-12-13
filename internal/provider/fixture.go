@@ -201,7 +201,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "doaj.org":
 			body = directoryFixture(r, f)
 		case "api.openaire.eu":
-			body = `{"header":{"numFound":1,"page":1,"pageSize":50},"results":[{"id":"ex16","type":"publication","pids":[{"scheme":"doi","value":"10.0000/outdoor-16"}],"mainTitle":"Outdoor shade measurements","publicationDate":"2026-06-01"}]}`
+			body = productFixture(r.URL.Query().Get("filter"), f.Refresh)
 		case "api.datacite.org":
 			body = dataCiteFixture(path, f.Refresh, r.URL.Query().Get("query"))
 		default:

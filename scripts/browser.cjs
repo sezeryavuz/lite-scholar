@@ -103,10 +103,19 @@ async function main(){
     }
     // Keep independent studies in separate temporary libraries. This also
     // keeps each case within the unchanged per-session request policy.
+    if(process.argv.includes('--products')){
+      await require('./products.cjs')(page,click)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--data')){
       await require('./deposits.cjs')(page,click)
       await click('New question')
       await require('./datasets.cjs')(page,click)
+      await click('New question')
+      await require('./products.cjs')(page,click)
       assert.equal(limited,0)
       assert.equal(external,0)
       assert.deepEqual(errors,[])

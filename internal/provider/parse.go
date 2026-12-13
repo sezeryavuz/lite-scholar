@@ -14,15 +14,16 @@ import (
 )
 
 type Record struct {
-	Dataset                                                                                         *Dataset       `json:"dataset,omitempty"`
-	Deposit                                                                                         *Deposit       `json:"deposit,omitempty"`
-	Life                                                                                            *LifeIndex     `json:"life_index,omitempty"`
-	Index                                                                                           *NationalIndex `json:"national_index,omitempty"`
-	Citation                                                                                        *Citation      `json:"citation,omitempty"`
-	Preprint                                                                                        *Preprint      `json:"Preprint,omitempty"`
-	Journal                                                                                         string         `json:"Journal,omitempty"`
-	Serials                                                                                         []string       `json:"Serials,omitempty"`
-	OtherTitles                                                                                     []string       `json:"OtherTitles,omitempty"`
+	Product                                                                                         *ResearchProduct `json:"product,omitempty"`
+	Dataset                                                                                         *Dataset         `json:"dataset,omitempty"`
+	Deposit                                                                                         *Deposit         `json:"deposit,omitempty"`
+	Life                                                                                            *LifeIndex       `json:"life_index,omitempty"`
+	Index                                                                                           *NationalIndex   `json:"national_index,omitempty"`
+	Citation                                                                                        *Citation        `json:"citation,omitempty"`
+	Preprint                                                                                        *Preprint        `json:"Preprint,omitempty"`
+	Journal                                                                                         string           `json:"Journal,omitempty"`
+	Serials                                                                                         []string         `json:"Serials,omitempty"`
+	OtherTitles                                                                                     []string         `json:"OtherTitles,omitempty"`
 	ID, Title, Type, Language, Date, Updated, Link, DOI, Version, Status, Parent, External, License string
 	Kids, References, Related                                                                       []string
 	Manuscript                                                                                      bool
@@ -425,23 +426,10 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				return Page{}, e
 			}
 		case "openaire":
-			r.Title = str(a["mainTitle"])
-			switch str(a["type"]) {
-			case "dataset", "software":
-				r.Type = str(a["type"])
+			var e error
+			if r, e = productRecord(q, a); e != nil {
+				return Page{}, e
 			}
-			for _, rawID := range arr(a["pids"]) {
-				pid := dict(rawID)
-				if pid["scheme"] != "doi" {
-					continue
-				}
-				value := str(pid["value"])
-				if library.DOI(value) == "" || r.DOI != "" && library.DOI(r.DOI) != library.DOI(value) {
-					return p, library.Conflict
-				}
-				r.DOI = value
-			}
-			r.Date = str(a["publicationDate"])
 		}
 		if err := validateIdentity(q, r); err != nil {
 			return p, err

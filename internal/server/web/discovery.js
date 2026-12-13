@@ -70,6 +70,7 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.provider==='openaire')route.append(el('p','Only one start fits the discovery deadline. A refresh checks the DOI first. Resume missing searches separately after the host cooldown.'))
     if(q.provider==='openml')route.append(el('p',q.operation==='resolve'?'Recheck the public dataset ID for deactivation.':'One exact dataset name and tag. The same selector covers both language variants. An upload date says when this version was deposited.'))
     if(q.provider==='unpaywall')route.append(el('p','DOI only. A live request would need contact information and separate rights review. This simulation stores no copy details or new paper.'))
     if(q.provider==='pubmed')route.append(el('p',q.operation==='search'?'ESearch selects IDs only. Check the translated terms before interpreting any result.':'Read citation facts only if the selected IDs match this exact batch. Abstracts and files stay excluded.'))
@@ -283,6 +284,32 @@ function windowActions(snapshot,q,out){
   out.append(bar)
 }
 
+function productDetails(out,h) {
+  if(h.source!=='openaire')return
+  const facts=run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source&&o.fields?.product_id)?.fields
+  if(!facts)return
+  const section=detail('Graph product and copies',
+    el('p','OpenAIRE Graph · '+facts.product_id+' · '+facts.product_type),
+    el('p','Product date · '+(facts.date||'Unavailable')+' · This can be the earliest of several versions.'),
+    el('p','Collected · '+(facts.collected||'Unavailable')),
+    el('p','Authors · '+(facts.authors||'Unavailable')),
+    el('p','Sources · '+(facts.repositories||'Unavailable')),
+    el('p','These are reported locations only. Inspect a permitted edition before citing its text.'))
+  let copies
+  try{copies=JSON.parse(facts.instances||'[]')}catch{}
+  if(!Array.isArray(copies)||!copies.length||copies.length>12){
+    section.append(el('p','Individual copies unavailable.'))
+  }else{
+    for(const copy of copies){
+      if(!copy||typeof copy!=='object')continue
+      section.append(el('p',(copy.source||'Unknown host')+' · '+(copy.date||'Unknown date')))
+      if(Array.isArray(copy.links))for(const link of copy.links.slice(0,8)){
+        if(typeof link==='string')section.append(el('p',link))
+      }
+    }
+  }
+  out.append(section)
+}
 function depositFacts(h) {
   if(!['datacite','zenodo','openml'].includes(h.source))return
   return run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source&&(o.fields?.resource_type||o.fields?.dataset_id))?.fields

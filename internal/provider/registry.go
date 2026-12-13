@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite":
 		return id + "/4"
-	case "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "openaire", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack", "openaire":
+	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -156,7 +156,7 @@ func Translate(q Query) (Template, error) {
 		return t, library.Denied
 	}
 	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || p.ID == "doaj" && q.Op == "pages"
-	if q.Cursor != "" && (!cursorRoute && p.ID != "datacite" || !safeToken(q.Cursor)) || q.Page > 0 && cursorRoute && q.Cursor == "" {
+	if q.Cursor != "" && (!cursorRoute && p.ID != "datacite" && p.ID != "openaire" || !safeToken(q.Cursor)) || q.Page > 0 && cursorRoute && q.Cursor == "" {
 		return t, library.Invalid
 	}
 	if q.Page > 0 && (q.Op == "resolve" || q.Op == "locate" || q.Op == "jats" || q.Op == "pdf" || q.Op == "item" || q.Op == "recent") {
@@ -361,9 +361,9 @@ func Translate(q Query) (Template, error) {
 			return t, e
 		}
 	case "openaire":
-		put("search", q.Terms)
-		put("page", page)
-		put("page_size", "50")
+		if e := productRequest(&t); e != nil {
+			return t, e
+		}
 	case "doaj":
 		if q.Clock != "datestamp" || q.ID != "" || q.Tag != "" || q.Page == 0 && q.Cursor != "" {
 			return t, library.Invalid
