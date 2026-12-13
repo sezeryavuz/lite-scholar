@@ -76,3 +76,22 @@ CSL option, enter `CC0-1.0` and confirm the permitted operations.
 Run `npm test` after preparing the [browser test dependencies](maintenance.md).
 The [catalog exercise](../scripts/strategy.cjs) checks the example, including
 a language switch, a 320 px layout and the exact expression on reopen.
+
+## Understand a simulated result
+
+Open **Original result lists** below the coverage report. Selecting a row
+opens the particular edition, even if another member of its family ranked
+higher. Expand **Why here?** for that edition's matched and absent fields,
+the family's rank contributions, and the source fields and transformations
+of its observations. A missing abstract gives no information about results
+in the full text.
+
+For discovery, the local index contains only distinct permitted candidates
+in that snapshot. Its text input is bounded at 32 MiB. Exceeding this budget
+leaves provider ranks visible with a gap. Each independent route contributes
+`1 / (60 + best rank)` once per work family and lane. Alternative translations
+cannot give the same source a second vote. Lookups and file copies have no
+provider rank. A matching document can contribute to the local family rank.
+Raw scores and field matches belong to the particular edition. Ties in a lane
+use family ID and then edition ID. The [scientific checks](science.md)
+measure retrieval. Evidence still needs a reader's judgment.

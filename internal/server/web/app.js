@@ -173,6 +173,8 @@ async function openRun(id){
     const details=run.windows.map(p=>el('p',[p.source,p.basis,p.from,p.through,p.gap?'Gap · '+p.gap:'Checked '+p.checked,p.high?'High water '+p.high+' · '+p.ties.length+' tied identifiers':'',p.cursor_expires?'Cursor expires '+p.cursor_expires:''].filter(Boolean).join(' · ')))
     $('coverage').firstChild.append(detail('Checkpoints and missed intervals',...details))
   }
+  if(run.recipe?.includes('candidates1')&&run.observations?.length)
+    $('coverage').append(button('Original result lists',showOriginalLists))
   if(run.schedule)$('coverage').append(el('p','Synthetic occurrence · '+run.schedule.simulated_at+' · metadata only'))
   $('reader').replaceChildren()
   filterLane('all')
@@ -314,8 +316,66 @@ async function inspect(h,jump){
   for(const v of related.filter(v=>v.kind==='notice'))out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))
   out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),
     row(button('Record notice',()=>notice(m)),button('Review withdrawal',()=>withdraw(m)))))
-  out.append(detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')),el('code',JSON.stringify(h.votes||{}))))
+  out.append(rankExplanation(h,m))
   if(ticket===inspection&&jump&&innerWidth<760)out.focus()
+}
+function rankExplanation(h,m){
+  const info=detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')))
+  if(!run.recipe?.includes('candidates1')){
+    info.append(el('code',JSON.stringify(h.votes||{})))
+    return info
+  }
+  const match=h.local_score
+  if(match){
+    info.append(el('h3','This edition'),el('p',match.family_rank?'Matched '+(match.fields||[]).join(', ')+' · BM25 '+match.score:'No local term match'))
+    if(match.absent?.length)info.append(el('p','Unavailable in the index · '+match.absent.join(', ')))
+  }else info.append(el('p','Local field score unavailable. Check indexing rights and coverage.'))
+  const votes=Object.entries(h.votes||{})
+  info.append(el('h3','Family rank contributions'),el('p','Best rank per route in this lane. A lookup adds no separate vote. Other editions can supply a family match.'))
+  for(const [route,rank] of votes)info.append(el('p',route+' · rank '+rank+' · 1 / (60 + '+rank+')'))
+  if(!votes.length)info.append(el('p','No ranked observations'))
+  const family=hits.filter(item=>item.family===h.family&&item.lane===h.lane)
+  info.append(el('h3','Compare original fields'))
+  for(const item of family){
+    for(const obs of run.observations?.filter(o=>o.edition===item.edition)||[]){
+      const title=[obs.provider,item.title,obs.variant,obs.rank?'rank '+obs.rank:obs.rank_reason].filter(Boolean).join(' · ')
+      const part=detail(title,el('p',[item.edition,obs.native,obs.captured,obs.time_basis,obs.date_precision,obs.adapter].filter(Boolean).join(' · ')))
+      for(const [key,a] of Object.entries(obs.assertions||{}))
+        part.append(el('strong',key),el('p',a.raw||a.omission||'absent'),el('code',[a.path,a.transform,a.confidence].filter(Boolean).join(' · ')))
+      if(item.edition!==h.edition)part.append(button('Inspect this edition',()=>inspect(item,true)))
+      info.append(part)
+    }
+  }
+  return info
+}
+function showOriginalLists(){
+  const byID=new Map(hits.map(h=>[h.edition,h]))
+  const groups=new Map()
+  for(const o of run.observations||[]){
+    const item=byID.get(o.edition)
+    if(!item)continue
+    const key=[o.provider,o.variant,o.rank?'provider order':o.rank_reason||'lookup'].filter(Boolean).join(' · ')
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push({item,rank:o.rank||0})
+  }
+  for(const item of hits){
+    const rank=item.local_score?.family_rank
+    if(!rank)continue
+    const key='local · '+item.lane+' · family order'
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key).push({item,rank})
+  }
+  panel('Original result lists',el('p','Rows reflect returned order before fusion. Different variants can include the same record. Local family ranks use only the permitted candidates.'))
+  for(const [name,items] of groups){
+    const list=detail(name+' · '+quantity(items.length,'record'))
+    for(const {rank,item} of items.sort((a,b)=>a.rank-b.rank))
+      list.append(row(button((rank?'#'+rank:'Unranked')+' · '+item.title,()=>{
+        $('modal').close()
+        filterLane('all')
+        return inspect(item,true)
+      })))
+    $('panel').append(list)
+  }
 }
 function decision(h) {
   const stage=field('Stage',['title','full text']),choice=field('Decision',['uncertain','include','exclude','awaiting text'])
