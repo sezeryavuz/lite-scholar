@@ -121,6 +121,20 @@ func Parse(t Template, b []byte) (Page, error) {
 			p.Status = "empty"
 		}
 	}
+	// An empty page can be a legitimate end. A positive count, continuation
+	// or failed single-edition lookup is different and must keep a gap.
+	if p.Total != nil {
+		offset := t.Query.Page * pageSize(t.Query)
+		if *p.Total < 0 || len(p.Items) > 0 && *p.Total < offset+len(p.Items) {
+			return Page{}, library.Invalid
+		}
+		if *p.Total > offset+len(p.Items) && (p.Next == "" || len(p.Items) < pageSize(t.Query)) {
+			p.Status, p.Warning = "partial", "reported total exceeds visible page"
+		}
+	}
+	if len(p.Items) == 0 && (p.Next != "" || t.Query.Op == "resolve" || t.Query.Op == "locate") {
+		p.Status, p.Warning = "partial", "missing page or identifier"
+	}
 	if p.Next != "" && p.Next == t.Query.Cursor {
 		p.Status = "partial"
 		p.Warning = "repeated cursor"
@@ -141,7 +155,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	case "openalex":
 		if q.Op == "search" || q.Op == "incoming" {
 			items = m["results"]
-			if n, e := strconv.Atoi(str(dict(m["meta"])["count"])); e == nil {
+			if n, e := strconv.Atoi(str(dict(m["meta"])["count"])); e != nil {
+				return p, bad
+			} else {
 				p.Total = &n
 				if n > pageSize(q)*(q.Page+1) {
 					p.Next = strconv.Itoa(q.Page + 1)
@@ -158,7 +174,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		if q.Op == "search" {
 			items = msg["items"]
 			p.Next = str(msg["next-cursor"])
-			if n, e := strconv.Atoi(str(msg["total-results"])); e == nil {
+			if n, e := strconv.Atoi(str(msg["total-results"])); e != nil {
+				return p, bad
+			} else {
 				p.Total = &n
 				if len(arr(items)) < 50 && n <= 50*(q.Page+1) {
 					p.Next = ""
@@ -170,7 +188,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	case "hn_search":
 		items = m["hits"]
 		n, e := strconv.Atoi(str(m["nbPages"]))
-		if e != nil || str(m["page"]) != strconv.Itoa(q.Page) {
+		if e != nil || n < 0 || str(m["page"]) != strconv.Itoa(q.Page) {
 			return p, bad
 		}
 		if n > q.Page+1 {
@@ -205,7 +223,16 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		items = m["items"]
 	case "pubmed":
 		if q.Op == "search" {
-			items = dict(m["esearchresult"])["idlist"]
+			search := dict(m["esearchresult"])
+			items = search["idlist"]
+			n, e := strconv.Atoi(str(search["count"]))
+			if e != nil {
+				return p, bad
+			}
+			p.Total = &n
+			if n > (q.Page+1)*pageSize(q) {
+				p.Next = strconv.Itoa(q.Page + 1)
+			}
 		} else {
 			items = []any{dict(m["result"])[q.ID]}
 		}
@@ -509,7 +536,10 @@ func parseXML(t Template, b []byte) (Page, error) {
 	if xml.Unmarshal(b, &x) != nil {
 		return p, library.Invalid
 	}
-	if t.Query.Op == "pages" && x.List != nil {
+	if t.Query.Op == "pages" {
+		if x.XMLName.Local != "OAI-PMH" || x.List == nil {
+			return p, library.Invalid
+		}
 		for _, r := range x.List.Records {
 			p.Items = append(p.Items, Record{ID: r.ID, Updated: r.Date})
 		}
