@@ -83,7 +83,14 @@ func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
 	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || g.Probe && g.File || g.ReviewedContact && t.Query.Provider != "crossref_polite" || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
 		return fail
 	}
-	return b.request(ctx, g, t, fail)
+	v := b.request(ctx, g, t, fail)
+	if g.Probe {
+		// A reachability test may encounter private echoes in otherwise
+		// valid fields. Expose only the outcome and the local charges.
+		c := v.Coverage
+		return Response{Receipts: v.Receipts, Coverage: library.Coverage{Status: c.Status, Source: t.Query.Provider, Operation: t.Query.Op, Attempts: c.Attempts, Credits: c.Credits, Bytes: c.Bytes, HTTP: c.HTTP, Checkpoint: "unchanged", Cache: "not cached", Receipts: v.Receipts}}
+	}
+	return v
 }
 func wait(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
@@ -184,7 +191,10 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 		duration := min(time.UnixMilli(v.Deadline).Sub(b.Now()), expiry.Sub(b.Now()))
 		one, cancel := context.WithTimeout(ctx, duration)
 		req, createErr := http.NewRequestWithContext(one, http.MethodGet, t.URL(), nil)
-		if createErr != nil || !b.authorized(ctx, g, t, req) || g.ReviewedContact && req.Header.Get("Agent") == "" || one.Err() != nil {
+		if createErr == nil {
+			defer func() { clear(req.Header) }()
+		}
+		if createErr != nil || !b.authorized(ctx, g, t, req) || !validDestination(req, t, g) || one.Err() != nil {
 			cancel()
 			b.Ledger.Settle(v.ID, policy.Result{Status: "cancelled"})
 			c.Status = "denied"
@@ -405,4 +415,32 @@ func bounded(res *http.Response, n int) ([]byte, error) {
 	default:
 		return nil, library.Invalid
 	}
+}
+
+// Recheck the complete target after resolving a handle. The fixture gate
+// permits no credentials except the two explicitly bound probe headers.
+func validDestination(r *http.Request, t Template, g Grant) bool {
+	if r == nil || r.URL == nil || r.URL.Opaque != "" || r.URL.User != nil || r.URL.Host != t.Host || r.URL.String() != t.URL() || r.URL.Scheme != "https" || r.Host != t.Host || r.Method != http.MethodGet || r.Body != nil || r.GetBody != nil || r.ContentLength != 0 || r.RequestURI != "" || len(r.Trailer) != 0 || len(r.TransferEncoding) != 0 {
+		return false
+	}
+	if len(r.Header) == 0 {
+		return !g.ReviewedContact
+	}
+	if !g.Probe || t.Query.Op != "resolve" || len(r.Header) != 1 {
+		return false
+	}
+	var name, prefix string
+	switch t.Query.Provider {
+	case "crossref_polite":
+		if !g.ReviewedContact {
+			return false
+		}
+		name, prefix = "Agent", "fixture-"
+	case "openalex":
+		name, prefix = "Authorization", "Bearer fixture-"
+	default:
+		return false
+	}
+	vals := r.Header.Values(name)
+	return len(vals) == 1 && strings.HasPrefix(vals[0], prefix) && len(vals[0]) >= len(prefix)+8 && len(vals[0]) <= len(prefix)+92 && strings.IndexFunc(vals[0][len(prefix):], func(c rune) bool { return c < 33 || c > 126 }) == -1
 }
