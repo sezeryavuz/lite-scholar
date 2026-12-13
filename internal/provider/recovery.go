@@ -45,6 +45,24 @@ func (sc Scenario) Older() bool { return sc.older }
 // refresh that already included a DOI status request can retry that operation.
 // Never add a notice lookup when recovering an initial topic search.
 func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
+	bound, err := sc.planRecovery(s)
+	if err != nil || !bound.Copy && !bound.CloudCopy {
+		return bound, err
+	}
+	bound.candidate = fileCandidate{}
+	pending, _, err := bound.Pending()
+	if err != nil {
+		return bound, err
+	}
+	for _, t := range pending {
+		if t.File {
+			bound.candidate, _ = fileInLibrary(s, t, pmcFileApproval(t, bound.ChangedPDF))
+		}
+	}
+	return bound, nil
+}
+
+func (sc Scenario) planRecovery(s *library.Store) (Scenario, error) {
 	if sc.LinkedCopy() {
 		return sc.selectCopy(s)
 	}

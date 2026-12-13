@@ -20,6 +20,7 @@ type Scenario struct {
 	CloudGap      bool   `json:"cloud_gap,omitempty"`
 	ArchiveID     string `json:"archive_id,omitempty"`
 	selection     CopyReview
+	candidate     fileCandidate
 	Academic      string `json:"academic,omitempty"`
 	Collection    string `json:"collection,omitempty"`
 	Forum         string `json:"forum,omitempty"`
@@ -754,6 +755,15 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 	gap, _ := Lookup(sc.PageGap)
 	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.resumeUpdated), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
+		if sc.LinkedCopy() && !sc.sameSource(st) {
+			return false
+		}
+		if t.File {
+			match, _ := fileInLibrary(st, t, g.expectedHash)
+			if match.action != "transfer" {
+				return false
+			}
+		}
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
 	if sc.delay > 0 && sleep != nil {
@@ -828,6 +838,7 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 	}
 	x.reconcileHN()
 	ids := []string{}
+	omitted := false
 	candidates := map[string]library.Hit{}
 	routes := make([]string, 0, len(x.lists))
 	for route := range x.lists {
@@ -843,6 +854,7 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 			// again, and use the original provider ranks rather than fused order.
 			m, err := x.store.Edition(h.Edition)
 			if err == library.Denied || err == library.Missing {
+				omitted = true
 				x.run.Sources = append(x.run.Sources, library.Coverage{Source: h.Source, Status: "partial", Reason: "earlier edition no longer available"})
 				continue
 			}
@@ -883,6 +895,10 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 		rows = append(rows, library.RankedHit{Hit: h, Route: routeFor(o.Provider), Rank: o.Rank})
 	}
 	x.run.Observations = retained
+	if omitted {
+		x.run.OmitLinks()
+		x.run.Sources = append(x.run.Sources, library.Coverage{Source: "rights", Status: "denied", Reason: "earlier edition no longer available"})
+	}
 	x.run.Hits = library.FuseRanked(rows)
 	x.run.Recipe = library.CandidateRecipe
 	return x.store.Freeze(q, x.run)

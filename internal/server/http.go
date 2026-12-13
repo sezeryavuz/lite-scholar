@@ -16,6 +16,7 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -457,6 +458,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if proof, ok := v["file_review"]; ok && path == "/v1/simulations" && status == 200 {
+			current, err := s.replayCopy(p, b, proof)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			v["file_review"] = current
+		}
 		if id, ok := v["export"].(string); ok {
 			s.exportReply(w, p, id)
 			return
@@ -507,8 +516,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "unready")
 		return
 	}
-	// Only opaque result identifiers and safe status codes survive a retry.
-	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(res)}, args...)...); e != nil {
+	stored := res
+	if review, ok := res["file_review"]; ok && path == "/v1/simulations" && status == 200 {
+		stored = maps.Clone(res)
+		stored["file_review"] = library.Digest(review)
+	}
+	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(stored)}, args...)...); e != nil {
 		fail(w, 503, "receipt")
 		return
 	}

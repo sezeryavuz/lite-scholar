@@ -217,7 +217,7 @@ func TestStructuredResponses(t *testing.T) {
 	selected := M{"scenario": M{"base": run, "from_edition": seed, "sources": []string{"pmc_id", "pmc"}, "copy": true}}
 	filePlan := post("simulate", "simulations", selected)
 	proof, ok := filePlan["file_review"].(M)
-	if !ok || proof["from_edition"] != seed || proof["pmcid"] != "PMC100.2" || proof["format"] != "JATS" {
+	if !ok || proof["from_edition"] != seed || proof["pmcid"] != "PMC100.2" || proof["format"] != "JATS" || proof["file_action"] != "transfer" {
 		t.Fatal("unbound review")
 	}
 	selected["confirm"] = filePlan["digest"]
@@ -228,6 +228,13 @@ func TestStructuredResponses(t *testing.T) {
 		t.Fatal("detached copy")
 	}
 	read("coverage", "200", a.request("GET", "runs/"+copyID+"/coverage", "", nil))
+	delete(selected, "confirm")
+	local := post("simulate", "simulations", selected)
+	if local["file_review"].(M)["file_action"] != "reuse" || local["budget"].(M)["confirmed_files"] != float64(0) || local["digest"] == filePlan["digest"] {
+		t.Error("unreviewed repeat transfer")
+	}
+	selected["confirm"] = local["digest"]
+	request("POST", "simulate", "simulations", "201", selected)
 	post("context", "context", M{"request": M{"run": run, "mode": "recent"}})
 	post("expand", "expansions", M{"request": M{"run": run, "provider": "opencitations", "seeds": []string{seed}, "hops": 1}})
 	proposal := M{"request": M{"run": run, "hour": 8, "attempts": 4, "period": "daily", "zone": "UTC"}}

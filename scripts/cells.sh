@@ -7,4 +7,4 @@ trap 'rm -f "$exe"' EXIT
 go test -c -o "$exe" ./internal/library
 (cd internal/library && LITE_CELLS=1 "$exe" -test.run '^Test(PageLinkedCells|CellGeometry|ContinuedTable)$' -test.v)
 go test -c -o "$exe" ./internal/provider
-(cd internal/provider && LITE_CELLS=1 "$exe" -test.run '^TestVersionedCloudArtifact$' -test.v)
+(cd internal/provider && LITE_CELLS=1 "$exe" -test.run '^Test(VersionedCloudArtifact|PMCRecoveryRechecksOnlyPendingFile|PMCReuseAcrossQuestions|PMCWithdrawDuringPacing)$' -test.v)

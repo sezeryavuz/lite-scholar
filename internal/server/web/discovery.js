@@ -70,12 +70,14 @@ function discoveryPreview(profiles,scenario,plan,local){
   for(const [i,t] of plan.templates.entries()){
     const w=plan.windows[i]
     const q=t.query
+    const inspection=t.file&&plan.file_review?.file_action!=='transfer'
     const route=detail((i+1)+' · '+q.provider+' · '+q.operation+' · page '+((q.page||0)+1)+(q.language?' · '+q.language:'')+(q.tag?' · '+q.tag:''),
       el('p',suggestion(q.provider)),
+      ...(inspection?[el('p',w.stop+' · no file request')]:[
       el('code','https://'+t.host+t.path+'\n'+JSON.stringify(t.parameters||{},null,2)),
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
-      el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+      el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning')]))
     if(q.operation==='feed'){
       route.append(el('p','One fixed URL. No search terms sent. Filter titles and categories here. At most 100 entries, six hours between checks.'))
       if(scenario.base)route.append(el('p','Revalidate a matching authorized sample. The check counts even when nothing changed.'))
@@ -681,10 +683,14 @@ function copyDisclosure(file,linked){
     el('p','DOI · '+file.doi+' · '+file.resolution))
   if(file.source_title)card.append(el('p','Selected in '+file.source+' · '+file.source_title+' · '+file.source_authors))
   if(file.source_status)card.append(el('p','Source status · '+file.source_status,'warning'))
+  if(file.file_action==='reuse')card.append(el('p','Local copy · '+file.stored_edition+' · '+file.stored_warning,'warning'),
+    el('p','Recheck the saved bytes. This uses no download slot. If the local check fails, the file stays unavailable.'))
+  if(file.file_action==='withhold')card.append(el('p','File withheld · withdrawal, conflicting editions or a failed local check. No transfer.','warning'))
+  if(file.file_action==='transfer')card.append(el('p','One new file transfer requires confirmation.'))
   card.append(el('p',file.grant+' · '+file.bytes+' bytes'),
     el('code','Expected SHA-256 · '+file.sha256),
     el('p','Check the title, author and edition. A different version, unclear rights or a byte mismatch stops this copy. No earlier quotation or review transfers.'))
-  if(linked)card.append(el('p','Keep earlier results and gaps. Only the listed archive requests can start. A verified local copy uses no file slot.'))
+  if(linked)card.append(el('p','Keep earlier results and gaps. Only the listed archive requests can start. No unrelated searches will run.'))
   return card
 }
 
@@ -730,6 +736,9 @@ function editionCopy(out,h,m){
     el('p','Reported license · '+f.license),el('p','Extraction · '+(m.tool||'unspecified')),
     el('code','File SHA-256 · '+f.original_sha256),el('code','Text SHA-256 · '+f.text_sha256))
   info.className='archive-facts'
+  const linked=run.copy_from&&hits.find(v=>v.edition===run.copy_from)
+  if(linked)out.append(el('p','Selected from '+linked.source+' · '+linked.title+' · status at comparison · '+linked.status,'warning'),
+    button('Inspect related record',()=>inspect(linked,true)))
   if(f.archive_datestamp)info.append(el('p','Archive datestamp · '+f.archive_datestamp+' · Publication · '+(f.date||m.date||'unknown')))
   if(f.reported_retracted)info.append(el('p','Archive retraction flag · '+f.reported_retracted+'. Check updates separately.'))
   out.append(info)

@@ -72,11 +72,11 @@ func (s *Store) Revoke(id string) error {
 	return s.retryPurge()
 }
 
-// A single response can mention several editions. When a run has an
+// OmitLinks removes derived references. When a run has an
 // omission, retain the fact and cost of every check without selectors,
 // derived fields, per-record validation data or reusable cursors. Apply
 // the same boundary before and after permanent withdrawal.
-func (r *Run) omitLinks() {
+func (r *Run) OmitLinks() {
 	r.CopyFrom = ""
 	r.Windows = nil
 	r.Graph = nil
@@ -131,7 +131,7 @@ func redactLinked(tx *sql.Tx, id string) error {
 					return err
 				}
 			}
-			r.omitLinks()
+			r.OmitLinks()
 
 			if _, err = tx.Exec("update run set content=? where rowid=?", JSON(r), row); err != nil {
 				return err

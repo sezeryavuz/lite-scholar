@@ -2,11 +2,28 @@
 package provider
 
 import (
-	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"context"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/document"
+	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
+
+func requirePMCReader(t *testing.T) {
+	t.Helper()
+	if document.Available() {
+		return
+	}
+	if os.Getenv("LITE_CELLS") == "1" {
+		t.Fatal("isolated reader missing from copy suite")
+	}
+	t.Skip("run scripts/cells.sh with the isolated PDF reader")
+}
 
 func TestPMCCopyFromResult(t *testing.T) {
 	for _, provider := range []string{"openalex", "crossref"} {
@@ -155,5 +172,141 @@ func TestPMCVersionExamples(t *testing.T) {
 		if _, e := sc.Preview(); e == nil {
 			t.Error("unsafe identifier scope")
 		}
+	}
+}
+
+// These lookups are in different questions with no shared base snapshot.
+func TestPMCReuseAcrossQuestions(t *testing.T) {
+	for _, variant := range []string{"jats", "pdf", "changed", "disabled", "damaged", "withdrawn", "later warning"} {
+		t.Run(variant, func(t *testing.T) {
+			isPDF := variant == "pdf" || variant == "changed"
+			if isPDF {
+				requirePMCReader(t)
+			}
+			sc := Scenario{Sources: []string{"pmc"}, Copy: true}
+			if isPDF {
+				sc = Scenario{Sources: []string{"pmc_cloud"}, CloudCopy: true, ChangedPDF: variant == "changed"}
+			}
+			st, l, c, q := simulator(t, sc.Sources)
+			first, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+			if e != nil || !first.Complete || len(first.Hits) != 1 {
+				t.Fatal(e, first.Status)
+			}
+			id := first.Hits[0].Edition
+			if variant == "withdrawn" {
+				if e = st.Revoke(id); e != nil {
+					t.Fatal(e)
+				}
+			}
+			if variant == "damaged" {
+				m, e := st.Edition(id)
+				if e != nil {
+					t.Fatal(e)
+				}
+				if e = os.WriteFile(filepath.Join(st.Root, "objects", "sha256", m.Original[:2], m.Original), []byte("damaged"), 0600); e != nil {
+					t.Fatal(e)
+				}
+			}
+			if variant == "disabled" {
+				if e = l.SetRoute("pmc", true, 0); e != nil {
+					t.Fatal(e)
+				}
+			}
+			c.t = c.t.Add(120 * time.Second)
+			s, e := st.Save(library.Question{Original: "Fictional independent lookup", Query: "shade", Sources: sc.Sources})
+			if e != nil {
+				t.Fatal(e)
+			}
+			bound, e := sc.ForRecovery(st)
+			if e != nil {
+				t.Fatal(e)
+			}
+			plan, _, e := bound.Pending()
+			if e != nil {
+				t.Fatal(e)
+			}
+			local := bound.CopyPreview(plan)
+			if variant == "withdrawn" {
+				if local.Action != "withhold" || local.Stored != "" {
+					t.Error("withdrawn file visible")
+				}
+			} else if local.Stored != id || local.Action != "reuse" {
+				t.Error("repeat transfer proposed")
+			}
+			if variant == "later warning" {
+				_, e = st.Record(library.Event{Edition: id, Kind: "notice", Action: "retracted", Reviewer: "owner", Reporter: "fixture"})
+				if e != nil {
+					t.Fatal(e)
+				}
+				later, e := sc.ForRecovery(st)
+				if e != nil || later.CopyPreview(plan).StoredWarning != "retracted" {
+					t.Error("missing warning", e)
+				}
+			}
+			second, e := bound.Discover(t.Context(), st, l, s, c.now, c.advance)
+			if e != nil {
+				t.Fatal(e)
+			}
+			underReview := variant != "jats" && !isPDF
+			if underReview {
+				if second.Complete || len(second.Hits) != 0 || second.Sources[0].Status != "denied" {
+					t.Error("blocked action returned evidence", second.Status)
+				}
+			} else if !second.Complete || len(second.Hits) != 1 || second.Hits[0].Edition != id || second.Sources[len(second.Sources)-1].Attempts != 0 || second.Base != "" {
+				t.Error("lost file or linkage", second.Status)
+			}
+			u, _ := l.Status()
+			attempts := 0
+			if isPDF {
+				attempts = 2
+			}
+			if u.Used.Files != 1 || u.Used.Attempts != attempts {
+				t.Errorf("file count %d, metadata %d", u.Used.Files, u.Used.Attempts)
+			}
+		})
+	}
+}
+
+func TestPMCWithdrawDuringPacing(t *testing.T) {
+	sc := Scenario{Sources: []string{"openalex", "mit"}, Academic: "doi"}
+	st, l, c, q := simulator(t, sc.Sources)
+	base, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if e != nil || !base.Complete {
+		t.Fatal(e, base.Status)
+	}
+	i := slices.IndexFunc(base.Hits, func(m library.Hit) bool { return m.Source == "openalex" })
+	if i < 0 {
+		t.Fatal("missing selection")
+	}
+	src := base.Hits[i]
+	request := Scenario{Sources: []string{"pmc_cloud"}, CloudCopy: true, FromEdition: src.Edition, Base: base.ID}
+	selected, e := request.ForRecovery(st)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var changed bool
+	if e = l.SetRoute("pmc_cloud", false, 20000); e != nil {
+		t.Fatal(e)
+	}
+	pause := func(ctx context.Context, d time.Duration) error {
+		if !changed {
+			if e := st.Revoke(src.Edition); e != nil {
+				t.Fatal(e)
+			}
+			changed = true
+		}
+		return c.advance(ctx, d)
+	}
+	requirePMCReader(t)
+	result, e := selected.Discover(t.Context(), st, l, q, c.now, pause)
+	if e != nil || !changed {
+		t.Fatal("withdrawal not exercised", e)
+	}
+	balance, _ := l.Status()
+	if balance.Used.Files != 0 || result.CopyFrom != "" || result.Complete || len(result.Hits) == 0 ||
+		!slices.ContainsFunc(result.Hits, func(h library.Hit) bool { return h.Source == "mit" }) ||
+		strings.Contains(string(library.JSON(result)), src.Edition) ||
+		slices.ContainsFunc(result.Sources, func(c library.Coverage) bool { return c.PMC != nil || len(c.Selection) > 0 }) {
+		t.Error("stale authority, residual selector or lost independent result", result.Status, balance.Used.Files)
 	}
 }

@@ -20,6 +20,7 @@ module.exports=async function archive(page,click,fallback){
     const scope=panel.locator('.copy-review')
     const text=await scope.innerText()
     for(const s of [format+' · PMC100.2',expected[format],'10.0000/plot-a','A. Example','CC0-1.0',format==='PDF'?'2498 bytes':'1365 bytes'])assert.ok(text.includes(s),s)
+    assert.match(text,/One new file transfer requires confirmation/)
     assert.equal(await scope.locator('a,iframe,embed,img').count(),0)
     if(provider==='pmc_cloud'){
       assert.match(text,/Cloud gap · verify JATS separately/)
@@ -106,6 +107,21 @@ module.exports=async function archive(page,click,fallback){
     await entry.waitFor()
     assert.equal(await page.locator('#runs').inputValue(),start)
     assert.equal(await reader.locator('mark').count(),0)
+    if(format==='JATS'){
+      await entry.press('Enter')
+      await click('Preview JATS copy')
+      await previewed()
+      assert.match(await panel.innerText(),/Recheck the saved bytes/)
+      assert.match(await panel.innerText(),/0 confirmed files/)
+      assert.doesNotMatch(await panel.textContent(),/One new file transfer|https:\/\/pmc\.ncbi/)
+      await confirm()
+      await reader.getByText('Inspect related record').waitFor()
+      await reader.getByText('Passage candidate',{exact:true}).waitFor()
+      assert.match(await coverage.textContent(),/authorized matching digest, no download/)
+      await click('Inspect related record')
+      await reader.getByText('OpenAlex work and locations',{exact:true}).waitFor()
+      assert.equal(await reader.locator('mark').count(),0)
+    }
   }
   console.log('OpenAlex to JATS and Crossref to PDF · versioned hashes, returned snapshots and physical page 4 at 320 px')
 }

@@ -2,6 +2,8 @@
 package provider
 
 import (
+	"context"
+	"github.com/sezeryavuz/lite-scholar/internal/document"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
 
@@ -135,9 +137,33 @@ func (x *simulationState) archiveReceipt(t Template, reply Response, changed boo
 	return c
 }
 
+type fileCandidate struct{ action, id, warning string }
+
+// Resolve a source-specific, versioned candidate across this library only.
+// A metadata match does not certify its bytes. Verify both objects again
+// before adding an observation or a hit.
+func fileInLibrary(s *library.Store, t Template, digest string) (fileCandidate, library.Edition) {
+	stop := fileCandidate{action: "withhold"}
+	if !t.File || t.Query.ID != pmcObjectKey || digest == "" {
+		return stop, library.Edition{}
+	}
+	m, err := s.SelectedOriginal(t.Query.Provider, "PMC100", "2", digest)
+	if err == library.Missing {
+		return fileCandidate{action: "transfer"}, library.Edition{}
+	}
+	if err != nil || m.Title != pmcJournalTitle || m.Work != "sim-A" || m.Study != "trial-A" || library.DOI(m.DOI) != "10.0000/plot-a" || m.Rights != library.ExampleRights() {
+		return stop, library.Edition{}
+	}
+	if t.Query.Op == "pdf" && (m.Media != "application/pdf" || m.Tool != document.PDFTool) ||
+		t.Query.Op == "jats" && (m.Media != "application/xml" || m.Tool != jatsReader) {
+		return stop, library.Edition{}
+	}
+	return fileCandidate{action: "reuse", id: m.ID, warning: m.Warning(s.Now())}, m
+}
+
 // Re-open the independently hashed copy. A saved derivative or old
 // snapshot by itself never establishes a match to the current object.
-func (x *simulationState) storedPMC(t Template, m library.Edition, expected string) (Record, error) {
+func (x *simulationState) storedPMC(ctx context.Context, t Template, m library.Edition, expected string) (Record, error) {
 	b, e := x.store.Read(m.ID, true)
 	if e != nil || m.Original != expected || library.Hash(b) != expected || m.Source != t.Query.Provider || m.Native+"."+m.Version != t.Query.ID {
 		return Record{}, library.Damaged
@@ -154,6 +180,10 @@ func (x *simulationState) storedPMC(t Template, m library.Edition, expected stri
 	}
 	if !approvedPMCLocation(x.cloud, expected == pmcChangedHash) {
 		return Record{}, library.Denied
+	}
+	d, err := document.Read(ctx, document.Binary(), b, 0)
+	if err != nil || library.Hash(d.Text) != m.Hash {
+		return Record{}, library.Damaged
 	}
 	return x.cloud, nil
 }

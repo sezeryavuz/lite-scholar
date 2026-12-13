@@ -75,6 +75,20 @@ func (s *Server) reviewDiscovery(p *Principal, sc provider.Scenario, plan []prov
 	if e != nil {
 		return errResult(e)
 	}
+	file := sc.CopyPreview(plan)
+	if file != nil && file.Action != "transfer" {
+		files = 0
+		for i, route := range plan {
+			if !route.File {
+				continue
+			}
+			why := "local recheck only"
+			if file.Action == "withhold" {
+				why = "file withheld"
+			}
+			windows[i] = policy.Forecast{Pool: "file", Stop: why}
+		}
+	}
 	digest := disclosureDigest(p, sc, plan, scope, status)
 	local, e := s.Store.Search(sim, 5)
 	if e != nil {
@@ -94,7 +108,7 @@ func (s *Server) reviewDiscovery(p *Principal, sc provider.Scenario, plan []prov
 		"file_slots": status.Remaining.Downloads, "daily_attempts": status.Remaining.Daily, "daily_bytes": status.Remaining.DailyBytes,
 		"included_units": status.Remaining.Credits, "reset": status.Reset, "metadata_seconds": 60, "confirmation_seconds": 60}
 	response := M{"digest": digest, "templates": plan, "page_limit": sc.Depth(), "older": sc.Older(), "preserved_pages": preserved, "windows": windows, "budget": budget, "external_requests": 0, "simulation": true, "payable_usd": 0}
-	if file := sc.CopyPreview(plan); file != nil {
+	if file != nil {
 		response["file_review"] = file
 	}
 	return 200, response
@@ -108,4 +122,31 @@ func disclosureDigest(p *Principal, sc provider.Scenario, plan []provider.Templa
 		rules[id] = [2]policy.Rule{v.Operator.Routes[id], v.Preferences[id]}
 	}
 	return library.Digest([]any{p.Library, p.Actor, sc, plan, sc.CopyPreview(plan), scope, v.Limits, rules})
+}
+
+// A preview may compare an existing edition's title, creators and warnings.
+// Never copy them into the idempotency journal. A retry can rederive the
+// exact view for the same request while it is still visible and unchanged.
+func (s *Server) replayCopy(p *Principal, b []byte, proof any) (*provider.CopyReview, error) {
+	expected, ok := proof.(string)
+	if !ok || p.Role != "owner" || p.CSRF == "" {
+		return nil, library.Denied
+	}
+	var in simulation
+	if library.Decode(b, &in) != nil || in.Confirm != "" {
+		return nil, library.Invalid
+	}
+	sc, err := in.Scenario.ForRecovery(s.Store)
+	if err != nil {
+		return nil, err
+	}
+	routes, _, err := sc.Pending()
+	if err != nil {
+		return nil, err
+	}
+	file := sc.CopyPreview(routes)
+	if file == nil || library.Digest(file) != expected || provider.ScopeDigest(sc.Sources, s.Store.Now()) == "" {
+		return nil, library.Denied
+	}
+	return file, nil
 }

@@ -206,8 +206,22 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 		}
 		x.expectedHash = a.expectedHash
 		defer func() { x.expectedHash = "" }()
-		if old, ok := x.originals[id]; ok && old.Original == a.expectedHash {
-			r, err := x.storedPMC(t, old, a.expectedHash)
+		if ctx.Err() != nil || !eligible(t, now()) || sc.allowed != nil && !sc.allowed() || sc.LinkedCopy() && !sc.sameSource(x.store) {
+			return stop("copy selection expired or changed")
+		}
+		match, old := fileInLibrary(x.store, t, a.expectedHash)
+		if match.action == "withhold" {
+			return stop("stored selection withdrawn, conflicting or unavailable")
+		}
+		if sc.candidate.action != "" && match != sc.candidate {
+			return stop("copy selection changed · review again")
+		}
+		if match.action == "reuse" {
+			status, err := b.Ledger.Status()
+			if err != nil || status.Operator.Routes[id].Disabled || status.Preferences[id].Disabled {
+				return stop("copy operation disabled")
+			}
+			r, err := x.storedPMC(ctx, t, old, a.expectedHash)
 			if err != nil {
 				return stop("stored digest failed")
 			}

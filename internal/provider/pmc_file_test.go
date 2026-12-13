@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sezeryavuz/lite-scholar/internal/document"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
 
@@ -154,9 +153,7 @@ func TestPMCPrerequisiteOrderAndReuse(t *testing.T) {
 }
 
 func TestPMCRecoveryRechecksOnlyPendingFile(t *testing.T) {
-	if !document.Available() {
-		t.Skip("isolated reader")
-	}
+	requirePMCReader(t)
 	sc := Scenario{Sources: []string{"pmc_id", "crossref", "pmc_cloud"}, CloudCopy: true, Offline: []string{"pmc_cloud"}}
 	st, l, c, q := simulator(t, sc.Sources)
 	first, err := sc.Discover(t.Context(), st, l, q, c.now, c.advance)

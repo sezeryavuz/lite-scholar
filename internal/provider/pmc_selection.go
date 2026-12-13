@@ -11,6 +11,9 @@ import (
 // File previews are part of the confirmation digest. They describe
 // synthetic artifacts only, without an address supplied by a user.
 type CopyReview struct {
+	Action        string `json:"file_action"`
+	Stored        string `json:"stored_edition,omitempty"`
+	StoredWarning string `json:"stored_warning,omitempty"`
 	From          string `json:"from_edition,omitempty"`
 	Source        string `json:"source,omitempty"`
 	Title         string `json:"source_title,omitempty"`
@@ -63,6 +66,7 @@ func (sc Scenario) CopyPreview(plan []Template) *CopyReview {
 			continue
 		}
 		v := sc.selection
+		v.Action, v.Stored, v.StoredWarning = sc.candidate.action, sc.candidate.id, sc.candidate.warning
 		v.PMCID, v.DOI = pmcObjectKey, "10.0000/plot-a"
 		v.Grant, v.Author, v.FileTitle = "CC0-1.0 · authored exercise only", "A. Example", pmcJournalTitle
 		v.Digest = pmcFileApproval(t, sc.ChangedPDF)
@@ -151,6 +155,11 @@ func (sc Scenario) selectCopy(st *library.Store) (Scenario, error) {
 		return sc, nil
 	}
 	return sc, library.Conflict
+}
+
+func (sc Scenario) sameSource(s *library.Store) bool {
+	current, err := sc.selectCopy(s)
+	return err == nil && current.selection == sc.selection
 }
 
 func (x *simulationState) linkCopy(r library.Run) {
