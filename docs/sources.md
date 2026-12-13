@@ -1,0 +1,85 @@
+# Source review and extension · version 1
+
+## Inspect a route offline
+
+Open **Settings → Providers** as the owner. Expand a source, its **Origin and terms** and an operation. Inspect the disclosure and limits before trying the separate discovery simulator. Opening settings uses the local installation only. Source links in this view are inert. There is no live access switch, remote credential check, scrape fallback or usage-based charge.
+
+For a machine-readable register run the following in a [built checkout](../README.md#build-from-source). The command reads embedded public data. It needs no library, connection or account.
+
+```sh
+bin/lite-scholar profiles | python3 -c '
+import json, sys
+v = json.load(sys.stdin)
+assert v["network"] == "off" and v["payable_usd"] == 0
+assert all(not s["live"] for s in v["sources"])
+for source in v["sources"]:
+    profile = v["operations"][source["id"]]
+    for op in profile["operations"]:
+        print(source["id"], source["access"], op["name"], op["state"],
+              op.get("limits", {}).get("spacing_ms", "n/a"), op["reason"])
+'
+```
+
+The [registry](../internal/provider/profiles.tsv) lists 41 profiles, including separate access modes. [Review notes](../internal/provider/evidence.go) supply the public reading list and context. [Descriptions](../internal/provider/contract.go) and [operation limits](../internal/provider/budget.go) feed the CLI, `GET /v1/providers`, settings and tests. A review date records a reference check. The independent reviewer remains pending. The first review window ends at the start of 2027-03-13 UTC. After expiry a fixture route stops until reassessed. A failing regression at that boundary needs an explicit policy update. Never change the clock to clear it.
+
+| Path | What to inspect | Limits of this exercise |
+|---|---|---|
+| OpenAlex and Crossref | Work or DOI match, field loss, source rank, version, index vs publication clock, correction relations and graph direction | Authored records only. A related work is a candidate. Missing DOI status is unchecked. No Plus, remote ranking, content service or prepaid path. |
+| PMC and publisher locations | [ID converter](https://pmc.ncbi.nlm.nih.gov/tools/id-converter-api/) mappings for base, current, explicit version and manuscript, [JATS](https://pmc.ncbi.nlm.nih.gov/tools/oai/) and [Cloud](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) evidence | One separately chosen synthetic copy, verified identifier, license, edition and digest. Publisher files, legacy services and unverified manuscript copies stay unavailable. |
+| HN | [Algolia](https://hn.algolia.com/api) story and comment searches and [official v0](https://github.com/HackerNews/API) IDs, parent, children and deletion gaps | Separate unconfirmed hits, sampled recent stories and bounded context. A list consumes a request. No historical completeness or rights to repost discussion. |
+| NASA, MIT, TRT, TÜBİTAK and W3C | Source link, original language, timestamp and inclusion in the fetched window | Local filtering over synthetic feed pages. No backfill or article download. Journal releases, institutional news and standards coverage differ. |
+| arXiv, PubMed, Europe PMC and TR Dizin | Preprint version, PMID, record key, language, field or year precision, national coverage | Contact, license, reuse and quota checks depend on the route. A record in two indexes can still describe one experiment. |
+| DataCite, Zenodo, OpenML and OpenAIRE | DOI or local ID, explicit version, data relationship and credit | No dataset downloads or inferred file rights. Guest and attribution checks remain open. |
+| OpenCitations, Unpaywall and notices | Incoming and outgoing DOI edges, location hints and status changes | No publication text or redistributable database. The local notice importer needs an exact edition and a dated, credited CSV. |
+| GitHub, Stack Exchange and DOAJ | Public repository, issue vs PR, release, site-specific question and journal identifiers | Selected metadata templates only. No repository clone, code execution, asset retrieval, posting or guaranteed recent journal coverage. |
+| Discourse, OAI institutions, reports, announcements and other aggregators | Explicitly unavailable, manual or unverified rows with the missing prerequisite | A named institution or forum, a reviewed feed, evidence of public distribution or an access agreement may be needed. No generic web fetch. |
+
+The simulator uses fixed, authored terms, response bodies and file rights. Some operations have parser and template exercises only. Metadata exposed by the simulator can exceed what an actual provider permits retaining. Never point it at a service or replace the test transport with the default HTTP client. Unavailable operations should keep a reason, a disabled state and a deliberate manual alternative. A proposed fallback needs its own preview and allowance.
+
+## Check rights and quotas
+
+Work from a specified revision, the register and public primary documentation. For an assigned review, keep unpublished findings in a new private directory. Write only the agreed source profile, implementation and tests. Budget 15 minutes for the offline checks. No step authorizes an account, a live request, a rights decision or a new dependency.
+
+1. Identify each host, path, API version, operation and access mode. Distinguish anonymous, approved contact, account, unsupported and manual modes. Record the official terms, rate documentation, date, applicable region, purpose, expiry, reviewer and evidence of a non-billable path. Keep account details out of the record. Unknown totals or reset times remain unknown.
+2. Check fields individually for transient processing, caching, display, durable retention, indexing, export, sharing and attribution. Treat file, figure, abstract, discussion and metadata rights separately. Check downstream withdrawals. A locator grants no copy rights. Preserve an authorized pointer or mark the gap where text cannot be kept.
+3. Review [included units](https://help.openalex.org/access/example-costs/), [shared IP limits](https://help.openalex.org/api/authentication/), [prepaid behavior](https://help.openalex.org/access/pricing/) and [Crossref tiers](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/) independently. In this build an OpenAlex search costs ten simulated units, an incoming list one and a singleton zero. The installation caps the simulation at 500 units per day, with zero payable overflow. Unknown balance blocks a metered request. Keys that might draw paid funds stay disabled. The Crossref contact probe uses a synthetic header. Ordinary lookups and public searches are keyless.
+4. Check the minimum of authorization, operator policy, preferences, source caps, shared allowances and remaining capacity. Apply the longest spacing and earliest expiry. A response can reduce available units. A missing header supplies no new grant. Observe actual billed-attempt accounting even when a call fails. Never rotate identity to bypass a limit.
+5. Compare [review notes](../internal/provider/evidence.go) against official documentation again before changing status. Hand off source and operation, public links, scope, allowed fields, intended purpose, restrictions, clock, test cases, coverage gap, proposed expiry and unresolved decisions. A second reviewer must assess eligibility and scientific coverage independently.
+
+A new installation allows 48 metadata attempts and 12 MiB decoded per run. One installation day starts at UTC midnight and permits at most 144 attempts and 36 MiB. Tests and scheduled steps share a sublimit of 96 attempts and 24 MiB, preserving 48 and 12 MiB for manual work. At most two hosts are active, one request per host. Confirmed files have separate ceilings of two per day, one active, 25 MiB each. Retry, fallback and status probes consume capacity. Quota history survives changes to preferences. Provider-side remaining capacity across different installations is unknown.
+
+| Run pool | Starts before other limits |
+|---|---:|
+| Works | 8 |
+| DOI metadata and notices | 8 |
+| Discussion search | 4 |
+| Official context | 16 structurally, at most 12 in the first minute |
+| Feed reads | 3 |
+| Other metadata | 9 |
+
+The last response needs five seconds. Starts at zero through 55 seconds give at most twelve official reads. Subtract one for a list or root. A five-second delay leaves ten story reads after a list. At the boundary, inspect the unvisited frontier. Resume only with a fresh confirmation and the remaining shared balance. A feed has a six-hour minimum interval. Local review stays available during a cooldown.
+
+To practice a restriction with the service stopped, use a new directory. This only previews an operator restriction. The `routes` object replaces the operator map on confirmation.
+
+```sh
+sample=$(mktemp -d)
+bin/lite-scholar example --data "$sample" >/dev/null
+printf '%s' '{"routes":{"mit":{"disabled":true},"crossref":{"spacing_ms":2000}}}' |
+  bin/lite-scholar policy --data "$sample"
+```
+
+Review the entire current and proposed object. A deliberate change requires the identical input with `--confirm` and the displayed digest. Resetting UI preferences leaves the operator ceiling and past consumption intact. See [storage consent](storage.md) for separate cache and diagnostics ceilings. The default response path stores no cache.
+
+## Add a source
+
+1. For a feed, add a unique short ID, fixed HTTPS host and path, `feed` operation, allowed fields, date basis, rights class, fallback and review reference. Fill in the review notes. Leave live access off. Use a reserved example domain and an authored RSS or Atom body in a test. The [extension test](../internal/provider/contract_test.go) demonstrates an in-memory registration, a Turkish title, UTC conversion, rejected terms, a shared pool and a stop switch. W3C uses the same engine with a static profile.
+2. For a new API, implement a closed mapping in [Translate](../internal/provider/registry.go), bounded response handling in [Parse](../internal/provider/parse.go), identity validation, disclosure, typed pagination, clock precision and explicit query losses. No dynamic code, raw transport, user-supplied destination or unreviewed expansion. Add an authored [fixture](../internal/provider/fixture.go). Bump the mapper, record applicable rights and confirm that a policy change invalidates old grants.
+3. Use the [broker](../internal/provider/broker.go) for every attempt. Check caps, short reads, denied routes, schema change, too many results, incomplete pages, repeated cursors, cancellation, expiry, deletion and unavailable responses. Verify a valid empty page separately. A gap leaves the last successful checkpoint intact. Never synthesize a successful result to mask an outage.
+4. Measure both languages with the [frozen tests](science.md#reproduce-a-ranking-regression). Report source-specific regressions, missed families, false merges, license impact and exact revision. Keep the reference labels unchanged. Stop on ambiguous provenance, newly payable access, missing rights, unbounded data, an unexpected host, credential disclosure or a mismatch between the preview and receipts.
+
+```sh
+export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension
+git rev-parse HEAD
+GOPROXY=off go test -count=1 -timeout 10m ./internal/provider ./internal/policy ./internal/server
+GOPROXY=off go test -race -count=1 -timeout 10m ./internal/provider -run 'Test(FeedExtension|PerOperationFailureAccounting|MismatchedResponseKeepsGap|OfflineContract|ChangedPolicyNeedsAnotherReview)$' -v
+```

@@ -642,6 +642,7 @@ function providerControls(x){
     const operator=x.ledger.operator?.routes?.[p.id]||{}
     const choice=x.ledger.preferences?.[p.id]||{}
     const info=x.profiles.operations[p.id]
+    const notes=info.review_notes
     const local=p.id==='notice_csv'
     const available=info.operations.some(o=>o.fixture)
     const policies=info.operations.map(o=>{
@@ -676,7 +677,10 @@ function providerControls(x){
     wrap.append(detail(p.id+' · '+p.access+(local?(stop.input.checked?' · blocked':' · manual'):' · off'),
       el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
       el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
-      el('p',p.reviewer+' · '+p.review+' to '+p.expires),el('code',p.evidence),
+      el('p',p.reviewer+' · '+p.review+' to '+p.expires),
+      detail('Origin and terms',el('p',notes.area+' · '+notes.language),el('p',notes.grammar),el('p',notes.evidence),el('p',notes.credit),
+        el('p',notes.upstream_allowance+' · reset '+notes.upstream_reset+' · response cache '+notes.cache),
+        ...notes.references.map(link=>el('p',link))),
       el('p',(usage.Attempts||0)+' metadata requests · '+(usage.Bytes||0)+' bytes · '+(usage.Credits||0)+' included units · '+(usage.Files||0)+' files. Last host status · '+(host.LastStatus||'unknown')+' · in flight '+Number(Boolean(host.Active))),
       el('p',host.Blocked?'Host paused':host.Pause?'Cooldown boundary '+new Date(host.Pause).toISOString():'No recorded cooldown'),
       el('p',p.attribution+' · '+info.retention_rule),...policies,

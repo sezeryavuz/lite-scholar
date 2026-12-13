@@ -12,6 +12,7 @@ import (
 // Description is public, read-only and transport-free. The simulator is a
 // separate capability from a reviewed live operation.
 type Description struct {
+	Review      ReviewNotes `json:"review_notes"`
 	Schema      string      `json:"schema,omitempty"`
 	Mapper      string      `json:"mapper,omitempty"`
 	Policy      string      `json:"policy,omitempty"`
@@ -35,7 +36,7 @@ func Describe(id string, now time.Time) (Description, error) {
 	if !ok {
 		return Description{}, library.Missing
 	}
-	d := Description{Schema: Version, Mapper: mapper(id), Policy: id + "/" + p.Review, Owner: "LiteScholar maintainers", Scope: "shared egress · provider balance unknown", Retention: map[string]string{
+	d := Description{Review: review(p), Schema: Version, Mapper: mapper(id), Policy: id + "/" + p.Review, Owner: "LiteScholar maintainers", Scope: "shared egress · provider balance unknown", Retention: map[string]string{
 		"open":      "attributed metadata within the earlier rights and installation deadline",
 		"facts":     "authorized bibliographic facts only · disposable cache up to 24 hours",
 		"link":      "approved link and observation time only · no persistent snippet",

@@ -60,6 +60,15 @@ func TestOfflineContract(t *testing.T) {
 		if e != nil || d.Fingerprint == "" || d.Mapper == "" || d.Owner == "" || d.Revocation == "" || len(d.Operations) == 0 {
 			t.Fatal(profile.ID)
 		}
+		notes := d.Review
+		if notes.Area == "" || notes.Area == "unclassified" || notes.Language == "" || notes.Grammar == "" || notes.Allowance == "" || notes.Reset == "" || notes.Attribution == "" || notes.Evidence == "" || notes.Cache != "off" || len(notes.ReferenceURLs) == 0 {
+			t.Error("missing access review", profile.ID)
+		}
+		for _, u := range notes.ReferenceURLs {
+			if !library.SafeLink(u) {
+				t.Fatal("invalid reference", profile.ID)
+			}
+		}
 		expired, e := Describe(profile.ID, when.AddDate(1, 0, 0))
 		if e != nil {
 			t.Fatal(e)
