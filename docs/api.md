@@ -239,6 +239,20 @@ three times without increasing provider counters. New investigations have
 new random IDs and timestamps, so compare a replay to its own approved
 digest. Use the fixed example in `scripts/smoke.sh` to compare installations.
 
+## Reopen a review with missing evidence
+
+`GET /v1/runs/{id}/reviews` requires all visible citations to pass.
+`GET /v1/runs/{id}/review-state` returns the current revision, checked
+events, optional issues with edition and event IDs, and a count of withheld
+claims. Each issue has a fixed reason. Never render a cached quotation or
+claim for the affected edition. The response can change while the revision
+stays constant, so revalidate the ETag. The findings view carries the same
+issue list and withheld count. Both views require private review access.
+
+See [checking a failed citation](science.md#when-a-checked-citation-goes-missing)
+for recovery. A rights withdrawal still removes the record. It cannot be
+bypassed by inspecting the queue.
+
 ## Inspect what leaves a private bundle
 
 A local file includes the strategy, original citation fields, provider

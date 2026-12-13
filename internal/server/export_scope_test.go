@@ -67,7 +67,7 @@ func TestScopeReductionOnReview(t *testing.T) {
 	}
 	minimal := narrow("records:read", "passages:read")
 	reviews := narrow("records:read", "passages:read", "review:read")
-	for _, path := range []string{"runs/s1/reviews", "runs/s1/findings"} {
+	for _, path := range []string{"runs/s1/reviews", "runs/s1/review-state", "runs/s1/findings"} {
 		if w := minimal.do(path, "", ""); w.Code != 403 {
 			t.Error("private review exposed", path, w.Code)
 		}

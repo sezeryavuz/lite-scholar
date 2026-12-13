@@ -27,6 +27,33 @@ scripts/smoke.sh
 
 Stop on a wrong edition, missing context, altered hash, stale status used affirmatively, uncertain permission or an automatic OCR confirmation. Give the reviewer a synthetic case ID, release candidate, expected and observed range, hash comparison, rights decision and missing checks. Do not include licensed text in a public report.
 
+## When a checked citation goes missing
+
+The reading view rechecks visible evidence when you reopen a snapshot.
+**Review citations** lists the affected editions and failed checks. An
+unmapped page, changed text, damaged object or missing PDF reader can
+remove a verification badge. The view hides that edition’s quotations
+and dependent claims so that a failed correction cannot bring an earlier
+statement back. It keeps unaffected evidence, decisions and current warnings
+available. Check the withheld count before reading the remaining findings.
+
+Check the reader installation and compare the original digest with a
+separately verified backup. Use the [recovery procedure](hosting.md)
+if necessary, then choose **Check citations again**. A successful read
+clears the issue without rewriting the review log. Keep a different copy
+as a distinct edition. Do not repair a mismatch by editing the stored
+record, moving a quotation or assigning new coordinates to an earlier claim.
+Exports require the full check to pass.
+
+The [browser exercise](../scripts/citation-checks.cjs) temporarily moves
+one synthetic blob in a disposable test library. It checks the citation
+queue, an unrelated contrary finding, narrow-screen keyboard access and
+recovery at the original revision. Run after installing the browser tests.
+
+```sh
+node scripts/browser.cjs --review-state
+```
+
 ## Compare two passages
 
 In **Changes**, choose the baseline snapshot and **Compare passages**.

@@ -185,13 +185,17 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				}
 			}
 			v, e = st.Findings(run, rev)
-		case "reviews":
+		case "reviews", "review-state":
 			if p.Audience != "" || !p.satisfies(reviewPermission) {
 				fail(w, 403, "scope")
 				return
 			}
 			revision := st.Revision()
-			v, e = st.Events(id, revision)
+			if op == "review-state" {
+				v, e = st.ReviewView(id, revision)
+			} else {
+				v, e = st.Events(id, revision)
+			}
 			if e == nil {
 				w.Header().Set("X-Review-Revision", strconv.Itoa(revision))
 			}

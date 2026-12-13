@@ -55,6 +55,7 @@ var operations = []operation{
 	{"GET", "/runs/{id}/stream", "streamBundle", exportPermission, "", "Bundle", "200", "Download the reviewed bytes using the quoted preview digest in If-Match. No disk requirement."},
 	{"GET", "/runs/{id}/screening", "panel", "screen:read", "", "object", "200", "Read a blinded panel or adjudication queue when lab mode is enabled."},
 	{"GET", "/runs/{id}/findings", "findings", reviewPermission, "", "Findings", "200", "Inspect reviewed study groupings, claim links, date precision and topic counts."},
+	{"GET", "/runs/{id}/review-state", "reviewState", reviewPermission, "", "ReviewState", "200", "Read checked events, citation issues and withheld claim counts for the current revision."},
 	{"GET", "/runs/{id}/reviews", "events", reviewPermission, "", "Event[]", "200", "Inspect the library review history for visible editions."},
 	{"GET", "/editions/{id}", "edition", "records:read", "", "metadata", "200", "Read scoped metadata and the current status warning."},
 	{"GET", "/editions/{id}/passages", "passage", "passages:read", "", "Passage", "200", "Read a bounded UTF-8 span and locator. Offsets are half-open."},

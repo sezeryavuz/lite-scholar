@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path')
+const crypto=require('node:crypto')
+
+// Move only the authored object in this new browser test's disposable library.
+module.exports=async function checks(page,click,dir,origin,shot){
+  const endpoint=origin+'/v1/runs/s1/review-state'
+  const original=await page.request.get(endpoint)
+  assert.equal(original.status(),200)
+  const initial=await original.json()
+  const citation=initial.events.find(v=>v.id==='ev1')
+  const tag=original.headers().etag
+  assert.match(citation.sha256,/^[0-9a-f]{64}$/)
+  const file=path.join(dir,'objects','sha256',citation.sha256.slice(0,2),citation.sha256)
+  const saved=fs.readFileSync(file)
+  assert.equal(crypto.createHash('sha256').update(saved).digest('hex'),citation.sha256)
+  assert.equal(saved.toString(),'Results\n'+citation.quote)
+  const parked=file+'.unavailable'
+  assert.ok(!fs.existsSync(parked))
+  fs.renameSync(file,parked)
+  try{
+    const current=await page.request.get(endpoint,{headers:{'If-None-Match':tag}})
+    assert.equal(current.status(),200)
+    assert.notEqual(current.headers().etag,tag)
+    const v=await current.json()
+    assert.equal(v.revision,initial.revision)
+    assert.equal(v.withheld_claims,1)
+    assert.equal(v.issues[0].reason,'integrity')
+    assert.ok(!JSON.stringify(v).includes(citation.quote))
+    for(const route of ['runs/s1/reviews','evidence/ev1','runs/s1/stream-preview?audience=local&revision=15']){
+      const r=await page.request.get(origin+'/v1/'+route)
+      assert.ok(r.status()>=400,route)
+      assert.ok(!(await r.text()).includes(citation.quote))
+    }
+    await click('Findings')
+    await page.getByRole('button',{name:'Inspect citation issues',exact:true}).waitFor()
+    assert.doesNotMatch(await page.innerText('#panel'),/In plot A the revised report|Verified quotation|Review cited summary/)
+    assert.match(await page.innerText('#panel'),/Plot B reported no noon difference/)
+    await page.keyboard.press('Escape')
+    await page.locator('#citation-alert').waitFor()
+    assert.ok(await page.locator('#export').isDisabled())
+    assert.equal(await page.locator('#reader mark').count(),0)
+    assert.doesNotMatch(await page.innerText('#reader'),/In plot A the revised report|Verified quotation/)
+    await page.locator('#list [data-edition="eb"]').click()
+    await page.locator('#reader h2').filter({hasText:'plot B'}).waitFor()
+    await click('Review citations')
+    await page.getByText('Review before citing',{exact:true}).waitFor()
+    await click('Inspect edition')
+    await page.getByText(/Citation check pending/).waitFor()
+    await page.setViewportSize({width:320,height:760})
+    await page.locator('#citation-alert button').focus()
+    await page.keyboard.press('Enter')
+    await page.getByText('Review before citing',{exact:true}).waitFor()
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=320 && document.getElementById('modal').scrollWidth<=document.getElementById('modal').clientWidth+1))
+    await shot('citation-checks')
+  }finally{fs.renameSync(parked,file)}
+  await click('Check citations again')
+  await page.locator('#reader mark').filter({hasText:citation.quote}).waitFor()
+  assert.equal(await page.locator('#citation-alert').count(),0)
+  assert.ok(await page.locator('#export').isEnabled())
+  assert.equal((await page.request.get(endpoint,{headers:{'If-None-Match':tag}})).status(),304)
+  await page.setViewportSize({width:1390,height:1050})
+  console.log('Missing object withheld the dependent finding and blocked export. The original digest restored the citation at the same revision.')
+}

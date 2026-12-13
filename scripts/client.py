@@ -56,6 +56,8 @@ def run(app):
     call("/v2/runs/s1/hits", hdr, status=404)
     call("/v1/runs/s0", hdr, status=404)
     call("/v1/owner/providers", hdr, status=403)
+    for operation in ("reviews", "review-state", "findings", "stream-preview"):
+        call("/v1/runs/s1/" + operation, hdr, status=403)
     call("/v1/searches", hdr, {}, 403)
     call("/v1/exports", hdr, {}, 403)
     call("/v1/simulations", hdr, {}, 403)

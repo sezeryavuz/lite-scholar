@@ -78,10 +78,11 @@ async function request(path,body,method,signal,expected) {
     throw problem
   }
   const value=await r.json()
-  if(path.endsWith('/reviews')){
+  if(path.endsWith('/review-state')){
     const revision=r.headers.get('X-Review-Revision')
-    if(!Array.isArray(value)||!revision||!/^\d+$/.test(revision))throw Error('The review history has no revision. Check the server version.')
-    Object.defineProperty(value,'revision',{value:Number(revision)})
+    if(!Array.isArray(value.events)||!revision||!/^\d+$/.test(revision)||value.revision!==Number(revision)||!Number.isSafeInteger(value.withheld_claims)||(value.issues&&!Array.isArray(value.issues)))throw Error('Invalid review state. Check the server version.')
+    Object.defineProperties(value.events,{revision:{value:value.revision},issues:{value:value.issues||[]},withheld:{value:value.withheld_claims}})
+    return value.events
   }
   return value
 }
@@ -156,6 +157,45 @@ $('refresh').onclick=act(async()=>{
   await openQuestion(question,x.run)
   await changes()
 })
+function setReviewState(view) {
+  events=view
+  $('citation-alert')?.remove()
+  $('export').disabled=!!view.issues.length
+  if(!view.issues.length)return
+  const alert=el('div',undefined,'row')
+  alert.id='citation-alert'
+  const count=quantity(view.issues.length,'citation check')+' pending · '+quantity(view.withheld,'claim')+' withheld'
+  const notice=el('p',count,'warning')
+  notice.setAttribute('role','status')
+  alert.append(notice,button('Review citations',showCitationIssues))
+  $('coverage').prepend(alert)
+}
+function showCitationIssues(){
+  const reasons={
+    integrity:'The saved event or the original bytes failed an integrity check.',
+    mismatch:'The recorded words, edition or coordinates did not match.',
+    unmapped:'The visible page could not be matched to the text layer.',
+    reader_unavailable:'The isolated PDF reader is unavailable.',
+    check_failed:'The citation could not be checked.'
+  }
+  const rows=events.issues.map(issue=>{
+    const card=el('section',undefined,'finding')
+    const hit=hits.find(h=>h.edition===issue.edition)
+    card.append(el('h3',hit?.title||'Edition unavailable'),
+      el('p',reasons[issue.reason]||reasons.check_failed),
+      el('p','Edition '+issue.edition+' · event '+issue.event))
+    if(hit)card.append(inspectLink(issue.edition,'Inspect edition'))
+    return card
+  })
+  panel('Citation checks',el('h2','Review before citing'),
+    el('p','Quotations for these editions and '+quantity(events.withheld,'linked claim')+' are hidden. Export is paused. Other sources remain available.'),
+    el('p','Check the isolated reader or recover the matching original from a verified backup. A different copy needs a separate edition and a new visual review.'),
+    button('Check citations again',async()=>{
+      $('modal').close()
+      await openRun(run.id)
+      if(run&&!events.issues.length)$('message').textContent='All stored citation checks passed for the accessible editions.'
+    },true),...rows)
+}
 async function openRun(id,target){
   const ticket=resetReading()
   $('message').textContent='Reading snapshot…'
@@ -173,7 +213,7 @@ async function openRun(id,target){
       items.push(...page.hits)
       cursor=page.next_cursor
     }
-    reviews=await request('runs/'+id+'/reviews')
+    reviews=await request('runs/'+id+'/review-state')
   }catch(e){
     if(ticket!==navigation)return
     $('mode').textContent='Snapshot unavailable'
@@ -181,7 +221,7 @@ async function openRun(id,target){
     throw e
   }
   if(ticket!==navigation)return
-  run=snapshot;hits=items;events=reviews
+  run=snapshot;hits=items
   for(const b of $('tools').querySelectorAll('button'))b.disabled=false
   $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
@@ -211,6 +251,7 @@ async function openRun(id,target){
   if(run.recipe?.includes('candidates1')&&run.observations?.length)
     $('coverage').append(button('Original result lists',showOriginalLists))
   if(run.schedule)$('coverage').append(el('p','Synthetic occurrence · '+run.schedule.simulated_at+' · metadata only'))
+  setReviewState(reviews)
   $('reader').replaceChildren()
   filterLane('all')
   if(target){
@@ -274,7 +315,9 @@ async function inspect(h,jump,evidenceID,target){
   if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
-  if(m.sha256) {
+  if(events.issues.some(v=>v.edition===m.id)) {
+    out.append(el('p','Citation check pending. Quotations and dependent findings for this edition are unavailable.','warning'),button('Inspect citation issue',showCitationIssues))
+  }else if(m.sha256) {
     const saved=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID))
     if(evidenceID&&!saved)throw Error('This citation has changed. Reopen the snapshot and check its history.')
     const path='editions/'+m.id+'/passages?'
@@ -357,7 +400,7 @@ async function inspect(h,jump,evidenceID,target){
         confirm=button('I compared these words in context',async()=>{
           if(briefs&&new TextEncoder().encode(scope.value.trim()).length>256)throw Error('Keep the scope within 256 UTF-8 bytes.')
           await request('evidence',{kind:'evidence',scope:briefs?scope.value.trim():undefined,run:run.id,edition:m.id,original_sha256:m.original,related_regions:region?.value?[region.value]:[],sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
-          events=await request('runs/'+run.id+'/reviews');await inspect(h,false)
+          await edited(h)
         })
         confirm.disabled=m.media==='application/pdf'
         span.append(confirm)
@@ -476,9 +519,9 @@ function decision(h) {
 async function edited(h) {
   $('modal').close()
   const ticket=navigation
-  const reviews=await request('runs/'+run.id+'/reviews')
+  const reviews=await request('runs/'+run.id+'/review-state')
   if(ticket!==navigation)return
-  events=reviews
+  setReviewState(reviews)
   await inspect(h,false)
 }
 function claim(h,related){
@@ -1208,7 +1251,7 @@ function recordLink(h,target='') {
     button('Record relationship',async()=>{
       if(!why.value.trim())throw Error('Explain this link or split.')
       await request('relations',{run:run.id,edition:h.edition,target:to.value,action:type.value,reason:why.value})
-      events=await request('runs/'+run.id+'/reviews')
+      setReviewState(await request('runs/'+run.id+'/review-state'))
       await findings()
     },true))
 }
@@ -1273,18 +1316,24 @@ async function findings(){
   const token=navigation
   const report=await request('runs/'+run.id+'/findings')
   if(token!==navigation)return
+  if(JSON.stringify(events.issues)!==JSON.stringify(report.issues||[])){
+    const id=run.id
+    await openRun(id)
+    if(!run||run.id!==id||JSON.stringify(events.issues)!==JSON.stringify(report.issues||[]))throw Error('The citation checks changed. Reopen Findings.')
+  }
   if(events.revision!==report.revision){
-    const current=await request('runs/'+run.id+'/reviews')
+    const current=await request('runs/'+run.id+'/review-state')
     if(token!==navigation)return
     if(current.revision!==report.revision)throw Error('Review changed. Please reopen Findings.')
-    events=current
+    setReviewState(current)
   }
   panel('Findings',el('h2','What does the evidence say?'),
     el('p',quantity(report.linked_study_units,'linked study unit')+' · '+quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
     el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
     row(button('Study families',()=>showFamilies(report)),button('Timeline',()=>showTimeline(report)),button('Attention',()=>showAttention(report))))
-  if(briefs)$('panel').append(button('Review cited summary',()=>showBrief(report.revision)))
-  if(!report.cards?.length)$('panel').append(el('p','No saved findings yet. Select a result and choose Add interpretation.'))
+  if(events.issues.length)$('panel').append(el('p',quantity(events.withheld,'linked claim')+' withheld pending citation checks.','warning'),button('Inspect citation issues',showCitationIssues))
+  else if(briefs)$('panel').append(button('Review cited summary',()=>showBrief(report.revision)))
+  if(!events.withheld&&!report.cards?.length)$('panel').append(el('p','No saved findings yet. Select a result and choose Add interpretation.'))
   for(const f of report.cards||[]){
     const v=f.claim,h=hits.find(x=>x.edition===v.edition)
     const article=el('section',undefined,'finding')

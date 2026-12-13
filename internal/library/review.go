@@ -2,7 +2,6 @@ package library
 
 import (
 	"bytes"
-	"encoding/json"
 	"reflect"
 	"strings"
 	"time"
@@ -211,11 +210,12 @@ func (s *Store) checkQuote(v Event, derived *Locator) error {
 func (s *Store) Event(id string) (Event, error) {
 	var v Event
 	var b []byte
-	if s.DB.QueryRow("select content from event where id=?", id).Scan(&b) != nil {
+	var kind, edition string
+	if s.DB.QueryRow("select kind,edition,content from event where id=?", id).Scan(&kind, &edition, &b) != nil {
 		return v, Missing
 	}
-	if json.Unmarshal(b, &v) != nil {
-		return v, Damaged
+	if Decode(b, &v) != nil || v.ID != id || v.Kind != kind || v.Edition != edition {
+		return Event{}, Damaged
 	}
 	if v.Edition != "" {
 		if _, e := s.Edition(v.Edition); e != nil {
@@ -440,44 +440,4 @@ func (s *Store) Revision() int {
 	var n int
 	_ = s.DB.QueryRow("select coalesce(max(seq),0) from event").Scan(&n)
 	return n
-}
-func (s *Store) Events(run string, revision int) ([]Event, error) {
-	r, e := s.Run(run)
-	if e != nil {
-		return nil, e
-	}
-	visible := map[string]bool{}
-	for _, h := range r.Hits {
-		visible[h.Edition] = true
-	}
-	rows, e := s.DB.Query("select id,edition from event where seq<=? order by seq", revision)
-	if e != nil {
-		return nil, e
-	}
-	var ids []string
-	for rows.Next() {
-		var id, edition string
-		if rows.Scan(&id, &edition) != nil {
-			rows.Close()
-			return nil, Damaged
-		}
-		if edition == "" || visible[edition] {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
-	ev := []Event{}
-	for _, id := range ids {
-		v, e := s.Event(id)
-		if e == Denied {
-			continue
-		}
-		if e != nil {
-			return nil, e
-		}
-		if visible[v.Edition] || v.Edition == "" && v.Run == run {
-			ev = append(ev, v)
-		}
-	}
-	return ev, rows.Err()
 }

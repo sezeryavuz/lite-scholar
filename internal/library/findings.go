@@ -27,6 +27,8 @@ type Finding struct {
 	Verified []string `json:"verified,omitempty"`
 }
 type Findings struct {
+	Issues      []ReviewIssue   `json:"issues,omitempty"`
+	Withheld    int             `json:"withheld_claims"`
 	Revision    int             `json:"revision"`
 	Families    []Group         `json:"families,omitempty"`
 	StudyCount  int             `json:"linked_study_units"`
@@ -69,10 +71,12 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 	if revision < 0 || revision > s.Revision() {
 		return out, Invalid
 	}
-	events, err := s.Events(r.ID, revision)
+	review, err := s.ReviewView(r.ID, revision)
 	if err != nil {
 		return out, err
 	}
+	out.Issues, out.Withheld = review.Issues, review.Withheld
+	events := review.Events
 	editions := map[string]Edition{}
 	for _, h := range r.Hits {
 		m, e := s.Edition(h.Edition)

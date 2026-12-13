@@ -90,6 +90,12 @@ async function main(){
       return
     }
     await shot('library')
+    await require('./citation-checks.cjs')(page,click,dir,origin,shot)
+    if(process.argv.includes('--review-state')){
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     await require('./navigation.cjs')(page,origin,click)
     await page.locator('#list button').first().focus()
     await page.keyboard.press('ArrowDown')
