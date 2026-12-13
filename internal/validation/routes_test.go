@@ -62,7 +62,7 @@ func (m metrics) record(t *testing.T, q prompt, mode string, list []library.Hit,
 		m[name] = new(scores)
 	}
 	p, r := m[name].add(list, keys)
-	if mode == "fusion" || mode == "discussions" {
+	if mode == "fusion" || mode == "discussions" || strings.HasPrefix(mode, "candidate-") {
 		t.Logf("%s %s P@10 %d/10 R@20 %d/10", q.ID, mode, p, r)
 	}
 }
@@ -81,22 +81,26 @@ func (m metrics) check(t *testing.T) {
 		}
 		p, r := float64(s.P10)/60, float64(s.R20)/60
 		t.Logf("%s P@10 %d/60 R@20 %d/60 minimum recall %.2f", name, s.P10, s.R20, s.Worst)
-		if strings.HasPrefix(name, "fusion-") && (p < .70 || r < .90 || s.Worst < .70) {
+		if (strings.HasPrefix(name, "fusion-") || strings.HasPrefix(name, "candidate-fusion-")) && (p < .70 || r < .90 || s.Worst < .70) {
 			t.Error("research threshold", name)
 		}
-		if strings.HasPrefix(name, "discussions-") && (p < .60 || r < .80 || s.Worst < .70) {
+		if (strings.HasPrefix(name, "discussions-") || strings.HasPrefix(name, "candidate-discussion-")) && (p < .60 || r < .80 || s.Worst < .70) {
 			t.Error("discussion threshold", name)
 		}
 	}
 }
 
-func ranked(t *testing.T, st *library.Store, q prompt) []library.Hit {
-	t.Helper()
+func reviewed(q prompt) library.Question {
 	req := library.Question{Original: q.Original, Mode: "ranked", Language: strings.Split(q.ID, "-")[1]}
 	for i, lang := range []string{"en", "tr"} {
 		req.Variants = append(req.Variants, library.Variant{Language: lang, Concepts: q.Variants[i]})
 	}
-	hits, e := st.Search(req, 600)
+	return req
+}
+
+func ranked(t *testing.T, st *library.Store, q prompt) []library.Hit {
+	t.Helper()
+	hits, e := st.Search(reviewed(q), 600)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -140,7 +144,8 @@ func TestIndependentDiscussion(t *testing.T) {
 			}})
 		}
 	}
-	if _, err := st.Import(inputs); err != nil {
+	editions, err := st.Import(inputs)
+	if err != nil {
 		t.Fatal(err)
 	}
 	results := metrics{}
@@ -151,6 +156,37 @@ func TestIndependentDiscussion(t *testing.T) {
 		g := keys[q.ID]
 		if len(g.Include) != 10 || len(g.Reasons) != 20 {
 			t.Fatal(q.ID)
+		}
+		// Stress the discussion scores with two explicit date orders. A
+		// newest-first feed is not a relevance-ordered discussion provider.
+		chronology := map[string][]library.Hit{}
+		for _, m := range editions {
+			if !strings.HasPrefix(m.ID, "D"+strings.Split(q.ID, "-")[0]+"-") {
+				continue
+			}
+			h := library.HitFor(m, "dated root", "", st.Now())
+			chronology[m.Source] = append(chronology[m.Source], h)
+		}
+		if len(chronology) != 2 {
+			t.Fatal("source coverage")
+		}
+		for _, order := range []string{"newest", "oldest"} {
+			for _, seq := range chronology {
+				slices.SortFunc(seq, func(a, b library.Hit) int {
+					if a.Date == b.Date {
+						return strings.Compare(a.Edition, b.Edition)
+					}
+					if order == "newest" {
+						return strings.Compare(b.Date, a.Date)
+					}
+					return strings.Compare(a.Date, b.Date)
+				})
+			}
+			fused := replayCandidates(t, st, q, chronology)
+			if len(fused) != 20 {
+				t.Fatal("lost dated roots")
+			}
+			results.record(t, q, "candidate-discussion-"+order, fused, g.Include)
 		}
 		local := ranked(t, st, q)
 		routes := map[string][]library.Hit{"local": local}
@@ -280,6 +316,8 @@ func TestFrozenProviderRanks(t *testing.T) {
 					t.Logf("%s absolute %d order gain %d leave-one-out %d pages %d gain/10 %.1f", r.Source, absolute, added, unique, len(r.Pages), 10*float64(added)/float64(len(r.Pages)))
 				}
 			}
+			liveRecipe := replayCandidates(t, st, q, votes)
+			results.record(t, q, "candidate-fusion", liveRecipe, g)
 			var inside []library.Hit
 			for _, h := range ranked(t, st, q) {
 				if first[h.Family] != "" {
@@ -331,4 +369,35 @@ func TestFrozenProviderRanks(t *testing.T) {
 		}
 	}
 	results.check(t)
+}
+
+// Use the same isolated field scorer and rank accumulator as the simulator.
+// The supplied lists contain only observations. No labels are consulted.
+func replayCandidates(t *testing.T, st *library.Store, q prompt, lists map[string][]library.Hit) []library.Hit {
+	t.Helper()
+	ids := []string{}
+	candidates := map[string]library.Hit{}
+	var rows []library.RankedHit
+	for route, list := range lists {
+		for i, h := range list {
+			if _, ok := candidates[h.Edition]; !ok {
+				ids = append(ids, h.Edition)
+			}
+			candidates[h.Edition] = h
+			rows = append(rows, library.RankedHit{Hit: h, Route: route, Rank: i + 1})
+		}
+	}
+	matches, err := st.CandidateMatches(reviewed(q), ids)
+	if err != nil || len(matches) != len(ids) {
+		t.Fatal(err, len(matches), len(ids))
+	}
+	for id, h := range candidates {
+		rows = append(rows, library.RankedHit{Hit: h, Route: "local", Rank: matches[id].Rank})
+	}
+	fused := library.FuseRanked(rows)
+	slices.Reverse(rows)
+	if library.Digest(fused) != library.Digest(library.FuseRanked(rows)) {
+		t.Fatal("order-sensitive replay")
+	}
+	return fused
 }
