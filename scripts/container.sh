@@ -25,3 +25,30 @@ docker run --name "lite-scholar-dev-smoke-$$" --rm --network none --read-only \
  sha256sum /data/replay
  if /opt/lite/lite-scholar serve --hosted --data /data --origin https://library.example.org --volume-id invalid; then exit 1; fi
 '
+# Initialization must also fail with the wrong identity, an untrusted host,
+# an undersized writable mount, a malformed injected port or no mount at all.
+for mode in absent wrong origin small port; do
+  set --
+  if [ "$mode" != absent ]; then
+    size=4g
+    if [ "$mode" = small ]; then size=2g; fi
+    set -- --tmpfs "/data:uid=10001,gid=10001,mode=0700,size=$size"
+  fi
+  docker run --rm --name "lite-scholar-dev-reject-$mode-$$" --network none --read-only \
+    --security-opt=no-new-privileges --cap-drop=ALL --memory=1g --memory-swap=1g \
+    "$@" --entrypoint /bin/sh "$image" -eu -c '
+    export PORT=8762
+    site=https://library.example.org
+    case "$1" in
+      absent) ;;
+      wrong) printf "%s" different > /data/.volume-id ;;
+      *) printf "%s" fixture-volume-1 > /data/.volume-id ;;
+    esac
+    if [ "$1" = origin ]; then site=http://library.example.org; fi
+    if [ "$1" = port ]; then PORT="8762:inline"; fi
+    if /opt/lite/lite-scholar example --hosted --init-hosted --data /data \
+         --origin "$site" --volume-id fixture-volume-1 >/dev/null; then exit 1; fi
+    test ! -e /data/library.sqlite
+  ' rejection "$mode"
+done
+scripts/hosted.sh
