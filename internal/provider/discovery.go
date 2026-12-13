@@ -340,9 +340,6 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		if id == "hn_official" || id == "hn_search" {
 			item.Link = "https://example.org/hn/" + item.ID
 		}
-		if id == "tubitak" {
-			item.Type = "article"
-		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
 		if item.Feed != nil {
 			keepFeed(&meta, t, item)

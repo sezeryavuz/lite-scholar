@@ -494,3 +494,18 @@ the server requires a fresh preview and records a different strategy.
 
 The [source guide](sources.md#stack-overflow-discussion) covers the
 anonymous ceiling, UTC dates, paging and reuse restrictions.
+
+## Read a feed receipt
+
+A feed coverage row can carry `feed_key_hashes`, including identifiers for
+unmatched entries. `observed` counts visible entries before filtering and
+`omitted` counts the ones left out locally. A complete sample with reusable
+validators can include a `feed_stamp` with a normalized `last_modified`,
+a tag digest, a response digest and the digest of its saved projection.
+No field in that stamp grants access. Clients cannot supply a conditional
+request header, remote destination or substitute body.
+
+An authorized `304` response uses one attempt. It retains the source
+observations from the earlier run, including their capture times. Inspect
+the coverage timestamps for the recheck time. A `304` without a matching
+sample remains partial. See [feed interpretation](sources.md#check-a-feed-sample).

@@ -103,8 +103,12 @@ async function main(){
     }
     // Keep independent studies in separate temporary libraries. This also
     // keeps each case within the unchanged per-session request policy.
-    if(process.argv.includes('--community')){
-      await require('./stack.cjs')(page,click)
+    if(process.argv.includes('--community')||process.argv.includes('--feeds')){
+      if(process.argv.includes('--community')){
+        await require('./stack.cjs')(page,click)
+        await click('New question')
+      }
+      await require('./feeds.cjs')(page,click)
       assert.equal(limited,0)
       assert.equal(external,0)
       assert.deepEqual(errors,[])

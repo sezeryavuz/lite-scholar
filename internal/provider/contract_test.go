@@ -455,7 +455,38 @@ func TestRefreshChangesNoticeNotEdition(t *testing.T) {
 	if err != nil || !fresh.Complete {
 		t.Fatal(err)
 	}
-	changes, err := st.Compare(next, fresh)
+	changed, err := st.Compare(next, fresh)
+	if err != nil || len(changed) != 5 {
+		t.Fatal("two publisher changes and three feed recoveries required", changed, err)
+	}
+	for _, source := range []string{"nasa", "mit", "trt"} {
+		if !slices.ContainsFunc(changed, func(v library.Change) bool {
+			return v.Kind == "coverage recovered" && v.Family == source && v.From == "partial" && v.To == "ok"
+		}) {
+			t.Fatal("missing feed", source)
+		}
+	}
+	for native, kind := range map[string]string{"release-13": "news item", "haber-31": "feed entry updated"} {
+		if !slices.ContainsFunc(fresh.Hits, func(h library.Hit) bool {
+			return h.Native == native && slices.ContainsFunc(changed, func(v library.Change) bool { return v.Kind == kind && v.Edition == h.Edition && v.Family == h.Family })
+		}) {
+			t.Fatal("unattributed feed change", native)
+		}
+	}
+	// A second interruption with unchanged data must report recovery
+	// alone, without repeating the NASA lead, the edit or the DOI notice.
+	sc.Base = fresh.ID
+	delayed, err := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if err != nil || delayed.Complete {
+		t.Fatal("feed cooldown", err)
+	}
+	c.t = c.t.Add(7 * time.Hour)
+	sc.Base = delayed.ID
+	unchanged, err := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if err != nil || !unchanged.Complete {
+		t.Fatal("steady refresh", err)
+	}
+	changes, err := st.Compare(delayed, unchanged)
 	if err != nil || len(changes) != 3 {
 		t.Fatal(changes, err)
 	}

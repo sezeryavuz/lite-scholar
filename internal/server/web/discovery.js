@@ -22,7 +22,9 @@ function suggestion(id){
     openaire:'Repository research outputs',
     github:'Public project leads',
     openml:'Machine learning datasets',
-    stack:'Community questions and answers'
+    stack:'Community questions and answers',
+    nasa:'US agency releases',mit:'Institutional research announcements',trt:'Turkish science and technology news',
+    tubitak:'Agriculture and forestry journal entries',w3c:'Announcements about standards'
   }
   return sources[id]||'Dated feed items in a limited publication window'
 }
@@ -70,6 +72,10 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.operation==='feed'){
+      route.append(el('p','One fixed URL. No search terms sent. Filter titles and categories here. At most 100 entries, six hours between checks.'))
+      if(scenario.base)route.append(el('p','Revalidate a matching authorized sample. The check counts even when nothing changed.'))
+    }
     if(q.provider==='stack'){
       route.append(el('p','Stack Exchange Network · Stack Overflow. This example keeps post identifiers and activity facts only.'))
       if(q.operation!=='answers')route.append(el('p',(q.clock==='updated'?'Last activity':'Creation time')+' · UTC '+q.from+' to '+q.to+'. At most one host start fits. Revisit missing languages separately.'))
@@ -424,5 +430,28 @@ function stackDetails(out,h){
   }
   section.append(el('p','Reported post license · '+(f.license||'unknown')),
     el('p','Synthetic community pointer. No post text saved. A selected answer does not establish scientific support. Check the specific revision and attribution before any reuse.'))
+  out.append(section)
+}
+
+function feedDetails(out,h){
+  const o=(run?.observations||[]).find(v=>v.edition===h.edition&&v.provider===h.source&&v.fields?.feed_format)
+  if(!o)return
+  const f=o.fields
+  const time=(label,key)=>{
+    const raw=o.assertions?.[key]?.raw
+    return el('p',label+' · '+(f[key]||'unknown')+(raw&&raw!==f[key]?' · reported as '+raw:''))
+  }
+  const section=detail('Feed entry',
+    el('p',(f.publisher_role||'Publisher entry')+' · '+f.feed_format+' · '+(f.language||'language unreported')),
+    el('code',f.feed),
+    time('Published','date'),time('Modified','updated'),
+    el('p','First seen here · '+f.first_seen),
+    el('p','Captured · '+o.captured),
+    el('p','Local '+f.feed_match+' match · '+f.entry_key+' key'),
+    el('p','Entry digest'),el('code',f.entry_hash))
+  if(f.mentioned_doi)section.append(el('p','Paper mentioned · '+f.mentioned_doi+' · verify separately. This news item is a separate source.'))
+  if(f.specification)section.append(el('p','Announced document · '+f.reported_stage+' · '+f.specification_date),
+    el('code',f.specification),el('p','Current status and effective dates remain unverified.'))
+  section.append(el('p','Latest sample only. This discovery step did not fetch the article, attachments or related links.'))
   out.append(section)
 }

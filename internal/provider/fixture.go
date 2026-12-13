@@ -139,12 +139,8 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				}
 			}
 		case "www.nasa.gov", "news.mit.edu", "www.trthaber.com", "www.w3.org", "journals.tubitak.gov.tr":
-			lang, title := "en", "Shade trial and noon canopy temperatures"
-			if host == "www.trthaber.com" {
-				lang, title = "tr", "Gölgeleme ve öğle sıcaklığı"
-			}
-			body = fmt.Sprintf(`<rss version="2.0"><channel><language>%s</language><item><guid>n1</guid><title>%s</title><pubDate>Thu, 10 Dec 2026 09:00:00 +0000</pubDate><link>https://example.org/news/%s</link></item></channel></rss>`, lang, title, host)
-			stamp := "Thu, 10 Dec 2026 09:00:00 GMT"
+			var stamp string
+			body, stamp = publisherExample(host, f.Refresh)
 			tag := fixtureTag(fmt.Sprintf("%x", sha256.Sum256([]byte(body))))
 			h.Set("ETag", tag)
 			h.Set("Last-Modified", stamp)

@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite", "openaire", "stack":
 		return id + "/4"
-	case "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "nasa", "mit", "trt", "w3c", "tubitak", "openalex", "pmc", "pmc_id", "opencitations":
+	case "openalex", "pmc", "pmc_id", "opencitations":
 		return id + "/2"
 	}
 	return id + "/1"

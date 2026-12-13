@@ -32,14 +32,16 @@ var (
 // Category labels are checked transiently. The raw page and article bodies
 // never enter a record, and a link is not a request template.
 type FeedEntry struct {
+	Role, Study, RawStudy, Standard, Stage, StandardDate                             string
 	Format, Key, LangPath, Language, DatePath, Published, UpdatePath, Changed, Match string
 }
 
 type feedItem struct {
-	fields         map[string]string
-	categories     []string
-	links          []alternate
-	lang, langPath string
+	relations, relatedLinks []string
+	fields                  map[string]string
+	categories              []string
+	links                   []alternate
+	lang, langPath          string
 }
 type alternate struct{ href, lang string }
 
@@ -225,6 +227,16 @@ func (f *feedItem) read(d *xml.Decoder, root xml.StartElement, atom bool) error 
 		case atom && ns == atomNS && (id == "title" || id == "id" || id == "published" || id == "updated"):
 		case !atom && ns == "" && (id == "title" || id == "guid" || id == "pubDate" || id == "link"):
 		case !atom && ns == termsNS && (id == "modified" || id == "issued"):
+		case !atom && ns == dublinNS && id == "relation":
+			if len(f.relations) >= 16 {
+				return library.Invalid
+			}
+			raw, e := feedText(d, node, 2048)
+			if e != nil {
+				return e
+			}
+			f.relations = append(f.relations, raw)
+			continue
 		case !atom && ns == dublinNS && id == "language":
 		case id == "category" && ((atom && ns == atomNS) || (!atom && ns == "")):
 			value := feedAttr(node, "", "term")
@@ -240,6 +252,12 @@ func (f *feedItem) read(d *xml.Decoder, root xml.StartElement, atom bool) error 
 			continue
 		case atom && ns == atomNS && id == "link":
 			rel, kind := feedAttr(node, "", "rel"), feedAttr(node, "", "type")
+			if rel == "related" {
+				if len(f.relatedLinks) >= 16 {
+					return library.Invalid
+				}
+				f.relatedLinks = append(f.relatedLinks, feedAttr(node, "", "href"))
+			}
 			if (rel == "" || rel == "alternate") && (kind == "" || kind == "text/html" || kind == "application/xhtml+xml") {
 				if len(f.links) >= 16 {
 					return library.Invalid
@@ -337,7 +355,7 @@ func (f feedItem) record(atom bool, lang, langPath string) (Record, string, erro
 	return r, warning, nil
 }
 
-func readSyndication(b []byte) (Page, error) {
+func readSyndication(t Template, b []byte) (Page, error) {
 	d := xml.NewDecoder(bytes.NewReader(b))
 	var root xml.StartElement
 	for {
@@ -450,6 +468,9 @@ func readSyndication(b []byte) (Page, error) {
 		}
 		if warning != "" && p.Status == "" {
 			p.Status, p.Warning = "partial", warning
+		}
+		if e := publisherFields(&item, row, t); e != nil {
+			return Page{}, e
 		}
 		p.Items = append(p.Items, item)
 	}

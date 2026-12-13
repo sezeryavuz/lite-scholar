@@ -517,7 +517,7 @@ func parseXML(t Template, b []byte) (Page, error) {
 	if t.Query.Provider == "doaj" {
 		return doajPage(t, b)
 	}
-	return readSyndication(b)
+	return readSyndication(t, b)
 }
 func jats(t Template, b []byte) (Page, error) {
 	var p Page

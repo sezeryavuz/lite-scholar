@@ -80,8 +80,8 @@ func (s *Store) Compare(a, b Run) ([]Change, error) {
 	}
 	cutoffs := map[string]string{}
 	for name, r := range earlier {
-		if name == "github" || name == "stack" {
-			a.Observations = priorCommunityFacts(a, r, name)
+		if name == "github" || name == "stack" || current[name].Clock == "latest" {
+			a.Observations = includeMissingFacts(a, r, name)
 		}
 		cutoffs[name] = r.Created
 		if r.Tick != nil {

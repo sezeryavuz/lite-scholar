@@ -65,7 +65,7 @@ func projectChanges(h Hit, before, after projectObservations) []Change {
 
 // Keep changes already observed on a partially successful page. Supply
 // only missing comparison facts from the most recent complete source run.
-func priorCommunityFacts(current, prior Run, source string) []Observation {
+func includeMissingFacts(current, prior Run, source string) []Observation {
 	out := append([]Observation(nil), current.Observations...)
 	known := map[projectKey]bool{}
 	for _, o := range current.Observations {

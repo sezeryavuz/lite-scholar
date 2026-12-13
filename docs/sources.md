@@ -550,3 +550,46 @@ before any live display or reuse. Live eligibility remains open.
 GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^Test(Stack.*|CalendarLanguage.*)$' ./internal/provider ./internal/library
 node scripts/browser.cjs --community
 ```
+
+## Check a feed sample
+
+Run the discovery simulator with up to three feed profiles. The request
+preview shows each fixed destination. In the reader, expand **Feed entry**.
+Keep the item date, update, first local capture and current observation
+separate. Only the authored records in this exercise have permission to
+display synthetic headlines. The links identify a fictional example.
+
+| Directory | Example to check | What stays uncertain |
+|---|---|---|
+| [NASA](https://www.nasa.gov/rss-feeds/) | A new release matches a category. A nonmatching entry establishes overlap. | News releases represent agency selection. Check [media terms](https://www.nasa.gov/nasa-brand-center/images-and-media/) separately |
+| [MIT News](https://news.mit.edu/rss) | The institutional story mentions `10.0000/plot-a`. The paper keeps its own identity. | The relationship does not verify a scientific result |
+| [TRT Haber](https://www.trthaber.com/sitene_ekle.html) | The Turkish headline retains its original `+0300` publication time. A later edit changes the update field. | Other languages and national news series are outside this feed |
+| [TÜBİTAK](https://journals.tubitak.gov.tr/agriculture/announcements.html) | An English journal entry has item-level language despite the channel’s Turkish default. | One agriculture and forestry journal cannot represent a national index |
+| [W3C](https://www.w3.org/news/) | The announcement date differs from the dated draft. Check a [reported stage](https://www.w3.org/policies/process/) against the actual document before relying on it. | No inference of adoption or effective status |
+
+The parser accepts a bounded text subset of [RSS 2.0](https://www.rssboard.org/rss-specification)
+and [Atom](https://www.rfc-editor.org/rfc/rfc4287). It never follows an
+enclosure, alternate, related link or next page. Missing publication dates
+stay unknown. Duplicate identifiers, conflicting fields, unsupported dates,
+weak keys, withdrawal signals and unread continuations can prevent a clean
+checkpoint. A missing entry by itself proves no withdrawal.
+
+Allow one public feed read per selected URL per refresh, at least six hours
+apart, with at most 100 entries and 1 MiB decoded. No credentials or query
+are sent. The three-feed pool also counts failed attempts. Feed-scoped
+key hashes include nonmatches so an empty local result does not create a
+false rollover. A sample with no shared identity leaves a possible gap.
+This method cannot resolve everything that happened between snapshots.
+
+A [conditional request](https://www.rfc-editor.org/rfc/rfc9110) still costs
+one start. The fixture can reconstruct a strong validator from the previous
+body digest. Opaque tags stay hashed. A valid modification time can support
+a date check. Compare the returned validators, current rights and the saved
+sample before accepting a 304. A missing or mismatched sample leaves
+coverage partial. This process never caches an article or raw feed for
+later distribution.
+
+```sh
+GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^Test(Feed.*|NoRolloverAdvance)$' ./internal/provider ./internal/library
+node scripts/browser.cjs --feeds
+```

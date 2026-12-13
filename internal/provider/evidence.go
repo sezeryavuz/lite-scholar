@@ -67,6 +67,10 @@ func review(p Profile) ReviewNotes {
 		source(map[string]string{"tubitak": "journal announcements", "w3c": "standards news", "discourse": "community feed", "nasa": "news releases", "mit": "institutional research news", "trt": "science and technology news"}[p.ID],
 			map[string]string{"tubitak": "varies", "w3c": "primarily English", "discourse": "varies", "nasa": "English", "mit": "English", "trt": "Turkish"}[p.ID],
 			"local term filtering of newest RSS or Atom entries · no historical enumeration")
+		n.ReferenceURLs = append(n.ReferenceURLs, "https://www.rssboard.org/rss-specification", "https://www.rfc-editor.org/rfc/rfc4287", "https://www.rfc-editor.org/rfc/rfc9110")
+		if p.ID == "w3c" {
+			n.ReferenceURLs = append(n.ReferenceURLs, "https://www.w3.org/policies/process/")
+		}
 		if p.ID == "nasa" {
 			n.ReferenceURLs = append(n.ReferenceURLs, "https://www.nasa.gov/nasa-brand-center/images-and-media/")
 		}

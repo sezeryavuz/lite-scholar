@@ -36,6 +36,7 @@ func keepFeed(m *library.Edition, t Template, r Record) {
 func feedFields(o *library.Observation, t Template, r Record, m library.Edition, firstSeen string) {
 	f := r.Feed
 	o.Basis = m.Basis
+	publisherAssertions(o, t, f)
 	o.Fields["updated"] = r.Updated
 	o.Fields["first_seen"] = firstSeen
 	o.Fields["feed_format"] = f.Format

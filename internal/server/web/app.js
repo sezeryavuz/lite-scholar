@@ -336,6 +336,7 @@ async function inspect(h,jump,evidenceID,target){
   if(m.note)out.append(el('p',m.note))
   depositDetails(out,h)
   productDetails(out,h)
+  feedDetails(out,h)
   stackDetails(out,h)
   projectDetails(out,h)
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
