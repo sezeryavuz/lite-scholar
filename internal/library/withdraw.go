@@ -84,6 +84,7 @@ func (s *Store) Revoke(id string) error {
 // the same boundary before and after permanent withdrawal.
 func (r *Run) OmitLinks() {
 	r.CopyFrom = ""
+	r.Attachment = ""
 	r.Windows = nil
 	r.Graph = nil
 	r.Context = nil

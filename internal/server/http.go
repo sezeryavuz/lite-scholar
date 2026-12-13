@@ -493,7 +493,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
-		if strings.HasSuffix(path, "/runs") {
+		if strings.HasSuffix(path, "/runs") || strings.HasSuffix(path, "/attachments") {
 			growth += 8 * library.MiB
 		}
 		if path == "/v1/imports" {

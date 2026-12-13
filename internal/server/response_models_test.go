@@ -169,6 +169,17 @@ func TestStructuredResponses(t *testing.T) {
 	read("download", "200", a.request("GET", url, "", nil))
 	post("importNotices", "notice-imports", M{"csv": "edition,action,date,reporter,link\ne2,concern,2025-01-01,Example registry,\n"})
 	post("locations", "editions/e2/locations", M{})
+	added, err := s.Store.Import([]library.Input{{Meta: library.Edition{Source: "local", Native: "checked-file", Title: "Different account", Version: "2", Rights: library.ExampleRights(), AttachedTo: "e2"}, Text: []byte("Fictional note.")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := read("attachments", "200", a.request("GET", "editions/e2/artifacts", "", nil)).(M)
+	proposalFile := index["items"].([]any)[0].(M)
+	compared := request("POST", "inspectAttachment", "runs/s1/attachments", "201", M{"edition": added[0].ID, "parent": "e2", "digest": proposalFile["digest"]})
+	page := read("snapshot", "200", a.request("GET", "runs/"+compared["run"].(string), "", nil)).(M)
+	if page["attachment"] != added[0].ID || page["mode"] != "attachment" {
+		t.Fatal("wrong local comparison")
+	}
 	post("localPreview", "searches/q1/preview", M{})
 	post("cleanup", "owner/cleanup", M{})
 	apply := func(name, path string, body M) {

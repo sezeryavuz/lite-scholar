@@ -153,6 +153,7 @@ type ManualWindow struct {
 }
 
 type Run struct {
+	Attachment   string        `json:"attachment,omitempty"`
 	CopyFrom     string        `json:"copy_from,omitempty"`
 	FixturePhase string        `json:"fixture_phase,omitempty"`
 	Manual       *ManualWindow `json:"manual_window,omitempty"`

@@ -11,6 +11,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -251,6 +252,37 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			fail(w, 404, "not_found")
 			return
 		}
+		if op == "artifacts" {
+			if !p.satisfies(attachmentPermission) || p.Audience != "" {
+				fail(w, 403, "scope")
+				return
+			}
+			query, err := url.ParseQuery(r.URL.RawQuery)
+			if err != nil || len(query) != 0 && (len(query) != 1 || len(query["cursor"]) != 1 || query.Get("cursor") == "") {
+				fail(w, 422, "cursor")
+				return
+			}
+			const highest = 1<<31 - 1
+			before := highest
+			filter := library.Digest([]string{"attachment", p.Actor, id})
+			if token := query.Get("cursor"); token != "" {
+				before = s.readCursor(filter, token, highest)
+				if before <= 0 {
+					fail(w, 422, "cursor")
+					return
+				}
+			}
+			files, next, err := st.Attachments(id, before)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			if next != 0 {
+				files.Next = s.cursor(filter, next)
+			}
+			send(w, 200, files)
+			return
+		}
 		if op == "integrity" {
 			if !p.allows("passages:read") {
 				fail(w, 403, "scope")
@@ -452,6 +484,20 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 	}
 	if k == "adjudications" || k == "decisions" && p.Audience != "" {
 		return s.panel(r, p, b, k == "adjudications")
+	}
+	if k == "runs" && op == "attachments" {
+		if p.Audience != "" || !p.satisfies(attachmentPermission) {
+			return errResult(library.Denied)
+		}
+		var v library.Inspection
+		if library.Decode(b, &v) != nil {
+			return errResult(library.Invalid)
+		}
+		out, err := s.Store.InspectAttachment(id, v)
+		if err != nil {
+			return errResult(err)
+		}
+		return 201, M{"question": out.Question, "run": out.ID}
 	}
 	if k == "notice-imports" && id == "" && p.Role == "owner" {
 		status, err := s.Ledger.Status()

@@ -125,7 +125,7 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
@@ -219,7 +219,7 @@ func describeOperation(op operation) M {
 	if op.Name == "brief" {
 		params = append(params, parameter("If-Match", "header", "string", false))
 	}
-	query := map[string]string{"brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
 		if key == "revision" || key == "limit" || key == "start" || key == "end" || key == "number" {

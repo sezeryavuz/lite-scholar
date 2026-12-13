@@ -11,9 +11,10 @@ type operation struct {
 }
 
 const (
-	reviewPermission = "records:read and passages:read and review:read or records:read and passages:read and review:write"
-	exportFields     = "export:create and search:local and records:read and passages:read and "
-	exportPermission = exportFields + "review:read or " + exportFields + "review:write"
+	attachmentPermission = "import:write and search:local and records:read and passages:read"
+	reviewPermission     = "records:read and passages:read and review:read or records:read and passages:read and review:write"
+	exportFields         = "export:create and search:local and records:read and passages:read and "
+	exportPermission     = exportFields + "review:read or " + exportFields + "review:write"
 )
 
 var operations = []operation{
@@ -57,6 +58,8 @@ var operations = []operation{
 	{"GET", "/runs/{id}/findings", "findings", reviewPermission, "", "Findings", "200", "Inspect reviewed study groupings, claim links, date precision and topic counts."},
 	{"GET", "/runs/{id}/review-state", "reviewState", reviewPermission, "", "ReviewState", "200", "Read checked events, citation issues and withheld claim counts for the current revision."},
 	{"GET", "/runs/{id}/reviews", "events", reviewPermission, "", "Event[]", "200", "Inspect the library review history for visible editions."},
+	{"GET", "/editions/{id}/artifacts", "attachments", attachmentPermission, "", "AttachmentPage", "200", "List separately retained local files and current comparison digests, newest first."},
+	{"POST", "/runs/{id}/attachments", "inspectAttachment", attachmentPermission, "Inspection", "saved", "201", "Inspect a selected local copy in a new snapshot. Never transfer an earlier claim."},
 	{"GET", "/editions/{id}", "edition", "records:read", "", "metadata", "200", "Read scoped metadata and the current status warning."},
 	{"GET", "/editions/{id}/passages", "passage", "passages:read", "", "Passage", "200", "Read a bounded UTF-8 span and locator. Offsets are half-open."},
 	{"GET", "/editions/{id}/integrity", "integrity", "passages:read", "", "integrity", "200", "Rehash permitted local bytes without returning the document."},
