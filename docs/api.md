@@ -127,3 +127,20 @@ The script reopens the same installation and byte-compares each export
 three times without increasing provider counters. New investigations have
 new random IDs and timestamps, so compare a replay to its own approved
 digest. Use the fixed example in `scripts/smoke.sh` to compare installations.
+
+## Export when space is tight
+
+Use **Export → Stream local bundle** or **Stream redacted handoff**. The same
+preview appears if a normal export cannot reserve its write. Read the expected
+digest and the omissions before confirming. The server writes no library file,
+receipt or preview row. The browser verifies the returned digest in memory
+before initiating the download. Store the file and expected digest separately.
+
+For an authorized client, read
+`GET /v1/runs/s1/stream-preview?revision=15&audience=local`, inspect the
+returned request, omissions and digest, then request
+`GET /v1/runs/s1/stream?revision=15&audience=local` with `If-Match` set to
+the quoted digest. A missing precondition returns 428 and changed material
+returns 412. Check the downloaded bytes independently. The service serializes
+one payload at a time. The consumer still needs memory or its own output
+space. Both operations require export permission.

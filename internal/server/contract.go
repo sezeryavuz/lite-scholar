@@ -41,6 +41,8 @@ var operations = []operation{
 	{"GET", "/runs/{id}/hits", "hits", "records:read", "", "page", "200", "Page hits with a signed, snapshot-specific cursor. An all-failed result returns 503."},
 	{"GET", "/runs/{id}/coverage", "coverage", "records:read", "", "Coverage[]", "200", "Inspect gaps, attempted routes and source limits without fan-out."},
 	{"GET", "/runs/{id}/diff", "compare", "search:local", "", "Change[]", "200", "Compare two snapshots or the previous base with recovery context."},
+	{"GET", "/runs/{id}/stream-preview", "streamPreview", "export:create", "", "streamPreview", "200", "Review a local or redacted bundle without a persistent write."},
+	{"GET", "/runs/{id}/stream", "streamBundle", "export:create", "", "Bundle", "200", "Download the reviewed bytes using the quoted preview digest in If-Match. No disk requirement."},
 	{"GET", "/runs/{id}/screening", "panel", "screen:read", "", "object", "200", "Read a blinded panel or adjudication queue when lab mode is enabled."},
 	{"GET", "/runs/{id}/findings", "findings", "review:read", "", "Findings", "200", "Inspect reviewed study groupings, claim links, date precision and topic counts."},
 	{"GET", "/runs/{id}/reviews", "events", "review:read", "", "Event[]", "200", "Inspect the library review history for visible editions."},

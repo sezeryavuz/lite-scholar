@@ -38,7 +38,9 @@ async function request(path,body,method,signal) {
   const r=await fetch('/v1/'+path,{headers,body,signal,method:method || (body===undefined?'GET':'POST'),cache:'no-store',redirect:'error'})
   if(!r.ok) {
     const v=await r.json()
-    throw Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
+    const problem=Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
+    problem.status=r.status
+    throw problem
   }
   return r.json()
 }
@@ -317,15 +319,45 @@ async function changes(baseline){
 $('changes').onclick=act(changes)
 $('export').onclick=act(async()=>{
   const {revision}=await request('session')
+  const snapshot=run.id
+  const direct=async audience=>{
+    const path='runs/'+snapshot+'/stream'
+    const query='?revision='+revision+'&audience='+audience
+    const x=await request(path+'-preview'+query)
+    panel('Read-only export',el('h2',audience==='share'?'Redacted handoff':'Private local bundle'),
+      el('p','No new library record. Save the file and expected digest separately, outside the study directory.'),
+      el('p','Snapshot '+snapshot+' · review revision '+revision),el('code',x.digest),
+      el('p',x.omissions?.join(' · ')||'Includes private strategy and review notes.'),
+      button('Verify and download',async()=>{
+        const response=await fetch('/v1/'+path+query,{headers:{'If-Match':'"'+x.digest+'"'},cache:'no-store',redirect:'error'})
+        if(!response.ok)throw Error('Access, evidence or permissions changed. Reopen the preview.')
+        const data=await response.arrayBuffer()
+        const computed=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(n=>n.toString(16).padStart(2,'0')).join('')
+        if(computed!==x.digest)throw Error('Integrity check failed. No file saved.')
+        const a=el('a')
+        const url=URL.createObjectURL(new Blob([data],{type:'application/json'}))
+        a.href=url
+        a.download='evidence.json'
+        a.click()
+        setTimeout(()=>URL.revokeObjectURL(url),30000)
+      },true),button('Change audience',choose))
+  }
   const preview=async audience=>{
-    const x=await request('exports',{run:run.id,revision,audience})
+    let x
+    try{x=await request('exports',{run:snapshot,revision,audience})}
+    catch(error){if(error.status===507)return direct(audience);throw error}
     panel('Export preview',el('h2',audience==='share'?'Redacted handoff':'Private local bundle'),el('p','Snapshot '+run.id+' · review revision '+revision),el('code',x.digest),el('p',x.omissions?.join(' · ')||'This includes private strategy and review notes.'),
       button('Confirm and download',async()=>{
         await request('exports/'+x.id+'/confirm',{digest:x.digest})
         const a=el('a');a.href='/v1/exports/'+x.id;a.download='evidence.json';a.click()
       },true),button('Change audience',choose))
   }
-  function choose(){panel('Export',el('h2','Choose an audience'),row(button('Local bundle',()=>preview('local')),button('Redacted handoff',()=>preview('share'))))}
+  function choose(){
+    panel('Export',el('h2','Choose an audience'),
+      row(button('Local bundle',()=>preview('local')),button('Redacted handoff',()=>preview('share'))),
+      el('h3','Without a library write'),el('p','Also available at the storage limit. The browser verifies the digest before saving.'),
+      row(button('Stream local bundle',()=>direct('local')),button('Stream redacted handoff',()=>direct('share'))))
+  }
   choose()
 })
 $('add').onclick=act(()=>{

@@ -121,6 +121,7 @@ func models() M {
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
 		"metadata": "edition=Edition warning=string", "imported": "edition=string count=integer",
 		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
+		"streamPreview": "digest=string hashes=object omissions?=any request=Export saved=boolean",
 		"exportPreview": "id=string digest=string hashes=object omissions?=any request=Export",
 		"failure":       "request_id?=string error?=object state?=string",
 		"upload":        "file=string metadata=string",
@@ -176,13 +177,17 @@ func describeOperation(op operation) M {
 		}
 		spec["requestBody"] = M{"required": op.Input != "empty", "content": M{media: M{"schema": input}}}
 	}
-	query := map[string]string{"snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	stream := op.Name == "streamBundle" || op.Name == "streamPreview"
+	if op.Name == "streamBundle" {
+		params = append(params, parameter("If-Match", "header", "string", true))
+	}
+	query := map[string]string{"streamBundle": "revision audience", "streamPreview": "revision audience", "snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
 		if key == "revision" || key == "limit" || key == "start" || key == "end" || key == "number" {
 			kind = "integer"
 		}
-		p := parameter(key, "query", kind, key == "number")
+		p := parameter(key, "query", kind, key == "number" || stream)
 		if key == "limit" {
 			p["schema"] = M{"type": "integer", "minimum": 1, "maximum": 100, "default": 25}
 		}

@@ -94,6 +94,9 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			return
 		}
 		switch op {
+		case "stream", "stream-preview":
+			s.streamBundle(w, r, p, id, op == "stream")
+			return
 		case "coverage":
 			v = run.Sources
 		case "diff":
