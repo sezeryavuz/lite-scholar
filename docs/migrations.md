@@ -97,3 +97,14 @@ that previously stored a replacement character can fail to match a fresh
 extraction. Keep the previous pair and perform a separate, permitted import
 and visual comparison. The optional reading map has its own reproducible
 version and cannot silently move a citation.
+
+## Archive selection records
+
+The development reader stores an opaque withdrawal marker in the existing
+configuration table. No policy or admission balance changes when opening
+an older database. An erased identity from before the marker existed
+cannot be reconstructed from its tombstone alone. Reconcile withdrawal
+records before reuse. When rolling back, keep the matching database and
+review [copy checks](security-review.md#copy-checks-and-withdrawal)
+before any new intake. Do not use an older reader to interpret newer
+copy approvals.

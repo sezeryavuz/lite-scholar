@@ -739,3 +739,44 @@ access, coverage or rights assessment follows from this exercise.
 GOPROXY=off go test -tags=sqlite_fts5,sqlite_omit_load_extension -count=1 -run '^Test(Academic|Crossref|DOI|OpenWork|Deposit)' ./internal/provider ./internal/library
 node scripts/browser.cjs --academic
 ```
+
+## Check an archive copy
+
+Start **Simulate discovery** in a fresh question. Select only Crossref
+and choose **Journal DOI** in **Academic lookup**. Preview and run the
+simulation. Under **Inspect a permitted copy**, choose **Preview PDF copy**.
+Compare the title and author, check the warning and identify the version
+before confirming. The reader opens a candidate on physical page 4,
+printed page 3. Inspect the highlighted sentence, **Archive edition**
+and **Source and quotation hashes**. **Inspect related record** returns
+to the metadata. **Back to earlier snapshot** opens the original search.
+
+For the text-only alternative, select just OpenAlex and the journal DOI,
+then choose **Preview JATS copy**. Its record has a different title and a
+matching author, work and DOI in the authored study. Confirm the
+comparison explicitly. A similar title or a guessed identifier is
+insufficient. Use **Preview JATS alternative** after a Cloud failure
+to check the other source independently. Neither path imports an
+earlier review or turns one trial into two.
+
+| Check | Local evidence | When to stop |
+|---|---|---|
+| [ID Converter](https://pmc.ncbi.nlm.nih.gov/tools/id-converter-api/) | One fixed identifier, `versions=yes`, a separate check for current version and manuscript. Inspect the saved `pmc_check` | Ambiguous mappings, requested version mismatch, delayed release or missing permission. A real tool registration, approved contact and current limits require separate review |
+| [OAI-PMH](https://pmc.ncbi.nlm.nih.gov/tools/oai/) | One simulated `GetRecord`, `metadataPrefix=pmc` and `pmc-open`. Match the header ID, datestamp, explicit versioned archive ID, DOI, PMID, authorship and license | Conflicting records or licenses, unsupported structures or unverified edition. The [publisher version](https://jats.nlm.nih.gov/archiving/tag-library/1.4/element/article-version.html) can be free text and cannot establish a PMCID |
+| [Cloud](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) | Check separate version metadata before the object. Match the allowed bucket, key, journal citation, publication and scan flags, license and [reported validator](https://pmc-oa-opendata.s3.amazonaws.com/README.txt) | A redirect, unknown version, conflicting field, unexpected digest or missing contained reader stops intake. An MD5 query value is never the trust anchor |
+
+The deliberately narrow [article reader](../internal/provider/pmc_article.go)
+preserves supported inline emphasis in document order and rejects structures
+it cannot map. The example XML is 1,365 bytes with SHA-256
+`a4cbe2c1da006099dfd10ef561f5b0e9c5176b0430759ad0a035dcc67556fa0d`.
+The original 2,498-byte PDF has SHA-256
+`c971e6740109ae7a88923d332c6b77d50d4d8904a243c3e0f9fdb5d3a6a6d5e3`.
+The [file checks](../internal/provider/pmc_file_test.go) include same-length
+substitutions. A caller cannot extend these authorizations to another
+paper. Third-party manuscripts and identically named files have no
+grant here. No live compatibility or permission is implied.
+
+Run `scripts/cells.sh` after building the helper. For the keyboard path
+run `node scripts/browser.cjs --pmc` and `node scripts/browser.cjs --pmc-fallback`
+after installing the [browser checks](maintenance.md). [API examples](api.md#inspect-a-versioned-archive-copy)
+include the exact routes for both formats.

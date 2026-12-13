@@ -69,3 +69,30 @@ to authored test bytes. A suspected credential stops publication.
 
 Run `python3 -B scripts/audit.py` on staged paths before committing and
 repeat with `--history --require-clean` before distribution.
+
+## Copy checks and withdrawal
+
+A versioned copy remains private to its library. The [selection test](../internal/provider/pmc_selection_test.go)
+covers a status change after review, an interrupted location check and a
+withdrawal while waiting to start a transfer. Reuse across questions
+requires one allowed match, a fresh check of both original and extracted
+bytes and the same reader. A digest mismatch stops intake. The application
+never silently refetches damaged content.
+
+The [retry test](../internal/server/file_review_test.go) checks that the
+durable receipt stores a digest in place of the edition comparison.
+An unchanged retry can reconstruct the comparison. A narrower grant or
+withdrawal prevents replay. The [withdrawal check](../internal/library/progress_test.go)
+retains the fact, time and cost of each check on an affected snapshot
+while removing selectors and route-specific facts that could identify
+withdrawn material. Check new fields against both the stored row and
+the returned projection.
+
+A withdrawal records a one-way digest of the original source, native key,
+version and file checksum to block a later automatic acquisition under
+that identity. Keep these markers with the matched database. The
+[restore check](../internal/library/original_test.go) applies a deletion
+list before reopening a backup and leaves independently authorized local
+bytes readable. Markers cannot be reconstructed from older tombstones
+whose identifying fields were already erased. Reconcile historical
+deletions and inspect old backups and exports separately before reuse.

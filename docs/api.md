@@ -600,3 +600,62 @@ Look in the saved observations for `requested_doi`, `doi`, `doi_match` and
 Individual notices and secondary locations require manual review and
 cannot use temporary pages. A new field choice needs a fresh run. A retry
 is restricted to the failed part of the original strategy.
+
+## Inspect a versioned archive copy
+
+Use an owner session for each step. Start with the [journal DOI](#review-simulated-disclosure)
+and select its OpenAlex or Crossref hit. Save the run ID and the exact hit's
+edition ID. These are local selectors. They never enter the simulated
+provider request. Replace the two placeholders here with those IDs.
+
+```json
+{
+  "scenario": {
+    "base": "<saved run ID>",
+    "from_edition": "<Crossref edition ID>",
+    "sources": ["pmc_id", "pmc"],
+    "copy": true
+  }
+}
+```
+
+First post this to `/v1/simulations`. Compare the two titles, authors,
+DOI, versioned PMCID, current warning, scope and SHA-256 in `file_review`.
+Inspect the ordered `templates` and `windows`. After review, repeat the
+same scenario and add `confirm` at the top level with the preview digest.
+Use a different idempotency key for confirmation. Keep that key on retries.
+
+| Selected example | Ordered sources | Extra scenario field |
+|---|---|---|
+| OpenAlex W100 with a known archive ID | `["pmc"]` | `"copy":true` |
+| Crossref journal DOI | `["pmc_id","pmc"]` | `"copy":true` |
+| OpenAlex W100, Cloud PDF | `["pmc_cloud"]` | `"cloud_copy":true` |
+| Crossref journal DOI, Cloud PDF | `["pmc_id","pmc_cloud"]` | `"cloud_copy":true` |
+| Failed Cloud check, new JATS review | `["pmc"]` | `"copy":true,"cloud_gap":true` and omit `from_edition` |
+
+For the last row, `base` identifies the snapshot with the exact unresolved
+Cloud operation. Keep the Cloud gap in the report. The JATS edition can
+have different words, section boundaries and archived dates. It needs
+its own inspection.
+
+`file_action` distinguishes a proposed `transfer`, a local `reuse` subject
+to byte verification and `withhold` when a new transfer is prohibited.
+Reuse can still involve an identifier or location check. A disabled
+operation, changed disclosure or failed recheck cannot start an automatic
+replacement download. A changed preview requires a fresh decision.
+
+Open `GET /v1/runs/{id}` with the returned run ID. Mode `copy` keeps the
+same question and refers back to `base`. `copy_from` records a selected
+result when applicable. Carried pages have `preserved` set and no new
+charges. Inspect `sources[].pmc_check`, the new observation's `fields` and
+`assertions`, then `GET /v1/editions/{id}/passages?section=Results` for the
+new edition. A copy alone never confirms a quotation. Reopen the base
+snapshot for search refresh and gap recovery.
+
+To inspect just the identifier, preview `{"scenario":{"sources":["pmc_id"],"archive_id":"mid"}}`.
+The fixture selectors `pmid`, `pmcid`, `edition` and `mid` stand for PMID
+31001, PMC100, PMC100.2 and NIHMS100 respectively. Omit `archive_id` for
+the journal DOI. NIHMS100 points to the earlier manuscript PMC100.1.
+The response has a version check and zero article hits. Only the
+[authored journal example](sources.md#check-an-archive-copy) has file
+permission.

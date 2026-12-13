@@ -5,6 +5,43 @@ after changes. Source behavior and assessment data are simulated. The public
 checks do not establish independent judgments, grant data rights or authorize a
 release.
 
+## Latest evidence by capability
+
+A pass covers the named local exercise only. Earlier failures, fixes and
+untested environments are recorded [below](#check-history). Reproduce the
+checks with the [maintainer commands](maintenance.md#implement-a-change).
+Each dependency has its own decision. A development branch check cannot
+approve a release.
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Local study and replay | 5549e3c | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
+| Coverage and community | 1f330db | passed | [Bounded context](sources.md) and partial frontiers with carried results |
+| Source scope | 5549e3c | passed | [Offline contracts](../internal/provider/contract_test.go) and adverse responses. No associated real access |
+| Provider settings and privacy | 5549e3c | passed | [Canaries and disabled persistence](security-review.md#what-the-canaries-cover) |
+| Retrieval and monitoring | 5549e3c | passed | [Simulated bilingual rankings and transitions](science.md#measured-synthetic-regressions), frozen labels and explicit outages |
+| Extraction and interchange | 5549e3c | passed | [Mapped pages and cells](science.md), 90 bibliography round trips and blinded reviews |
+| OCR exercise | 30272ed | passed | [Local language checks](ocr.md), visual confirmation still required |
+| Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
+| Small host exercise | 82962d3 | passed | [Isolated Linux rehearsal](measurements.md#matched-reader-and-coordinator-at-82962d3) and [cost assumptions](hosting.md) |
+| Native CI and local candidate | 5549e3c | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49174383163) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49174386626). Unsigned archives only |
+| Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
+| Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
+| Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
+| Reference hardware | 6c007fa | untested | [Substitute measurements](measurements.md#shelf-10k-v1) |
+| Optional models | 6c007fa | blocked | No reviewed weights, resource margin or demonstrated improvement |
+| MCP | 6c007fa | blocked | Separate consumer and authorization required |
+| Confidential reports | 6c007fa | blocked | [Reporting channel](../SECURITY.md) needs verification |
+| Distribution | 6c007fa | blocked | Independent release checks, support policy, inventory, signing and activation |
+| Hosting | 6c007fa | blocked | [Operator approval, private access, measured combined cost and rights](hosting.md) |
+
+## Check history
+
+The tables retain earlier observations at the revisions tested. A tree
+ID denotes a local pre-commit state. Use the linked regression cases to
+check the behavior in a later build.
+
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
 | Local example | b8acbb6 | passed | 40 anchors, 20 negatives, contrary and unsupported cases. Browser and CLI file equality |
@@ -291,3 +328,23 @@ release.
 | Local checks through browser | 6cf5034 | passed | 15 groups, including all eight packages with race detection and three byte-identical study replays |
 | Native archive | 6cf5034 | failed | The application scanner stopped on a 75-byte match. Reconstructed exactly from a synthetic header prefix and four bibliographic field names. No archive published |
 | PMC adverse inputs | 6cf5034 | failed | Separate tests found 16 ignored selectors, ten ID ambiguities, 13 unsupported article shapes, one dropped inline negation and nine unverified Cloud records. These are outside the passing local groups |
+| Package scanning | 5549e3c | passed | All 16 local groups including the unsigned archive. No application binary exceptions. Eight jobs passed across the [branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49174383163) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49174386626) |
+| Article reader build | bb5e87c8d0ec5f3d30e76c6fea4cd6a2a4dc30c1 (tree) | failed | Stale import prevented the initial compile |
+| OAI envelope | 53ea7718df2a6480e79c979928d60e72352c9bc4 (tree) | failed | Header namespace rejected the positive example |
+| Canonical text | 91a170fa6aa328a4fcda1b4b1ab92757fe8b1d10 (tree) | failed | Adding a paragraph changed ten discovery and recovery expectations. Kept the two-line example stable and exercised nesting separately |
+| Archive identity | e57e4cf | passed | [Article and converter cases](../internal/provider/pmc_safety_test.go). All 49 earlier adverse inputs rejected or rendered correctly, including an inline negation. Positive and negative cases under race detection |
+| Copy admission | 5549e3c | failed | Four old receipts treated as current authorization and two same-length substitutions accepted in separate probes |
+| JATS pin | d7b3da29dab3e16275b2bc006cd9d1a452e80091 (tree) | failed | An earlier example checksum did not identify the approved XML. The exact 1,365-byte object now has its own pin |
+| File checks | a85160a | passed | [Rechecks, confirmed digest and substitutions](../internal/provider/pmc_file_test.go). Matching JATS preserved. Unrelated successes retained |
+| Receipt privacy | c1e3604b8fce454347297587abcd480e2a667d38 (tree) | failed | A selected identifier remained on disk and in the projected response after withdrawal |
+| Linked copies | 9bbcc83 | passed | Direct and converted lookup, separate fallback after outage, invalid scope, changed notice, omission and persisted row. Three race passes. 69 independently validated responses |
+| Keyboard focus | 573297cfc30ce73d00f50840fbbea58ee06888e2 (tree) | failed | One fallback run left focus on the body until a queued close event |
+| Reader navigation | e4a80fb | passed | Three passes each for [academic](../scripts/academic.cjs), [copy](../scripts/pmc.cjs) and alternate-source navigation at 320 px with no external requests |
+| File reuse | 9bbcc83 | failed | A different question spent a second file slot on a saved selection. An attempted replacement after withdrawal also consumed a slot |
+| Original selection and restore | a953c4d | passed | [Matched, withdrawn, conflicting and separately licensed copies](../internal/library/original_test.go). Two runs under race detection |
+| Retried disclosure | d3543686091929db2d1b9b1c0406a40877f37c01 (tree) | failed | One preview receipt stored the title and returned the earlier review after withdrawal |
+| Scoped retry | 6c007fa | passed | [Unchanged replay, conflicting body, withdrawal and no transfer](../internal/server/file_review_test.go). OpenAPI 3.1 with 64 paths and 154 schemas. 71 validated responses and four negative controls |
+| Archive recovery | 6c007fa | passed | 23 provider tests × three race passes with the native helper including new and changed PDFs, withdrawal during pacing, one slot across questions and all-source outage. No skip. [Dedicated helper checks](../scripts/cells.sh) |
+| Copy browser | 6c007fa | passed | Local reuse and exact return to the selected record at 320 px. Both archive paths and the gap example passed repeated checks |
+| Timed discovery | 6c007fa | passed | 30 fresh installations, 600 metadata starts, 6,459,240 decoded bytes and 30 confirmed files. Virtual p95 first page 200 ms and snapshot 19.4 s. macOS arm64 p95 harness 252.58 ms, peak RSS 113,491,968 bytes |
+| Actual archive compatibility | 6c007fa | blocked | Independent approval, real contact and operational limits, permitted editions, archive format variation, live checks and human citation review |

@@ -94,6 +94,8 @@ Choose **Refresh locally**, close the comparison and select the field table. In 
 2. Choose **Preview selected routes**. Check the [local matches, route estimates](docs/api.md#review-simulated-disclosure) and exact public values. **Run simulation** consumes the same installation allowance as other requests. No request leaves the application. Page arrivals are provisional until the snapshot closes. Inspect the permitted edition, the opposing report and a dated news item.
 3. Reopen the simulator. Change an outage under **Simulation options** and run again. A new snapshot keeps the old result available. Clear the outage and use **Preview gap recovery** to retry only missing work. Review **Changes** and the saved coverage report.
 
+For a single paper, start a new question and select only Crossref. Set **Academic lookup** to **Journal DOI**, preview and run. Open **Inspect a permitted copy → Preview JATS copy**. Check the edition and expected file hash before confirming. The reader opens the Results passage for a new check. [Try the Cloud PDF or a failed location](docs/sources.md#check-an-archive-copy).
+
 The [scripted study](scripts/study.py) starts empty, checks a PDF region, follows a discussion, refreshes and reopens the export. It uses synthetic consent and review assertions solely for testing.
 
 ## Build from source
