@@ -15,7 +15,7 @@ func stackExample(path string, params url.Values, refresh bool) string {
 	activity := time.Date(2026, 12, 7, 10, 35, 0, 0, time.UTC).Unix()
 	q := obj{"question_id": 103, "title": "Shade canopy temperature in Python", "tags": []string{"python", "sensors"}, "link": "https://stackoverflow.com/questions/103/fixture", "creation_date": created, "last_activity_date": activity, "is_answered": false, "answer_count": 1, "content_license": "CC BY-SA 4.0"}
 	if refresh {
-		activity = time.Date(2026, 12, 13, 11, 10, 0, 0, time.UTC).Unix()
+		activity = time.Date(2026, 12, 9, 11, 10, 0, 0, time.UTC).Unix()
 		q["last_edit_date"] = activity - 60
 		q["last_activity_date"] = activity
 		q["is_answered"], q["accepted_answer_id"], q["answer_count"] = true, 512, 2

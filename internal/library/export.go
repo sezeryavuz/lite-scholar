@@ -234,6 +234,7 @@ func reportedDataVersions(r Run) map[string]string {
 func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 	before, after := reportedDataVersions(a), reportedDataVersions(b)
 	pastProjects, currentProjects := projectFacts(a), projectFacts(b)
+	pastPosts, currentPosts := stackFacts(a), stackFacts(b)
 	previous := map[[2]string]map[string]bool{}
 	out := []Change{}
 	old := map[string]Hit{}
@@ -303,6 +304,7 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 			}
 		} else {
 			out = append(out, projectChanges(h, pastProjects, currentProjects)...)
+			out = append(out, stackChanges(h, pastPosts, currentPosts)...)
 			if h.Status != prior.Status {
 				kind = h.Status
 				if kind == "" {

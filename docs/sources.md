@@ -510,3 +510,43 @@ These exercises check deterministic reconstruction and safe stopping. They
 cannot establish upstream completeness, service availability or actual terms
 for a particular user. A full response without a trustworthy terminal count
 can leave a gap. Sampled coverage has no completeness guarantee.
+
+## Stack Overflow discussion
+
+Choose `stack` in **Additional source fixtures**. The examples use invented
+facts. A selected answer is a community signal and carries no scientific
+weight. Search covers one English-heavy site.
+
+| Selection | Request | Interpretation |
+|---|---|---|
+| Recent activity | [Advanced search](https://api.stackexchange.com/docs/advanced-search) with `site=stackoverflow`, `q`, `tagged`, `sort=activity`, `min` and `max` | Activity can surface questions created before this window |
+| Title and creation | `title`, one tag, `sort=creation`, `fromdate` and `todate` | Check the decoded title transiently. Keep creation and activity distinct |
+| Answers to question 103 | [Answers on one question](https://api.stackexchange.com/docs/answers-on-questions) sorted by activity | Scope IDs by site. Require the exact parent. Manual preview only |
+
+[Date bounds](https://api.stackexchange.com/docs/min-max) are inclusive UTC
+seconds. [Page numbers](https://api.stackexchange.com/docs/paging) start at
+one. Follow `has_more` with 50 items per page and a local cap of four pages,
+within the [anonymous depth](https://api.stackexchange.com/docs) of 25.
+A single host start fits per minute. A bilingual query or an unread page
+therefore leaves a gap. The synthetic calendar revisits activity with a
+two-day overlap. A creation checkpoint cannot advance activity coverage.
+
+The planning ceiling of 300 requests per day comes from an
+[anonymous example](https://stackapps.com/questions/2/api-hello-world-code/7169).
+The shared installation limit is lower. Actual availability is unknown.
+[Method backoff and IP quotas](https://api.stackexchange.com/docs/throttle)
+also apply to the fixture. A lower remaining count binds all operations for
+a conservative day without an explicit reset. A successful response with
+an absent or inconsistent allowance stops the operation.
+
+The reader credits the Stack Exchange Network and identifies the site,
+question and answer. It saves no profile, post text, title slug, image or
+vote. Fixture links point to an example domain. A reported license belongs
+to an observation. Check [revision licensing](https://stackoverflow.com/help/licensing),
+author credit, the original permalink and [API attribution](https://stackoverflow.com/legal/api-terms-of-use)
+before any live display or reuse. Live eligibility remains open.
+
+```sh
+GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^Test(Stack.*|CalendarLanguage.*)$' ./internal/provider ./internal/library
+node scripts/browser.cjs --community
+```

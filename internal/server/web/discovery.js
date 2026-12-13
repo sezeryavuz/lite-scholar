@@ -70,6 +70,10 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.provider==='stack'){
+      route.append(el('p','Stack Exchange Network · Stack Overflow. This example keeps post identifiers and activity facts only.'))
+      if(q.operation!=='answers')route.append(el('p',(q.clock==='updated'?'Last activity':'Creation time')+' · UTC '+q.from+' to '+q.to+'. At most one host start fits. Revisit missing languages separately.'))
+    }
     if(q.provider==='github'){
       route.append(el('p','Public metadata only · REST 2026-03-10 · no authentication, source files or assets.'))
       if(q.operation==='releases'&&scenario.base)route.append(el('p','An unchanged response needs a matching authorized release and a validated modification date. Each check uses an attempt.'))
@@ -193,6 +197,10 @@ async function discoveryPicker(profiles,draft){
     return f
   }
   const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
+  const stack=field('Stack Overflow example',[])
+  for(const [value,label] of Object.entries({'':'Recent activity · python tag',title:'Title and creation date · python tag',answers:'Answers to question 103'}))
+    stack.input.add(new Option(label,value))
+  stack.input.value=draft?.stack||(resume&&question.protocol.stack)||''
   const project=field('Public project example',[])
   for(const [value,label] of Object.entries({'':'Repositories by topic',issues:'Issues in example/demo',since:'Recent issue updates in example/demo',releases:'Releases of example/demo',pin:'Release and tag of example/demo'}))
     project.input.add(new Option(label,value))
@@ -211,6 +219,7 @@ async function discoveryPicker(profiles,draft){
     const chosen=sources.filter(([,f])=>f.input.checked).map(([id])=>id)
     for(const id of chosen)if(!order.includes(id))order.push(id)
     for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
+    stack.label.hidden=!order.includes('stack')
     project.label.hidden=!order.includes('github')
     priorities.replaceChildren()
     for(const [i,id] of order.entries()){
@@ -229,7 +238,7 @@ async function discoveryPicker(profiles,draft){
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
     if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
-    const scenario={project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    const scenario={stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
@@ -243,7 +252,7 @@ async function discoveryPicker(profiles,draft){
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
     row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
-    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label),
+    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
     detail('Simulation options',bilingual.label,pages.label,extended.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
@@ -263,7 +272,7 @@ function windowActions(snapshot,q,out){
   async function preview(action){
     if(busy||ticket!==navigation)return
     busy=true
-    const scenario={project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+    const scenario={stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
       bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
       extended:q.protocol.extended==='true'}
     try{
@@ -393,5 +402,27 @@ function depositDetails(out,h) {
         section.append(button('Inspect linked record · '+target.title,jump(target)))
     }
   }
+  out.append(section)
+}
+
+function stackDetails(out,h){
+  if(h.source!=='stack')return
+  const row=(run?.observations||[]).find(o=>o.edition===h.edition&&o.provider==='stack')
+  const f=row?.fields
+  if(!f?.question_id)return
+  const section=detail('Stack Overflow record',
+    el('p','Stack Exchange Network · Stack Overflow · question '+f.question_id),
+    el('p','Created · '+f.date),
+    el('p','Last activity · '+f.updated))
+  if(f.last_edit)section.append(el('p','Last edit · '+f.last_edit))
+  if(f.answer_id){
+    section.append(el('p','Answer '+f.answer_id+' · '+(f.is_accepted==='true'?'accepted':'no acceptance reported')))
+  }else{
+    section.append(el('p','Answers · '+f.answers),
+      el('p','Marked answered · '+(f.answered==='true'?'yes':'no')),
+      el('p','Accepted answer · '+(f.accepted_answer||'none reported')))
+  }
+  section.append(el('p','Reported post license · '+(f.license||'unknown')),
+    el('p','Synthetic community pointer. No post text saved. A selected answer does not establish scientific support. Check the specific revision and attribution before any reuse.'))
   out.append(section)
 }

@@ -480,3 +480,17 @@ New evidence records derive the display groups again. Supplied coordinates
 must agree. Portable verification checks page and byte ranges, glyph
 counts, positive areas and the union. A new excerpt check against the
 retained edition still needs its original file and the isolated reader.
+
+## Inspect a community question
+
+Use `{"sources":["stack"]}` in the simulation scenario to preview the
+activity window. Add `"stack":"title"` for title and creation time, or
+`"stack":"answers"` for the answers to the fixed example question 103.
+The response includes site, post identifiers and dated state in the
+observation fields. `answered` and `accepted_answer` are separate. An absent
+accepted answer ID means it was unreported. An answer carries its own
+`is_accepted` value. No post text is returned. If the selection changes,
+the server requires a fresh preview and records a different strategy.
+
+The [source guide](sources.md#stack-overflow-discussion) covers the
+anonymous ceiling, UTC dates, paging and reuse restrictions.
