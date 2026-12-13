@@ -194,3 +194,13 @@ release.
 | Import selection | a5cbd91 | failed | A page-wide checkbox selector could select the hidden lookup option in place of the import consent control |
 | Separate regions | c4a103e | passed | 30 two-line physical selections plus two marked line wraps. 13 malformed locator structures rejected. Full browser exercise checked the explicit consent label, two highlights and signed cell |
 | External review | c4a103e | blocked | Independent rights, visual checks, field judgments, containment and release decisions remain open. Controlled exercises alone do not grant provider access |
+| Integrated checks | 82962d3 | passed | 16 macOS checks. [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49147393511) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49147398698) each passed four jobs. Both Linux image checks found 25 runtime files in two layers |
+| Preprint ambiguity | 82962d3 | failed | Accepted nine contradictory Atom examples in a new mapping regression |
+| Preprint study | 277a63e | passed | 13 negative examples, two language observations, one family, preserved v2 lookup after interruption and a separate v3. No live requests |
+| Handoff disclosure | 277a63e | failed | Synthetic markers in coverage and grouping survived redaction. The supplied item credit was missing |
+| Handoff fields | 52eb904 | passed | Allowlisted export, CSL path omission, anonymous study links and 10 resealed alterations. Partial counts and source credits preserved |
+| Scope reduction | 52eb904 | failed | A narrower session could access review details and repeat a prior export |
+| Read authority | c85103c | passed | 60 reduced-access export denials over both audiences, 34 loopback privacy requests, server and library race checks. Original example digest unchanged |
+| Failed citations | c28ac1c | passed | Ten record failures and a damaged correction. Removed and restored an authored object while reading. The browser kept unrelated evidence and withheld dependent claims. Denied a limited client |
+| Related regions | c28ac1c | failed | Repeated region, two dependent reads after damage and eight resealed exports with invalid links |
+| Continued table | 3cd1f39 | passed | Three linked cells on physical pages 4–6, 320 px keyboard navigation, both export forms, damage, restoration, eight tamper cases. Original 60 generated PDFs byte-identical |

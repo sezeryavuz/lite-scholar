@@ -263,3 +263,29 @@ LITE_LAB=1 /usr/bin/time -l "$work/lab" -test.v -test.run '^TestTenMinuteHTTP$' 
 ```
 
 The [Linux amd64 package check at 9bff115](https://github.com/sezeryavuz/lite-scholar/actions/runs/49141142270) exercised a disposable memory-backed mount without external networking. Ordinary web activity consumed 0.11708 CPU seconds in 1.0381 s, with 20,025,344 bytes idle RSS and 26,238,976 bytes kernel cgroup peak. The busy web interval took 0.46637 CPU seconds in 1.3131 s. Idle RSS was 19,369,984 bytes. The cgroup reached 58,576,896 bytes including a helper peaking separately at 14,184,448 RSS bytes. The saved allocation reached 8,708,096 bytes. The separate synthetic intake used 0.76548 CPU seconds and reached the full metadata and file attempt budgets. The two busy replacements recovered the digest in 21.78 and 18.16 ms. These short checks cannot measure a hosted month.
+
+## Matched reader and coordinator at 82962d3
+
+Both [branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49147393511)
+and [pull request](https://github.com/sezeryavuz/lite-scholar/actions/runs/49147398698)
+package jobs used native Linux amd64. The local Linux arm64 VM used the
+matching reader and a persistent disposable directory. Mount and cache
+differences preclude a direct hardware comparison. The web intervals exclude
+the separate accelerated synthetic intake. CPU is the cgroup time during
+the interval. Peak includes helpers and pages charged to the cgroup.
+
+| Exercise | Idle RSS bytes | Mean cgroup bytes | Kernel peak bytes | CPU s | Graceful / abrupt replacement to digest, ms |
+|---|---:|---:|---:|---:|---:|
+| Linux amd64 branch · ordinary | 19,566,592 | 24,406,010 | 25,526,272 | 0.10266 | 18.65 / 17.17 |
+| Linux amd64 branch · busy | 19,738,624 | 40,949,323 | 52,846,592 | 0.47943 | 19.34 / 17.51 |
+| Linux amd64 PR · ordinary | 19,578,880 | 24,843,196 | 26,226,688 | 0.10349 | 18.44 / 17.55 |
+| Linux amd64 PR · busy | 19,505,152 | 46,027,480 | 58,302,464 | 0.48605 | 20.08 / 17.32 |
+| Linux arm64 VM · ordinary | 18,268,160 | 47,908,451 | 48,480,256 | 0.21154 | 49.98 / 46.69 |
+| Linux arm64 VM · busy | 19,017,728 | 72,447,972 | 86,048,768 | 0.65017 | 54.82 / 47.19 |
+
+In the VM the two runs returned 187,306 and 1,334,940 response-body bytes
+in 36 and 72 calls. The busy run reached 8,761,344 saved bytes, 45,056
+temporary bytes and 12,288 diagnostic bytes. The stopped backup took
+79.03 ms. Recovery to the verified example took 179.65 ms. Rollback to
+the earlier matched pair took 61.87 ms. These are isolated short traces.
+They do not measure live network use, a production restore or monthly cost.
