@@ -115,9 +115,9 @@ func review(p Profile) ReviewNotes {
 			"https://docs.github.com/en/rest/releases/releases", "https://docs.github.com/en/rest/git/refs", "https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api",
 			"https://docs.github.com/en/graphql/guides/using-the-graphql-api-for-discussions")
 	case "stack":
-		source("technical discussion", "selected site, English bias", "Stack Overflow advanced query",
-			"https://api.stackexchange.com/docs/advanced-search", "https://stackoverflow.com/legal/api-terms-of-use", "https://stackoverflow.com/help/licensing")
-		n.Attribution = "site, original author and post permalink · require revision-specific license for text"
+		source("technical discussion", "selected site, English bias", "Stack Overflow advanced query, title or one question’s answers by activity",
+			"https://api.stackexchange.com/docs/advanced-search", "https://api.stackexchange.com/docs/answers-on-questions", "https://api.stackexchange.com/docs/dates", "https://api.stackexchange.com/docs/paging", "https://stackoverflow.com/legal/api-terms-of-use", "https://stackoverflow.com/help/licensing")
+		n.Attribution = "Stack Exchange Network, site and post link · original author and revision-specific license for any approved text"
 	case "openml":
 		source("ML datasets", "varies", "exact name or tag, optional version and active status, or public ID recheck", "https://github.com/openml/OpenML/blob/develop/openapi/swagger.json", "https://docs.openml.org/intro/", "https://docs.openml.org/reference/datasets/")
 		n.Attribution = "OpenML, dataset creator, version and license"

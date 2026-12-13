@@ -75,7 +75,7 @@ func sourceRole(p Profile) (lane, purpose, paging string) {
 	case "hn_search":
 		return "discussion", "Topic leads in public discussion", "two pages per story or comment query"
 	case "stack":
-		return "discussion", "Programming questions and practitioner reports", "numbered pages"
+		return "discussion", "Stack Overflow questions · technical community leads", "numbered pages · 50 each, four-page cap"
 	case "pmc_id":
 		return "research", "Map a DOI to a versioned identifier", "single lookup"
 	case "unpaywall":
@@ -233,6 +233,10 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			}
 			if s.PublicationDays && (p.ID == "trdizin" || p.ID == "openaire") {
 				shape.Date = "publication · inclusive years"
+			}
+			if s.EventDays && p.ID == "stack" {
+				q.Clock = "creation"
+				shape.Date = "creation · UTC days"
 			}
 			if s.EventDays && p.ID == "hn_search" {
 				shape.Date = "creation · UTC days"

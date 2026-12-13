@@ -168,7 +168,7 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 		}
 	case "stack":
 		more, ok := m["has_more"].(bool)
-		if !ok || m["error_id"] != nil {
+		if !ok || m["error_id"] != nil || m["error_message"] != nil || m["error_name"] != nil {
 			return library.Invalid
 		}
 		if more {

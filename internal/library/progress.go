@@ -92,7 +92,9 @@ func (s *Store) intervals(r *Run) error {
 				p.IDs = append(p.IDs, obs.Native)
 			}
 			high := obs.Updated
-			if p.Basis == "first_index" {
+			if obs.Provider == "stack" && p.Basis == "creation" {
+				high = obs.Fields["date"]
+			} else if p.Basis == "first_index" {
 				high = obs.Fields["first_index"]
 			} else if obs.Provider == "europepmc" && p.Basis == "publication" {
 				high = obs.Fields["first_publication"]

@@ -139,17 +139,24 @@ func stackWindow(data []byte, now time.Time, x *policy.Result) bool {
 	}
 	m := dict(body)
 	if value, present := m["backoff"]; present {
-		sec, ok := countValue(value)
+		sec, ok := stackNumber(value)
 		if !ok || sec > 1<<31 {
 			return false
 		}
 		x.Pause = later(x.Pause, now.Add(time.Duration(sec)*time.Second))
 	}
 	if value, present := m["quota_remaining"]; present {
-		left, ok := countValue(value)
+		left, ok := stackNumber(value)
 		if !ok {
 			return false
 		}
+		if cap, present := m["quota_max"]; present {
+			n, valid := stackNumber(cap)
+			if !valid || left > n {
+				return false
+			}
+		}
+		left = min(left, 300)
 		x.RequestsLeft = &left
 		x.RequestsReset = now.Add(24 * time.Hour)
 		if left == 0 {

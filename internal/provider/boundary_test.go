@@ -27,7 +27,7 @@ func emptyCollection(tm Template) string {
 		if tm.Query.Op == "outgoing" {
 			return ""
 		}
-	case "search", "newest", "repositories", "issues":
+	case "search", "title", "answers", "newest", "repositories", "issues":
 	default:
 		return ""
 	}

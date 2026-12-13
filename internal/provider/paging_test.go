@@ -46,7 +46,7 @@ func pageCase(t *testing.T, q Query) []byte {
 			name := fmt.Sprintf("demo%d", id)
 			row = obj{"id": id, "name": name, "owner": obj{"login": "example"}, "full_name": "example/" + name, "visibility": "public", "private": false, "archived": false, "disabled": false, "topics": []string{"shade"}, "html_url": "https://github.com/example/" + name, "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z"}
 		case "stack":
-			row["question_id"] = id
+			row = obj{"question_id": id, "title": "Shade sensor", "creation_date": 1796893200, "last_activity_date": 1796894100, "answer_count": 0, "is_answered": false, "link": fmt.Sprintf("https://stackoverflow.com/q/%d", id)}
 		case "openaire":
 			row["id"] = fmt.Sprintf("demo::product-%d", id)
 			row["type"] = "dataset"

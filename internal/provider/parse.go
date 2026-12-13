@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 )
 
 type Record struct {
+	Post                                                                                            *StackPost       `json:"post,omitempty"`
 	Project                                                                                         *ProjectChange   `json:"project,omitempty"`
 	Product                                                                                         *ResearchProduct `json:"product,omitempty"`
 	Dataset                                                                                         *Dataset         `json:"dataset,omitempty"`
@@ -415,16 +417,19 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				return Page{}, e
 			}
 		case "stack":
-			r.ID = str(a["question_id"])
-			if !number.MatchString(r.ID) {
-				return p, bad
+			var e error
+			if r, e = stackRecord(q, a); e != nil {
+				return Page{}, e
 			}
-			r.ID = "stackoverflow:" + r.ID
-			r.License = str(a["content_license"])
-			r.Link = str(a["link"])
-			r.Type = "question"
-			r.Date = unix(a["creation_date"])
-			r.Updated = unix(a["last_activity_date"])
+			if len(p.Items) > 0 {
+				before := p.Items[len(p.Items)-1]
+				if q.Clock == "creation" && before.Date < r.Date || q.Clock != "creation" && before.Updated < r.Updated {
+					return Page{}, library.Conflict
+				}
+			}
+			if r.Post.IsAccepted && slices.ContainsFunc(p.Items, func(x Record) bool { return x.Post.IsAccepted }) {
+				return Page{}, library.Conflict
+			}
 		case "openml":
 			var e error
 			if r, e = mlRecord(q, a); e != nil {

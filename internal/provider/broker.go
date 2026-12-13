@@ -269,8 +269,8 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				x.Bytes = v.Bytes
 			}
 			c.Bytes += x.Bytes
-			if t.Query.Provider == "stack" && e == nil && (res.StatusCode == 200 || len(data) > 0 && data[0] == '{') {
-				if !stackWindow(data, now, &x) {
+			if t.Query.Provider == "stack" && e == nil && (res.StatusCode == 200 || bytes.HasPrefix(bytes.TrimSpace(data), []byte("{"))) {
+				if !stackWindow(data, now, &x) || res.StatusCode == 200 && x.RequestsLeft == nil {
 					policyMismatch = true
 				}
 			}

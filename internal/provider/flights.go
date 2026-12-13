@@ -167,6 +167,7 @@ func (r Response) clone() Response {
 		if x.Dataset != nil {
 			x.Dataset.Tags = slices.Clone(x.Dataset.Tags)
 		}
+		x.Post = copyValue(x.Post)
 		x.Project = copyValue(x.Project)
 		x.Product = x.Product.clone()
 		x.Deposit = x.Deposit.clone()

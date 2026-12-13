@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite":
 		return id + "/4"
-	case "github", "openaire", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "stack", "github", "openaire", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "stack":
+	case "openalex", "pmc", "pmc_id", "opencitations":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -123,6 +123,8 @@ func supportsClock(q Query) bool {
 		return q.Op == "search" && (q.Clock == "first_index" || q.Clock == "publication")
 	case "pubmed":
 		return q.Op == "search" && (q.Clock == "entry" || q.Clock == "publication" || q.Clock == "modification")
+	case "stack":
+		return (q.Op == "search" || q.Op == "title") && (q.Clock == "creation" || q.Clock == "updated")
 	case "github":
 		return q.Op == "since" && q.Clock == "updated"
 	case "doaj":
@@ -338,10 +340,9 @@ func Translate(q Query) (Template, error) {
 			return t, e
 		}
 	case "stack":
-		put("site", "stackoverflow")
-		put("q", q.Terms)
-		put("page", page)
-		put("pagesize", "50")
+		if err := stackRequest(&t); err != nil {
+			return t, err
+		}
 	case "openml":
 		if e := mlRequest(&t); e != nil {
 			return t, e
