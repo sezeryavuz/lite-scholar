@@ -26,6 +26,7 @@ type Scenario struct {
 	rechecks     map[string]bool
 	limits       *policy.Limits
 	arrival      func(library.Coverage, []string)
+	locations    func(LocationReview)
 	due          time.Time
 	progress     func(string) (library.Progress, error)
 	excluded     []string
@@ -244,6 +245,9 @@ func (x *simulationState) restore(previous library.Run, prior map[string]library
 func (x *simulationState) keep(t Template, reply Response) error {
 	q, id := t.Query, t.Query.Provider
 	profile, _ := Lookup(id)
+	if profile.Retention == "transient" || profile.Retention == "blocked" {
+		return library.Denied
+	}
 	if id == "pubmed" && q.Op == "search" {
 		return nil
 	}
@@ -329,7 +333,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		}
 		// Only these authored fixture relations have reviewed family links.
 		switch id + ":" + item.ID {
-		case "crossref:10.0000/plot-a", "openalex:W100", "pmc:PMC100", "pmc_cloud:PMC100", "unpaywall:10.0000/plot-a":
+		case "crossref:10.0000/plot-a", "openalex:W100", "pmc:PMC100", "pmc_cloud:PMC100":
 			meta.Work = "sim-A"
 			meta.Study = "trial-A"
 		case "crossref:10.0000/orchard", "openalex:W105":

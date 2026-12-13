@@ -175,7 +175,9 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "www.ebi.ac.uk":
 			body = literatureFixture(r.URL.Query().Get("query"), f.Refresh)
 		case "api.unpaywall.org":
-			body = `{"doi":"10.0000/plot-a","best_oa_location":{"license":"cc-by","url_for_pdf":"https://example.org/plot.pdf","version":"publishedVersion"}}`
+			chosen := `{"host_type":"publisher","is_best":true,"license":"cc-by","url_for_pdf":"https://example.org/plot.pdf","version":"publishedVersion","updated":"deprecated"}`
+			copy := `{"host_type":"repository","is_best":false,"license":null,"url_for_landing_page":"https://example.org/archive/200","url_for_pdf":null,"version":"acceptedVersion"}`
+			body = `{"doi":"10.0000/plot-a","updated":"2026-02-19T08:20:45Z","is_oa":true,"oa_status":"hybrid","best_oa_location":` + chosen + `,"oa_locations":[` + chosen + "," + copy + `]}`
 		case "api.opencitations.net":
 			body = `[{"oci":"010-020","citing":"doi:10.0000/plot-b","cited":"doi:10.0000/plot-a","creation":"2025-06-07"}]`
 			if strings.Contains(path, "references") {

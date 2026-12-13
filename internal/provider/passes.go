@@ -206,6 +206,16 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	}
 	reply := b.Call(ctx, a, t)
 	c := reply.Coverage
+	if id == "unpaywall" {
+		c.Validator = ""
+		if c.Status == "ok" && reply.Page.Locations != nil {
+			c.Reason = "location check discarded · no paper or permissions saved"
+			if sc.locations != nil && !sc.Scheduled {
+				sc.locations(*reply.Page.Locations)
+			}
+		}
+		return c
+	}
 	if c.Status == "ok" || c.Status == "empty" {
 		c.Checkpoint = "sample only"
 		for _, item := range reply.Page.Items {

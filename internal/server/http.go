@@ -501,7 +501,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.pending[pendingKey] = make(chan struct{})
 	defer func() { close(s.pending[pendingKey]); delete(s.pending, pendingKey) }()
-	status, res := s.post(r, p, b)
+	var first firstReply
+	status, res := s.post(r, p, b, &first)
 	if !s.mounted() {
 		fail(w, 503, "unready")
 		return
@@ -518,6 +519,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if id, ok := res["export"].(string); ok {
 		s.exportReply(w, p, id)
 		return
+	}
+	// Attach a display-only assessment after the durable receipt has been
+	// written. A retry returns the prior outcome without another lookup.
+	if first.locations != nil && status == 201 && p.Role == "owner" && path == "/v1/simulations" {
+		res["location_review"] = first.locations
+		res["transient"] = "display only"
 	}
 	send(w, status, res)
 }

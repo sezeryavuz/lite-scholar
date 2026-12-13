@@ -23,8 +23,10 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 		q.Clock, q.From, q.To = "datestamp", "2026-11-01", "2026-11-11"
 	case "openalex":
 		q.ID = "W100"
-	case "crossref", "crossref_polite", "unpaywall", "opencitations", "pmc_id":
+	case "crossref", "crossref_polite", "opencitations", "pmc_id":
 		q.ID = "10.0000/plot-a"
+	case "unpaywall":
+		q.Terms, q.ID = "", "10.0000/plot-a"
 	case "datacite":
 		q.ID = "10.0000/sensor.2"
 	case "pmc", "pmc_cloud":

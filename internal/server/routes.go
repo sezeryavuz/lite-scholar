@@ -435,7 +435,7 @@ func errResult(e error) (int, M) {
 	}
 	return status, M{"error": M{"code": code, "retryable": false}, "request_id": library.ID("req")}
 }
-func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
+func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
 	if k == "expansions" && id == "" {
@@ -472,7 +472,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 		return s.thread(r, p, b)
 	}
 	if k == "simulations" && id == "" {
-		return s.simulate(r, p, b)
+		return s.simulate(r, p, b, first)
 	}
 	scope := map[string]string{"example": "import:write", "imports": "import:write", "editions": "import:write", "searches": "search:local", "exports": "export:create", "decisions": "review:write", "relations": "review:write", "claims": "review:write", "notices": "review:write", "evidence": "review:write", "alerts": "review:write"}[k]
 	if scope == "" || !p.allows(scope) {

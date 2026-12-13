@@ -301,6 +301,32 @@ The [authored response contract](../internal/provider/trdizin_test.go)
 tests a small synthetic schema only. Approved link and observation time
 are the proposed ceiling for a future route until retention is reviewed.
 
+### Inspecting possible copies
+
+Run `unpaywall` alone in **Simulate discovery**. Compare the provider's
+preferred publisher copy with the accepted manuscript. One has a reported
+PDF, the other only a landing page. Neither grants permission to fetch
+text or reuse it. A missing license or an unknown license always needs
+separate review. A bronze status alone cannot authorize reuse.
+
+The [REST description](https://unpaywall.org/products/api) requests a
+contact in the URL and gives a 100,000-call daily provider ceiling.
+This installation has much smaller limits. It never inserts an email,
+sends a live query or offers title search. [Location fields](https://unpaywall.org/data-format)
+describe individual copies. Inspect the DOI-level update if supplied.
+Do not use a deprecated location timestamp, a ranking preference or a
+working link as an edition or license check. Review [integration terms](https://unpaywall.org/legal/terms-of-service)
+and contact disclosure independently before changing this policy.
+
+The [fixture reader](../internal/provider/unpaywall.go) inspects at most
+64 current locations and ignores embargoed locations. A DOI mismatch,
+untrusted PDF or landing address, inconsistent preferred location or
+unsupported version leaves a gap. Links never reach the browser. The
+one-time view uses only constrained labels, flags and an optional timestamp.
+No copies, papers, grants or evidence votes are created. A fresh preview
+and confirmation are needed for another review. A gap recovery keeps
+a successful lookup's cost and status without redisplaying the facts.
+
 ### Checking a directory
 
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
@@ -325,7 +351,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

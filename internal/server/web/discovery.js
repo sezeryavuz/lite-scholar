@@ -70,6 +70,7 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.provider==='unpaywall')route.append(el('p','DOI only. A live request would need contact information and separate rights review. This simulation stores no copy details or new paper.'))
     if(q.provider==='pubmed')route.append(el('p',q.operation==='search'?'ESearch selects IDs only. Check the translated terms before interpreting any result.':'Read citation facts only if the selected IDs match this exact batch. Abstracts and files stay excluded.'))
     if(t.loss)route.append(el('p',t.loss,'warning'))
     if(q.provider==='openalex'&&q.operation==='search')
@@ -134,8 +135,37 @@ async function runDiscovery(scenario,plan,shown){
     clearTimeout(timer)
     $('modal').removeEventListener('close',cancel)
   }
-  $('modal').close()
+  // The close event is queued. Finish clearing the progress panel before
+  // opening the next view and registering its one-time cleanup.
+  await dismissPanel()
   await openQuestion(await request('searches/'+x.question),x.run)
+  if(run?.id!==x.run||$('modal').open)return
+  if(x.location_review)showLocations(x.location_review)
+  else if(x.transient==='discarded')$('message').textContent='The earlier location check was discarded. A new lookup needs another preview.'
+}
+
+function showLocations(review){
+  const output=el('section')
+  output.append(el('p','Reported status · '+review.status+' · Last provider update · '+(review.reported_update||'unknown')))
+  for(const item of review.copies){
+    const version={submittedVersion:'Submitted copy',acceptedVersion:'Accepted manuscript',publishedVersion:'Published version'}[item.version]
+    output.append(el('h3',version+' · '+item.host_type),
+      el('p','Reported license · '+item.license+(item.preferred?' · Provider preference':'')),
+      el('p',item.pdf_reported?'PDF reported · no download':'No PDF link reported'))
+  }
+  if(!review.copies.length)output.append(el('p','No available copies reported by this source. Other locations may exist.'))
+  const dialog=$('modal')
+  const close=()=>{if(output.isConnected){output.replaceChildren();dialog.close()}}
+  panel('Location review',el('h2','Possible copies · synthetic example'),
+    el('p','Check the edition and license at the source. Availability grants no permission to fetch, retain or share a paper.'),
+    output,el('p','This view closes after one minute. Only the lookup status stays in the library.'),button('Close and discard',close,true))
+  const timer=setTimeout(close,60000)
+  window.addEventListener('pagehide',close,{once:true})
+  dialog.addEventListener('close',()=>{
+    clearTimeout(timer)
+    output.replaceChildren()
+    window.removeEventListener('pagehide',close)
+  },{once:true})
 }
 
 async function discoveryPicker(profiles,draft){

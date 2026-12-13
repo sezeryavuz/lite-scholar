@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv":
 		return id + "/4"
-	case "datacite", "doaj", "pubmed", "trdizin", "europepmc":
+	case "datacite", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "github", "stack", "openml", "openaire", "zenodo":
+	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack", "openml", "openaire", "zenodo":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -331,7 +331,8 @@ func Translate(q Query) (Template, error) {
 			return t, e
 		}
 	case "unpaywall":
-		if library.DOI(id) == "" {
+		t.Loss = "transient location review · contact omitted · no file permission"
+		if library.DOI(id) == "" || q.Terms != "" || q.From != "" || q.Tag != "" || q.Language != "" {
 			return t, library.Invalid
 		}
 		t.Path += library.DOI(id)

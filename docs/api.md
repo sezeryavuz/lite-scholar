@@ -350,6 +350,17 @@ an included balance. Network conditions and later responses can reduce capacity.
 The estimate simulates zero-byte replies against disposable ledger copies.
 It cannot reserve capacity or authorize access.
 
+When an approved simulation includes `unpaywall`, its first successful
+confirmation can also return `transient: "display only"` and a
+`location_review`. Each entry of `copies` has a host type, reported
+version, license label, preference and PDF flag. This response is for
+immediate inspection only. Do not persist it. The browser clears it on
+dismissal, leaving the page or one minute of display. The durable receipt
+contains the job outcome and `transient: "discarded"`. Concurrent and
+later retries get that same outcome without the review or another
+attempt. The [receipt test](../internal/server/locations_test.go) checks
+this distinction across 12 concurrent requests, files and both audiences.
+
 Inspect `GET /v1/owner/discovery` in the same session. During review this
 contains up to five accessible local matches. Confirm the unchanged proposal
 with its digest and a fresh request key. During that call the same read returns

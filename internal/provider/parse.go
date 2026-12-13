@@ -26,8 +26,9 @@ type Record struct {
 	Manuscript                                                                                      bool
 }
 type Page struct {
-	Translation     string `json:"translation,omitempty"`
-	Expires         string `json:"Expires,omitempty"`
+	Locations       *LocationReview `json:"-"`
+	Translation     string          `json:"translation,omitempty"`
+	Expires         string          `json:"Expires,omitempty"`
 	Items           []Record
 	Next            string
 	Total           *int
@@ -222,7 +223,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		if len(arr(items)) > 1 {
 			return p, bad
 		}
-	case "pmc_cloud", "unpaywall":
+	case "unpaywall":
+		return locationPage(q, m)
+	case "pmc_cloud":
 		items = []any{m}
 	case "datacite":
 		items = m["data"]
@@ -395,12 +398,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Parent = str(a["citing"])
 			r.Related = []string{str(a["cited"])}
 			r.Date = str(a["creation"])
-		case "unpaywall":
-			r.ID = library.DOI(r.DOI)
-			loc := dict(a["best_oa_location"])
-			r.License = str(loc["license"])
-			r.Link = str(loc["url_for_pdf"])
-			r.Version = str(loc["version"])
 		case "github":
 			if !number.MatchString(r.ID) || a["private"] != nil && a["private"] != false || a["pull_request"] != nil || a["draft"] == true || q.Op == "repositories" && a["private"] != false || q.Op == "issues" && a["repository_url"] != "https://api.github.com/repos/"+q.ID || q.Op == "releases" && (a["draft"] != false || str(a["tag_name"]) == "") {
 				return p, library.Denied

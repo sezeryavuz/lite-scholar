@@ -98,7 +98,18 @@ function panel(name,...nodes) {
   if(!$('modal').open) $('modal').showModal()
 }
 $('close').onclick=()=>$('modal').close()
-$('modal').onclose=()=>{eraseInputs($('panel'));$('panel').replaceChildren()}
+$('modal').onclose=()=>{
+  if($('modal').open)return
+  eraseInputs($('panel'))
+  $('panel').replaceChildren()
+}
+async function dismissPanel(){
+  const dialog=$('modal')
+  if(dialog.open)await new Promise(resolve=>{
+    dialog.addEventListener('close',resolve,{once:true})
+    dialog.close()
+  })
+}
 async function start(){
   const session=await request('session')
   csrf=session.csrf
@@ -273,7 +284,11 @@ function filterLane(lane) {
     b.setAttribute('aria-pressed',String(k===lane))
     $('lanes').append(b)
   }
-  if(!hits.length)$('list').append(el('h2',run.coverage_complete?'No local matches':'No accessible results · incomplete coverage'),el('p','Check the coverage details. Try fewer terms or import a permitted source.'))
+  if(!hits.length){
+    const location=run.coverage_complete&&run.mode==='simulation'&&run.sources.every(c=>c.operation==='locate')
+    const message=location?'Location check only':!run.coverage_complete?'No accessible results · incomplete coverage':run.mode==='simulation'?'No titles in the selected sample':'No local matches'
+    $('list').append(el('h2',message),el('p',location?'Location checks add no papers. Start a search or import a permitted edition.':'Check the coverage details. Try fewer terms or import a permitted source.'))
+  }
   for(const h of hits.filter(h=>matches(h,lane))){
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition

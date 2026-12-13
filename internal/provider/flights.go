@@ -155,6 +155,10 @@ func (r Response) clone() Response {
 	r.Coverage.Selection = slices.Clone(r.Coverage.Selection)
 	r.Coverage.Total = copyValue(r.Coverage.Total)
 	r.Page.Total = copyValue(r.Page.Total)
+	r.Page.Locations = copyValue(r.Page.Locations)
+	if r.Page.Locations != nil {
+		r.Page.Locations.Locations = slices.Clone(r.Page.Locations.Locations)
+	}
 	r.Page.Text = slices.Clone(r.Page.Text)
 	r.Page.Items = slices.Clone(r.Page.Items)
 	for i := range r.Page.Items {

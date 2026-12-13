@@ -243,7 +243,12 @@ type simulation struct {
 	Confirm  string            `json:"confirm,omitempty"`
 }
 
-func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
+// First-response fields have no slot in the session, cache or job history.
+type firstReply struct {
+	locations *provider.LocationReview
+}
+
+func (s *Server) simulate(r *http.Request, p *Principal, b []byte, first *firstReply) (int, M) {
 	if p.Role != "owner" || p.CSRF == "" {
 		return errResult(library.Denied)
 	}
@@ -323,9 +328,20 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 		partition := library.Digest([]any{scope, sc.TwoPages, sc.Bilingual, sc.Extended})
 		ctx = s.cache.Attach(ctx, p.Actor, s.Store.Library, partition, sc.Base != "" || len(sc.Offline) > 0 || sc.PageGap != "")
 	}
+	var transient *provider.LocationReview
+	sc = sc.OnLocations(func(x provider.LocationReview) { transient = &x })
 	out, e := sc.OnPage(view.record).WithLimits(status.Limits).Discover(ctx, s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))
 	if e != nil {
 		return errResult(e)
 	}
-	return 201, M{"run": out.ID, "question": q.ID, "status": out.Status}
+	result := M{"run": out.ID, "question": q.ID, "status": out.Status}
+	if transient != nil {
+		result["transient"] = "discarded"
+		current, err := s.Ledger.Status()
+		if err == nil && ctx.Err() == nil && provider.ScopeDigest(sc.Sources, s.Store.Now()) == scope &&
+			!current.Preferences["unpaywall"].Disabled && !current.Operator.Routes["unpaywall"].Disabled {
+			first.locations = transient
+		}
+	}
+	return 201, result
 }

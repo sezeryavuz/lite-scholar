@@ -72,7 +72,7 @@ var operations = []operation{
 	{"POST", "/claims", "saveClaim", "review:write", "Event", "revision", "201", "Save interpretation and evidence links. Preserve unsupported findings."},
 	{"POST", "/notices", "saveNotice", "review:write", "Event", "revision", "201", "Record a dated edition warning."},
 	{"POST", "/notice-imports", "importNotices", "owner", "notices", "object", "200", "Preview and confirm a local notice CSV."},
-	{"POST", "/simulations", "simulate", "owner", "simulation", "object", "200 201", "Preview or confirm synthetic discovery. Each file requires confirmation."},
+	{"POST", "/simulations", "simulate", "owner", "simulation", "object", "200 201", "Preview or confirm synthetic discovery. Each file requires confirmation. A display-only location_review is discarded before receipt storage."},
 	{"POST", "/context", "context", "owner", "context", "object", "200 201", "Preview or confirm a paced official thread or recent sample."},
 	{"POST", "/expansions", "expand", "owner", "expansion", "object", "200 201", "Preview or confirm a bounded citation graph using approved fixture seeds."},
 	{"GET", "/subscriptions", "subscriptions", "owner", "", "Subscription[]", "200", "Inspect stepped schedules, including revoked grants."},
