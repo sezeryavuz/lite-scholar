@@ -288,6 +288,17 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	if k == "adjudications" || k == "decisions" && p.Audience != "" {
 		return s.panel(r, p, b, k == "adjudications")
 	}
+	if k == "notice-imports" && id == "" && p.Role == "owner" {
+		var x struct{ CSV, Confirm string }
+		if library.Decode(b, &x) != nil {
+			return errResult(library.Invalid)
+		}
+		result, e := st.NoticeCSV(x.CSV, p.Actor, x.Confirm)
+		if e != nil {
+			return errResult(e)
+		}
+		return 200, M{"preview": result}
+	}
 	if k == "simulations" && id == "" {
 		return s.simulate(r, p, b)
 	}

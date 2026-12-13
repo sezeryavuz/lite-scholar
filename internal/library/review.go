@@ -24,6 +24,7 @@ type Locator struct {
 	Note      string    `json:"note,omitempty"`
 }
 type Event struct {
+	Occurred  string   `json:"occurred,omitempty"`
 	Blind     bool     `json:"blind,omitempty"`
 	Resolves  []string `json:"resolves,omitempty"`
 	ID        string   `json:"id,omitempty"`
@@ -243,7 +244,7 @@ func (s *Store) Record(v Event) (Event, error) {
 	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil || v.Hash != "" || v.QuoteHash != "" || v.Confirm || v.Scope != "") ||
 		v.Kind != "claim" && (v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
 		v.Kind != "decision" && v.Kind != "adjudication" && (v.Blind || len(v.Resolves) > 0 || v.Stage != "" || v.Rule != "") ||
-		v.Kind != "relation" && v.Target != "" || v.Kind != "notice" && (v.Reporter != "" || v.Link != "") ||
+		v.Kind != "relation" && v.Target != "" || v.Kind != "notice" && (v.Reporter != "" || v.Link != "" || v.Occurred != "") ||
 		(v.Kind == "claim" || v.Kind == "evidence") && v.Action != "" {
 		return v, Invalid
 	}
@@ -262,14 +263,14 @@ func (s *Store) Record(v Event) (Event, error) {
 		if !one(v.Action, "include", "exclude", "uncertain", "awaiting text") || v.Action == "exclude" && strings.TrimSpace(v.Reason) == "" || v.Reason == "other" && strings.TrimSpace(v.Note) == "" {
 			return v, Invalid
 		}
-		if v.Action == "include" && one(m.Warning(s.Now()), "superseded", "retracted", "corrected", "reinstated", "concern") {
+		if v.Action == "include" && one(m.Warning(s.Now()), "superseded", "retracted", "corrected", "reinstated", "concern", "changed", "deleted") {
 			return v, Conflict
 		}
 	case "claim":
 		if v.Claim == "" || v.Reason == "" || !one(v.Stance, "supports", "challenges", "mixed", "unresolved", "unsupported", "abstract only", "discussion") {
 			return v, Invalid
 		}
-		if len(v.Evidence) == 0 && one(v.Stance, "supports", "challenges", "mixed") {
+		if one(v.Stance, "supports", "challenges", "mixed") && (len(v.Evidence) == 0 || v.Edition == "" || m.Lane() != "research" && m.Lane() != "data") {
 			return v, Invalid
 		}
 		for _, ref := range v.Evidence {
@@ -278,7 +279,7 @@ func (s *Store) Record(v Event) (Event, error) {
 				return v, Conflict
 			}
 			ed, er := s.Edition(ev.Edition)
-			if er != nil || one(ed.Warning(s.Now()), "retracted", "superseded", "corrected", "reinstated", "concern") {
+			if er != nil || one(ed.Warning(s.Now()), "retracted", "superseded", "corrected", "reinstated", "concern", "changed", "deleted") {
 				return v, Conflict
 			}
 		}
@@ -290,6 +291,9 @@ func (s *Store) Record(v Event) (Event, error) {
 			return v, e
 		}
 	case "notice":
+		if !noticeAllowed(m, v.Action) || v.Occurred != "" && (!Date(v.Occurred) || v.Occurred > v.At) {
+			return v, Conflict
+		}
 		if !one(v.Action, "concern", "corrected", "retracted", "reinstated", "superseded", "changed", "deleted", "no notice found") || strings.TrimSpace(v.Reporter) == "" || v.Link != "" && !SafeLink(v.Link) {
 			return v, Invalid
 		}

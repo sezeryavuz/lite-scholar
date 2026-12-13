@@ -198,7 +198,14 @@ func (s *Store) Import(inputs []Input) ([]Edition, error) {
 			m.Status = "unchecked"
 		}
 		// An exact import includes the source identity, rights and every material field.
-		fingerprint := Digest(m)
+		identity := m
+		// Capture time and renewal of the same permission are observations.
+		// Source, version, rights scope and hashes remain part of the identity.
+		identity.Retrieved = ""
+		if identity.Source == "local" || identity.Source == "csl" {
+			identity.Rights.Reviewed = ""
+		}
+		fingerprint := Digest(identity)
 		var existing []byte
 		e = tx.QueryRow("select meta from edition where fingerprint=? and id not in (select id from revoked)", fingerprint).Scan(&existing)
 		if e == nil {
@@ -272,20 +279,6 @@ func (s *Store) Read(id string, original bool) ([]byte, error) {
 		return nil, Missing
 	}
 	return s.object(h)
-}
-func (s *Store) Revoke(id string) error {
-	tx, e := s.DB.Begin()
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback()
-	if _, e = tx.Exec("insert or ignore into revoked select id,? from edition where id=?", s.Time(), id); e != nil {
-		return e
-	}
-	if _, e = tx.Exec("delete from papers where rowid=(select rowid from edition where id=?)", id); e != nil {
-		return e
-	}
-	return tx.Commit()
 }
 func (s *Store) Expire() error {
 	rows, e := s.DB.Query("select meta from edition where id not in (select id from revoked) and instr(meta,'\"until\"') and json_extract(cast(meta as text),'$.rights.until') is not null")

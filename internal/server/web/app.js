@@ -113,12 +113,12 @@ async function openRun(id){
   $('message').textContent='Reading snapshot…'
   $('runs').value=id
   $('tools').hidden=false
-  run=await request('runs/'+id+'/hits?limit=100')
+  run=await request('runs/'+id+'?limit=100')
   hits=run.hits||[]
   let cursor=run.next_cursor
   while(cursor){const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor));hits.push(...page.hits);cursor=page.next_cursor}
   events=await request('runs/'+id+'/reviews')
-  $('mode').textContent=(run.mode==='example'?'Synthetic study':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('mode').textContent=(run.mode==='example'?'Synthetic study':run.mode==='simulation'?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
@@ -142,7 +142,7 @@ function filterLane(lane) {
     b.setAttribute('aria-pressed',String(k===lane))
     $('lanes').append(b)
   }
-  if(!hits.length)$('list').append(el('h2','No local matches'),el('p','Check the coverage details. Try fewer terms or import a permitted source.'))
+  if(!hits.length)$('list').append(el('h2',run.coverage_complete?'No local matches':'No accessible results · incomplete coverage'),el('p','Check the coverage details. Try fewer terms or import a permitted source.'))
   for(const h of hits.filter(h=>lane==='all'||h.lane===lane)){
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition
@@ -220,6 +220,9 @@ async function inspect(h,jump){
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
+  for(const v of related.filter(v=>v.kind==='notice'))out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))
+  out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),
+    row(button('Record notice',()=>notice(m)),button('Review withdrawal',()=>withdraw(m)))))
   out.append(detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')),el('code',JSON.stringify(h.votes||{}))))
   if(jump&&innerWidth<760)out.focus()
 }
@@ -255,6 +258,7 @@ async function changes(){
   const diff=await request('runs/'+run.id+'/diff')
   panel('Change inbox',el('h2','Since the previous snapshot'))
   if(!diff.length)$('panel').append(el('p','No observed differences in these saved results.'))
+  diff.sort((a,b)=>Number(b.kind.includes('coverage'))-Number(a.kind.includes('coverage')))
   for(const v of diff)$('panel').append(el('h3',v.kind),el('p',[v.family,hits.find(h=>h.edition===v.edition)?.title,v.from,v.to].filter(Boolean).join(' · ')))
 }
 $('changes').onclick=act(changes)
@@ -279,7 +283,7 @@ $('add').onclick=act(()=>{
   const host=field('I may retain this material on a private host.');host.input.type='checkbox'
   const quote=field('I may export excerpts locally.');quote.input.type='checkbox'
   panel('Import',el('h2','Attach a permitted source'),file.label,format.label,title.label,version.label,language.label,basis.label,check.label,quote.label,lab.label,host.label,
-    button('Import to library',async()=>{
+    button('Import notice CSV',noticeImport),button('Import to library',async()=>{
       if(!check.input.checked||!file.input.files.length||!basis.value)throw Error('Choose a file and confirm your permission.')
       const body=new FormData()
       body.set('metadata',JSON.stringify({title:title.value,format:format.value,version:version.value,language:language.value,rights:{basis:basis.value,display:true,retain:true,index:true,quote:quote.input.checked,lab:lab.input.checked,host:host.input.checked}}))
@@ -512,4 +516,48 @@ async function openLimited(){
     }
   }
   await batch('')
+}
+
+function noticeImport() {
+  const file=field('Edition notices CSV')
+  file.input.type='file'
+  file.input.accept='.csv,text/csv'
+  panel('Notice review',el('h2','Import edition notices'),el('p','Use one row per local edition. Include this header and an ISO date. Only import statements you may retain.'),
+    el('code','edition,action,date,reporter,link'),file.label,button('Preview notices',async()=>{
+      const f=file.input.files[0]
+      if(!f||f.size>120*1024)throw Error('Choose a UTF-8 CSV up to 120 KiB.')
+      const csv=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
+      const {preview:v}=await request('notice-imports',{csv})
+      panel('Notice review',el('h2',v.count+' edition updates'),el('pre',JSON.stringify(v.actions,null,2)),el('pre',csv),
+        button('Apply notices',async()=>{
+          await request('notice-imports',{csv,confirm:v.digest})
+          $('modal').close()
+          if(run)await openRun(run.id)
+          $('message').textContent=v.count+' notices recorded. Inspect current warnings before reuse.'
+        },true))
+    }))
+}
+async function withdraw(m) {
+  const {digest}=await request('owner/withdraw',{edition:m.id})
+  panel('Rights withdrawal',el('h2',m.title),el('code',m.id),
+    el('p','This permanently removes access, search terms, linked review content and unshared source files. Earlier snapshots will show a rights gap. Previously distributed copies and external backups need separate action.'),
+    row(button('Cancel',()=>$('modal').close()),button('Withdraw this edition permanently',async()=>{
+      await request('owner/withdraw',{edition:m.id,confirm:digest})
+      $('modal').close()
+      await openRun(run.id)
+      $('message').textContent='Rights withdrawn. Record the edition ID for any future restore.'
+    })))
+}
+function notice(m) {
+  const action=field('Notice type',['concern','corrected','retracted','reinstated','superseded','changed','deleted','no notice found'])
+  const source=field('Reporting source')
+  const date=field('Notice date')
+  date.input.type='date'
+  const link=field('Public notice link · optional')
+  panel('Status check',el('h2',m.title),el('code',m.id),action.label,source.label,date.label,link.label,
+    button('Record status',async()=>{
+      if(!date.value||!source.value)throw Error('Enter the reporter and date.')
+      await request('notices',{run:run.id,edition:m.id,action:action.value,reporter:source.value,occurred:date.value,link:link.value})
+      await edited(hits.find(h=>h.edition===m.id))
+    },true))
 }

@@ -57,6 +57,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 	} else {
 		b.Omissions = []string{"private strategy, accounts, personal fields and notes", "unapproved records, text and route parameters"}
 		r.Observations = nil
+		r.Question = ""
 		r.Lineage = ""
 		r.Index = ""
 		for i := range r.Sources {
@@ -139,6 +140,20 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 			v.Reporter = ""
 			v.Link = ""
 			v.Rule = ""
+			v.Prior = ""
+			if v.Locator != nil {
+				ptr := *v.Locator
+				ptr.Note = ""
+				if !m.Rights.Quote {
+					ptr.Caption = ""
+					ptr.Row = ""
+					ptr.Column = ""
+					ptr.Section = ""
+					ptr.Table = ""
+					ptr.Unit = ""
+				}
+				v.Locator = &ptr
+			}
 		}
 		if v.Kind == "evidence" && !m.Rights.Quote {
 			v.Quote = ""

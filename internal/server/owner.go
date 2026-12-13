@@ -26,6 +26,31 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		return
 	}
 	switch r.URL.Path {
+	case "/v1/owner/withdraw":
+		var x struct{ Edition, Confirm string }
+		if library.Decode(b, &x) != nil {
+			failure(w, library.Invalid)
+			return
+		}
+		m, e := s.Store.Edition(x.Edition)
+		if e != nil {
+			failure(w, e)
+			return
+		}
+		digest := library.Digest([]any{s.Store.Library, m, s.Store.Revision()})
+		if x.Confirm == "" {
+			send(w, 200, M{"digest": digest, "edition": m.ID})
+			return
+		}
+		if digest != x.Confirm {
+			failure(w, library.Conflict)
+			return
+		}
+		if e = s.Store.Revoke(m.ID); e != nil {
+			failure(w, e)
+			return
+		}
+		send(w, 200, M{"withdrawn": true})
 	case "/v1/owner/cleanup":
 		var in struct{ Confirm string }
 		if library.Decode(b, &in) != nil {

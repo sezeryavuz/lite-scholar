@@ -245,6 +245,9 @@ func Open(root string, host bool) (s *Store, err error) {
 			return nil, err
 		}
 	}
+	if e = st.retryPurge(); e != nil {
+		return nil, e
+	}
 	if e = st.Check(); e != nil {
 		return nil, e
 	}

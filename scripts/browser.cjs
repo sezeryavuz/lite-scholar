@@ -105,6 +105,7 @@ async function main(){
     await page.getByLabel('Section heading').fill('Results')
     await click('Inspect bytes')
     await page.locator('mark').filter({hasText:'2 C in plot A'}).waitFor()
+    await require("./notices.cjs")(page,click)
     assert.equal(external,0)
     assert.deepEqual(errors,[])
     console.log('Browser passed · keyboard, 320px, history, denied external routes and identical canonical file')
