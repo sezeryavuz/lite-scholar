@@ -147,9 +147,14 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			var block policy.Block
 			if errors.As(e, &block) && block.Reason == "spacing" {
 				next := time.UnixMilli(block.Until)
-				if next.Add(duration).After(expiry) || pause(ctx, next.Sub(b.Now())) != nil {
+				if next.Add(duration).After(expiry) {
 					c.Status = "partial"
-					c.Reason = "deadline"
+					c.Reason = "spacing beyond deadline · next permitted " + next.UTC().Format(time.RFC3339)
+					return
+				}
+				if pause(ctx, next.Sub(b.Now())) != nil {
+					c.Status = "partial"
+					c.Reason = "cancelled or permission withdrawn"
 					return
 				}
 				continue

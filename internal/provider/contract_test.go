@@ -347,3 +347,75 @@ func TestRequiredIdentifierAndAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestRefreshChangesNoticeNotEdition(t *testing.T) {
+	sc := Scenario{Sources: []string{"crossref", "nasa", "trt", "mit", "hn_search", "hn_official"}, Bilingual: true}
+	st, l, c, q := simulator(t, sc.Sources)
+	first, err := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if err != nil || !first.Complete {
+		t.Fatal(err)
+	}
+	var id string
+	for _, h := range first.Hits {
+		if h.Native == "10.0000/plot-a" {
+			id = h.Edition
+		}
+	}
+	if id == "" {
+		t.Fatal("missing DOI")
+	}
+	sc.Base = first.ID
+	next, err := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if err != nil || next.Complete {
+		t.Fatal(err)
+	}
+	for _, source := range []string{"trt", "nasa", "mit"} {
+		if !slices.ContainsFunc(next.Sources, func(v library.Coverage) bool {
+			return v.Source == source && v.Status == "partial" && v.Attempts == 0 && strings.Contains(v.Reason, "spacing beyond deadline")
+		}) {
+			t.Fatalf("early feed request or no explanation: %s", source)
+		}
+	}
+	delta, err := st.Compare(first, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	corrections := 0
+	for _, v := range delta {
+		if v.Family == "sim-A" {
+			if v.Kind != "corrected" || v.Edition != id {
+				t.Fatal("identity drift", v)
+			}
+			corrections++
+		}
+	}
+	if corrections != 1 {
+		t.Fatal("missing correction", delta)
+	}
+	events, err := st.Events(next.ID, st.Revision())
+	if err != nil || len(events) != 1 || events[0].Action != "corrected" {
+		t.Fatal("review history", err, len(events))
+	}
+	c.t = c.t.Add(7 * time.Hour)
+	sc.Base = next.ID
+	fresh, err := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if err != nil || !fresh.Complete {
+		t.Fatal(err)
+	}
+	changes, err := st.Compare(next, fresh)
+	if err != nil || len(changes) != 3 {
+		t.Fatal(changes, err)
+	}
+	for _, v := range changes {
+		if v.Kind != "coverage recovered" {
+			t.Fatal(v)
+		}
+	}
+	if st.Revision() != 1 {
+		t.Fatal("repeat notice")
+	}
+	var count int
+	if err := st.DB.QueryRow("select count(*) from edition where source='crossref' and native='10.0000/plot-a'").Scan(&count); err != nil || count != 1 {
+		t.Fatal(err, count)
+	}
+}

@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,7 +77,11 @@ func TestScheduledManualFloor(t *testing.T) {
 		if day == 0 {
 			gaps := 0
 			for _, c := range run.Sources {
-				if (c.Source == "mit" || c.Source == "trt") && c.Status == "partial" && c.Reason == "deadline" && c.Attempts == 0 {
+				if (c.Source == "mit" || c.Source == "trt") && c.Status == "partial" && c.Attempts == 0 {
+					due, err := time.Parse(time.RFC3339, strings.TrimPrefix(c.Reason, "spacing beyond deadline · next permitted "))
+					if err != nil || !due.After(clock.now().Add(5*time.Hour)) || due.After(clock.now().Add(6*time.Hour)) {
+						t.Fatal("wrong cooldown", c.Reason)
+					}
 					gaps++
 				}
 			}

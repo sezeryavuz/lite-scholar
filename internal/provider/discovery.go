@@ -249,11 +249,12 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
-		switch item.Status {
-		case "correction":
-			meta.Status = "corrected"
-		case "retraction":
-			meta.Status = "retracted"
+		// Notice state is separate from the identity of a bibliographic
+		// observation. Do not mint a fresh edition for a status-only update.
+		if id == "crossref" {
+			meta.Note = "Authored response · "
+		} else {
+			meta.Status = noticeAction(item.Status)
 		}
 		// Only these authored fixture relations have reviewed family links.
 		switch item.ID {
@@ -302,6 +303,16 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	}
 	for i, m := range saved {
 		item, rank := items[i], ranks[i]
+		if id == "crossref" {
+			if action := noticeAction(item.Status); action != "" && action != m.Status {
+				if _, e = x.store.Record(library.Event{Edition: m.ID, Kind: "notice", Action: action, Reviewer: "fixture", Reporter: "Crossref simulation", Note: strings.Join(item.References, ", ")}); e != nil {
+					return e
+				}
+				if m, e = x.store.Edition(m.ID); e != nil {
+					return e
+				}
+			}
+		}
 		route := routeFor(id)
 		x.lists[route] = append(x.lists[route], library.HitFor(m, "simulated "+q.Op, "", x.now()))
 		obs := observation(t, m, item, rank, x.now())
@@ -312,17 +323,22 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	}
 	return nil
 }
+func noticeAction(status string) string {
+	switch status {
+	case "correction":
+		return "corrected"
+	case "retraction":
+		return "retracted"
+	case "expression-of-concern":
+		return "concern"
+	}
+	return ""
+}
+
 func (x *simulationState) applyNotices(records []Record) error {
 	for _, m := range records {
-		var action string
-		switch m.Status {
-		case "correction":
-			action = "corrected"
-		case "retraction":
-			action = "retracted"
-		case "expression-of-concern":
-			action = "concern"
-		default:
+		action := noticeAction(m.Status)
+		if action == "" {
 			continue
 		}
 		matches, e := x.store.Search(library.Question{Query: "crossref:" + m.ID, Mode: "identifier"}, 100)
