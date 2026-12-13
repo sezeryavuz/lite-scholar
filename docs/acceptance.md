@@ -183,3 +183,14 @@ release.
 | Physical layout | 11b9a75 | passed | PDFium on macOS arm64. Two sets of 60/60 pages and regions. Layout render p95 23.44 ms. Twenty linked cells passed. External files and human visual review remain separate |
 | Image policy | 55347c8 | passed | Eighteen unsafe variants rejected. Synthetic two-layer export on the pinned Linux arm64 base passed. Actual candidate image check runs separately |
 | Browser session | 1f02d8a | passed | Denied anonymous baseline, waited for authenticated workspace, checked status and compared real usage in two runs including an extra 400 ms sign-in delay |
+| Candidate verification | f139cf4 | passed | All 16 macOS checks. [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49144834329) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49144840523) each passed four jobs. Both amd64 images passed the two-layer and 25-file checks. The cause of prior image differences remains uncertain |
+| Nonvisible text | f139cf4 | failed | Visibility tests reproduced seven incorrect region matches. Five incomplete glyph maps also passed the old region check |
+| Visibility | 16c5d04 | passed | Nine render cases, five broken maps and both 60-target sets. New layout render p95 23.77 ms on macOS arm64. Contrast does not prove symbol identity |
+| Cell binding | 16c5d04 | failed | Seven wrong labels or blanks accepted in six layouts. On narrowing quotation rights, local export retained transcribed labels and the replay rejected the omission |
+| Table and export rights | 792b443 | passed | 20/20 linked cells, six layouts, 54 adverse cases. The browser corrected a conflicting printed note. Both audiences withheld restricted locator text. Seventeen valid and altered disclosure cases |
+| Retry after withdrawal | 792b443 | failed | A stored locator result still returned positions after rights were withdrawn |
+| Current authorization | d9679c2 | passed | Two race runs with reduced scopes, expired and withdrawn sources and concurrent identical keys. Original receipt count unchanged by denials |
+| Joined spelling | a5cbd91 | passed | Opt-in bilingual lookup, 8 MiB repeated text, 1,049,155 fuzz executions, two real PDF line-end encodings, raw digest replay and a 320 px browser case |
+| Import selection | a5cbd91 | failed | A page-wide checkbox selector could select the hidden lookup option in place of the import consent control |
+| Separate regions | c4a103e | passed | 30 two-line physical selections plus two marked line wraps. 13 malformed locator structures rejected. Full browser exercise checked the explicit consent label, two highlights and signed cell |
+| External review | c4a103e | blocked | Independent rights, visual checks, field judgments, containment and release decisions remain open. Controlled exercises alone do not grant provider access |
