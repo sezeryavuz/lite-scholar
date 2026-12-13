@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: CC-BY-4.0 · LiteScholar contributors -->
+<title id="title">LiteScholar</title><desc id="desc">Search for shade canopy temperature. The selected revised preprint says “Shade reduced noon canopy temperature by 2 C in plot A.” Edition 1 is superseded. A. Example · 2026 · ed. 2 · Results ¶1.</desc>
+<rect x="0" y="0" width="1440" height="420" rx="22" fill="#14201f" stroke="none" stroke-width="1.5"/>
+<path d="M135 223H1350" fill="none" stroke="#88e4c5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="48" y="102" font-family="Georgia, Times New Roman, serif" font-weight="700" font-size="78" letter-spacing="-3.1" fill="#fcfaf1">LiteScholar</text>
+<text x="55" y="144" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#88e4c5">01   QUESTION</text>
+<g transform="translate(51 189)">
+<rect x="0" y="0" width="395" height="68" rx="34" fill="#1d2d2a" stroke="#88e4c5" stroke-width="2.4"/>
+<circle cx="33" cy="31" r="11" fill="none" stroke="#88e4c5" stroke-width="3"/>
+<path d="M41 39l10 10" fill="none" stroke="#88e4c5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="65" y="42" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="24" letter-spacing="-0.45" fill="#fcfaf1">shade canopy temperature</text>
+</g>
+<g transform="translate(482 223)">
+<path d="M-8 -7 0 0-8 7" fill="none" stroke="#88e4c5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="500" y="144" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#88e4c5">02   PAPER</text>
+<g transform="translate(497 166)">
+<rect x="0" y="0" width="330" height="114" rx="15" fill="#27403a" stroke="#88e4c5" stroke-width="2.5"/>
+<circle cx="29" cy="30" r="13" fill="#88e4c5" stroke="none" stroke-width="2"/>
+<path d="M23 30l4 4 8-9" fill="none" stroke="#102720" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="54" y="35" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#88e4c5">PREPRINT  ·  ED. 2</text>
+<text x="21" y="69" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="28" letter-spacing="0" fill="#fcfaf1">Shade trial in plot A,</text>
+<text x="21" y="99" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="28" letter-spacing="0" fill="#fcfaf1">revision</text>
+<circle cx="28" cy="145" r="9" fill="none" stroke="#c2d2cb" stroke-width="2"/>
+<text x="51" y="150" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="23" letter-spacing="0" fill="#c2d2cb">Shade and noon canopy</text>
+<text x="51" y="178" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="23" letter-spacing="0" fill="#c2d2cb">temperature in plot B</text>
+</g>
+<g transform="translate(869 223)">
+<path d="M-8 -7 0 0-8 7" fill="none" stroke="#88e4c5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(883 38)">
+<rect x="38" y="0" width="467" height="243" rx="14" fill="#27403a" stroke="#628d82" stroke-width="1.5"/>
+<text x="56" y="31" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#88e4c5">03   PASSAGE</text>
+<text x="260" y="31" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#c2d2cb">ED. 1</text>
+<path d="M320 26h25" fill="none" stroke="#c2d2cb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="358" y="31" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="19" letter-spacing="0" fill="#c2d2cb">Superseded</text>
+<rect x="8" y="54" width="485" height="269" rx="14" fill="#628d82" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="46" width="485" height="267" rx="14" fill="#1d2d2a" stroke="#88e4c5" stroke-width="1.8"/>
+<text x="31" y="112" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="45" letter-spacing="-1" fill="#fcfaf1">Results</text>
+<rect x="376" y="80" width="81" height="34" rx="5" fill="#88e4c5" stroke="none" stroke-width="1.5"/>
+<text x="392" y="103" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="17" letter-spacing="1.3" fill="#102720">ED. 2</text>
+<path d="M31 131H454" fill="none" stroke="#628d82" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="26" y="150" width="431" height="82" rx="5" fill="#27534d" stroke="#88e4c5" stroke-width="2.3"/>
+<text x="36" y="182" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="30" letter-spacing="-0.35" fill="#fcfaf1">[ Shade reduced noon canopy</text>
+<text x="36" y="218" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="30" letter-spacing="-0.35" fill="#fcfaf1">temperature by 2 C in plot A. ]</text>
+<text x="31" y="278" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="22" letter-spacing="-0.3" fill="#88e4c5">A. Example · 2026 · ed. 2 · Results ¶1</text>
+</g>
+<g transform="translate(54 354)">
+<circle cx="304" cy="-26" r="19" fill="#27403a" stroke="#88e4c5" stroke-width="2"/>
+<path d="M304-58v-8M273-52l-6-7M335-52l7-7M341-28h11M267-28h-11" fill="none" stroke="#88e4c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 3Q95-11 193 2T385 2L385 21H0Z" fill="#27403a" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 3Q95-11 193 2T385 2" fill="none" stroke="#88e4c5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(62 -3)">
+<path d="M0 0v-25M0-19Q-22-15-22-35Q-3-35 0-19M0-24Q0-43 23-44Q21-25 0-24" fill="#27403a" stroke="#88e4c5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12-27l12 8M12-35 0-24" fill="none" stroke="#88e4c5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(119 -3)">
+<path d="M0 0v-25M0-19Q-22-15-22-35Q-3-35 0-19M0-24Q0-43 23-44Q21-25 0-24" fill="#27403a" stroke="#88e4c5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12-27l12 8M12-35 0-24" fill="none" stroke="#88e4c5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(176 0)">
+<path d="M0 0v-25M0-19Q-22-15-22-35Q-3-35 0-19M0-24Q0-43 23-44Q21-25 0-24" fill="#27403a" stroke="#88e4c5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12-27l12 8M12-35 0-24" fill="none" stroke="#88e4c5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M27-5v-64M217 3v-72M11-73Q112-53 235-73l-13 12Q100-45 24-61Z" fill="#27403a" stroke="#88e4c5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
