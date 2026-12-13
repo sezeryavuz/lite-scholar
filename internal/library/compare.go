@@ -3,6 +3,7 @@ package library
 import (
 	"slices"
 	"strings"
+	"time"
 )
 
 func losses(v []Coverage) map[string]Coverage {
@@ -77,7 +78,12 @@ func (s *Store) Compare(a, b Run) ([]Change, error) {
 	for _, h := range a.Hits {
 		old[h.Edition] = h
 	}
+	cutoffs := map[string]string{}
 	for name, r := range earlier {
+		cutoffs[name] = r.Created
+		if r.Tick != nil {
+			cutoffs[name] = r.Tick.At.UTC().Format(time.RFC3339)
+		}
 		for _, h := range r.Hits {
 			if h.Source == name {
 				old[h.Edition] = h
@@ -89,5 +95,5 @@ func (s *Store) Compare(a, b Run) ([]Change, error) {
 		a.Hits = append(a.Hits, h)
 	}
 	slices.SortFunc(a.Hits, func(x, y Hit) int { return strings.Compare(x.Edition, y.Edition) })
-	return Diff(a, b), nil
+	return changesSince(a, b, cutoffs), nil
 }

@@ -226,7 +226,9 @@ type Change struct {
 	To      string `json:"to,omitempty"`
 }
 
-func Diff(a, b Run) []Change {
+func Diff(a, b Run) []Change { return changesSince(a, b, nil) }
+
+func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 	out := []Change{}
 	old := map[string]Hit{}
 	families := map[string]bool{}
@@ -243,6 +245,13 @@ func Diff(a, b Run) []Change {
 		prior, ok := old[h.Edition]
 		kind := ""
 		if !ok {
+			cutoff := a.Created
+			if a.Tick != nil {
+				cutoff = a.Tick.At.UTC().Format(time.RFC3339)
+			}
+			if at := lastSuccess[h.Source]; at != "" {
+				cutoff = at
+			}
 			switch {
 			case families[h.Family]:
 				kind = "new edition"
@@ -250,7 +259,7 @@ func Diff(a, b Run) []Change {
 				kind = "newly observed · undated"
 			case len(h.Date) < 10:
 				kind = "newly observed · coarse date"
-			case len(a.Created) >= 10 && h.Date[:10] > a.Created[:10]:
+			case len(cutoff) >= 10 && h.Date[:10] > cutoff[:10]:
 				kind = "new publication"
 			default:
 				kind = "older newly found"

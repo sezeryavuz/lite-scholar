@@ -20,8 +20,8 @@ type prompt struct {
 	Variants                  [][][]string
 }
 type transition struct {
-	ID, Kind            string
-	Day, Available, Lag int
+	ID, Kind                     string
+	Day, Available, Lag, Overlap int
 }
 type dataset struct {
 	Field, Watch, Roots []fact
