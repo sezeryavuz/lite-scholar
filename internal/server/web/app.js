@@ -234,13 +234,13 @@ async function openRun(id,target){
   if(ticket!==navigation)return
   run=snapshot;hits=items
   for(const b of $('tools').querySelectorAll('button'))b.disabled=false
-  $('mode').textContent=(run.mode==='copy'?'Simulated copy inspection':run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('mode').textContent=(run.mode==='attachment'?'Local file comparison':run.mode==='copy'?'Simulated copy inspection':run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base && $('runs').options.length<2
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
   const coverage=gaps.length?'Partial coverage · '+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
-  const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
+  const threads=new Set(hits.filter(h=>h.lane==='discussion'&&h.source!=='local'&&!h.selected_file).map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
     ...run.sources.map(c=>el('p',[c.source,c.status,c.source==='oai_demo'?c.operation:'',quantity(c.observed||0,'observation'),c.omitted?c.omitted+' omitted locally':'',removedListings(c),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+(c.operation==='context'?' unvisited or unverified':' pending'):'',c.translation_loss,c.provider_translation?'Provider translation · '+c.provider_translation:'',c.selected_ids?.length?'Selected IDs · '+c.selected_ids.join(', '):'',c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
@@ -266,6 +266,7 @@ async function openRun(id,target){
   }
   const seeds=hits.filter(h=>['openalex','crossref'].includes(h.source)&&h.lane==='research')
   archiveReceipts(run,$('coverage'))
+  attachmentCoverage(run,$('coverage'))
   if(run.mode==='simulation'&&!run.schedule)windowActions(run,question,$('coverage'))
   if(run.mode==='simulation'&&seeds.length)$('coverage').append(button('Trace citations',()=>pickGraph(seeds)))
   if(run.graph)$('coverage').append(drawGraph(run.graph))
@@ -286,7 +287,7 @@ async function openRun(id,target){
     if(navigation===ticket)$('reader').focus()
   }else if(hits.length){
     const verified=run.mode==='copy'&&run.sources.find(c=>!c.preserved&&c.status==='ok'&&['jats','pdf'].includes(c.operation))
-    const chosen=verified&&hits.find(h=>h.source===verified.source&&h.sha256)
+    const chosen=run.mode==='attachment'?hits.find(h=>h.edition===run.attachment):verified&&hits.find(h=>h.source===verified.source&&h.sha256)
     await inspect(chosen||hits[0],false)
   }
 }
@@ -312,7 +313,7 @@ function filterLane(lane) {
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition
     const version=depositFacts(h)?.version
-    b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.source,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
+    b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.selected_file?'Local file · selected separately':h.source,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
     if(h.date_review)b.append(el('div','Date review · '+h.date_review,'warning'))
     $('list').append(b)
   }
@@ -504,6 +505,7 @@ async function inspect(h,jump,evidenceID,target){
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
   if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
+  attachmentDetails(out,m)
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
   for(const v of related.filter(v=>v.kind==='notice')){
     out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))
@@ -517,6 +519,10 @@ async function inspect(h,jump,evidenceID,target){
 }
 function rankExplanation(h,m){
   const info=detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')))
+  if(h.selected_file){
+    info.append(el('p','Selected manually. This file received no search score and adds no ranked observation.'))
+    return info
+  }
   if(!run.recipe?.includes('candidates1')){
     info.append(el('code',JSON.stringify(h.votes||{})))
     return info
@@ -780,7 +786,7 @@ $('add').onclick=act(()=>{
       if(!check.input.checked||!file.input.files.length||!basis.value)throw Error('Choose a file and confirm your permission.')
       const body=new FormData()
       body.set('metadata',JSON.stringify({title:title.value,format:format.value,version:version.value,language:language.value,rights:{basis:basis.value,display:true,retain:true,index:true,quote:quote.input.checked,lab:lab.input.checked,host:host.input.checked}}))
-      body.set('file',file.input.files[0])
+      body.set('file',file.input.files[0],'source')
       const x=await request('imports',body)
       $('modal').close()
       $('message').textContent=x.count+' imported. Search or refresh to see the new source.'

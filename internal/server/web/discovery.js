@@ -736,7 +736,7 @@ function editionCopy(out,h,m){
     el('p','Reported license · '+f.license),el('p','Extraction · '+(m.tool||'unspecified')),
     el('code','File SHA-256 · '+f.original_sha256),el('code','Text SHA-256 · '+f.text_sha256))
   info.className='archive-facts'
-  const linked=run.copy_from&&hits.find(v=>v.edition===run.copy_from)
+  const linked=run.mode==='copy'&&run.copy_from&&hits.find(v=>v.edition===run.copy_from)
   if(linked)out.append(el('p','Selected from '+linked.source+' · '+linked.title+' · status at comparison · '+linked.status,'warning'),
     button('Inspect related record',()=>inspect(linked,true)))
   if(f.archive_datestamp)info.append(el('p','Archive datestamp · '+f.archive_datestamp+' · Publication · '+(f.date||m.date||'unknown')))

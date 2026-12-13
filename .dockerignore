@@ -23,6 +23,7 @@
 !internal/server/web/compare.js
 !internal/server/web/options.js
 !internal/server/web/discovery.js
+!internal/server/web/attachments.js
 !internal/server/web/index.html
 !api/openapi.json
 !testdata/bench/corpus.json

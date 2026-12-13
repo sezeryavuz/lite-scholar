@@ -47,6 +47,13 @@ async function main(){
       finally{release()}
     }
     await page.locator('#workspace').waitFor()
+    if(process.argv.includes('--attachments')){
+      await require('./attachments.cjs')(page,click,dir)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--windows')){
       await require('./windows.cjs')(page,click,shot)
       assert.equal(external,0)
