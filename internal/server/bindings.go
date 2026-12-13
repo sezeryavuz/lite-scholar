@@ -275,6 +275,9 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte, first *firstR
 	var q library.Question
 	sc := in.Scenario
 	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"source_policy": scope, "basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
+	if sc.ArchiveID != "" {
+		sim.Protocol["archive_id"] = sc.ArchiveID
+	}
 	if sc.Academic != "" {
 		sim.Protocol["academic"] = sc.Academic
 	}
@@ -297,6 +300,16 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte, first *firstR
 	if sc.Bilingual {
 		sim.Variants = append(sim.Variants, library.Variant{Language: "tr", Query: "gölgeleme yaprak sıcaklığı"})
 	}
+	if sc.LinkedCopy() {
+		prev, err := s.Store.Run(sc.Base)
+		if err != nil {
+			return errResult(err)
+		}
+		sim, err = s.Store.Question(prev.Question)
+		if err != nil {
+			return errResult(err)
+		}
+	}
 	if in.Confirm == "" {
 		return s.reviewDiscovery(p, sc, plan, scope, sim, preserved)
 	}
@@ -314,14 +327,14 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte, first *firstR
 	defer func() { p.discovery = nil }()
 	if in.Scenario.Base != "" {
 		prev, e := s.Store.Run(in.Scenario.Base)
-		if e != nil || prev.Mode != "simulation" {
+		if e != nil || prev.Mode != "simulation" && !(sc.CloudGap && prev.Mode == "copy") {
 			return errResult(library.Invalid)
 		}
 		q, e = s.Store.Question(prev.Question)
 		if e != nil {
 			return errResult(e)
 		}
-		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["extended"] != sim.Protocol["extended"] || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] || q.Protocol["project"] != sim.Protocol["project"] || q.Protocol["stack"] != sim.Protocol["stack"] || q.Protocol["forum"] != sim.Protocol["forum"] || q.Protocol["collection"] != sim.Protocol["collection"] || q.Protocol["academic"] != sim.Protocol["academic"] {
+		if !sc.LinkedCopy() && (q.Protocol["archive_id"] != sim.Protocol["archive_id"] || !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["extended"] != sim.Protocol["extended"] || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] || q.Protocol["project"] != sim.Protocol["project"] || q.Protocol["stack"] != sim.Protocol["stack"] || q.Protocol["forum"] != sim.Protocol["forum"] || q.Protocol["collection"] != sim.Protocol["collection"] || q.Protocol["academic"] != sim.Protocol["academic"]) {
 			if sc.Resume {
 				return errResult(library.Conflict)
 			}

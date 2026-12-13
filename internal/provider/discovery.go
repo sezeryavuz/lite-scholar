@@ -16,6 +16,10 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	FromEdition   string `json:"from_edition,omitempty"`
+	CloudGap      bool   `json:"cloud_gap,omitempty"`
+	ArchiveID     string `json:"archive_id,omitempty"`
+	selection     CopyReview
 	Academic      string `json:"academic,omitempty"`
 	Collection    string `json:"collection,omitempty"`
 	Forum         string `json:"forum,omitempty"`
@@ -54,6 +58,9 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
+	if err := sc.pmcScope(); err != nil {
+		return nil, err
+	}
 	if err := sc.academicScope(); err != nil {
 		return nil, err
 	}
@@ -108,7 +115,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 			out = append(out, mustTemplate(q))
 			q.ID = "702"
 		case "pmc_id":
-			q = Query{Provider: id, Op: "resolve", ID: "10.0000/plot-a"}
+			q = Query{Provider: id, Op: "resolve", ID: sc.converterID()}
 		case "pmc":
 			if !sc.Copy {
 				return nil, library.Denied
@@ -718,6 +725,16 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 }
 
 func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Ledger, q library.Question, now func() time.Time, sleep func(context.Context, time.Duration) error) (library.Run, error) {
+	if sc.LinkedCopy() {
+		current, err := sc.selectCopy(st)
+		if err != nil {
+			return library.Run{}, err
+		}
+		if sc.selection.Source != "" && sc.selection != current.selection {
+			return library.Run{}, library.Conflict
+		}
+		sc = current
+	}
 	if sc.Resume && sc.kept == nil {
 		bound, e := sc.ForRecovery(st)
 		if e != nil {
@@ -756,11 +773,19 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 	}
 	if sc.Base != "" {
 		prev, e := st.Run(sc.Base)
-		if e != nil || prev.Mode != "simulation" || sc.Resume && (prev.Question != q.ID || !slices.Equal(q.Sources, sc.Sources)) {
+		if e != nil || prev.Mode != "simulation" && !(sc.CloudGap && prev.Mode == "copy") || sc.Resume && (prev.Question != q.ID || !slices.Equal(q.Sources, sc.Sources)) {
 			return x.run, library.Invalid
 		}
-		x.restore(prev, sc.kept)
-		if !sc.Resume && prev.Question == q.ID && prev.Lineage == library.Digest(q) {
+		if sc.LinkedCopy() {
+			if prev.Question != q.ID || prev.Lineage != library.Digest(q) {
+				return x.run, library.Conflict
+			}
+			x.linkCopy(prev)
+			x.run.CopyFrom = sc.FromEdition
+		} else {
+			x.restore(prev, sc.kept)
+		}
+		if !sc.LinkedCopy() && !sc.Resume && prev.Question == q.ID && prev.Lineage == library.Digest(q) {
 			x.feeds = map[string]feedSample{}
 			for _, t := range templates {
 				x.hnPrevious(prev, t)

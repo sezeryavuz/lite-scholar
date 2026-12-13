@@ -45,6 +45,9 @@ func (sc Scenario) Older() bool { return sc.older }
 // refresh that already included a DOI status request can retry that operation.
 // Never add a notice lookup when recovering an initial topic search.
 func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
+	if sc.LinkedCopy() {
+		return sc.selectCopy(s)
+	}
 	sc.kept = nil
 	sc.resumeUpdated = false
 	sc.depth = 0

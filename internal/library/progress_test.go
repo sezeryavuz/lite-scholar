@@ -84,3 +84,44 @@ func TestWithdrawClearsWindowIdentifiers(t *testing.T) {
 		t.Fatal("native ID retained")
 	}
 }
+
+// A receipt can name an edition indirectly through a selection, a
+// validator, a catalog header or an archive check.
+func TestWithdrawRedactsCopyReceipts(t *testing.T) {
+	s := setup(t)
+	q, e := s.Save(Question{Original: "Fictional study"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	const canary = "withdrawn-selection"
+	batch, e := s.Import([]Input{{Meta: Edition{Title: "Fictional article", Source: "feed", Native: canary, Rights: ExampleRights()}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	hit := HitFor(batch[0], "", "", s.Now())
+	c := Coverage{Source: "pmc_id", Operation: "resolve", HTTP: 200, Attempts: 1, Observed: 1, Bytes: 98, Status: "ok", Finished: "2026-10-11T00:04:00Z",
+		PMC: &PMCCheck{PMCID: canary, Expected: canary}, Selection: []string{canary}, CatalogRecords: []CatalogHeader{{Identifier: canary}},
+		Request: canary, Reason: canary, Validator: canary, Next: canary, FeedKeys: []string{canary}, Translated: canary, Frontier: []string{canary}}
+	r, e := s.Freeze(q, Run{Mode: "copy", CopyFrom: hit.Edition, Hits: []Hit{hit}, Sources: []Coverage{c}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if err := s.Revoke(hit.Edition); err != nil {
+		t.Fatal(err)
+	}
+	shown, err := s.Run(r.ID)
+	if err != nil || len(shown.Sources) != 2 || shown.Status != "partial" {
+		t.Fatal("missing rights warning", err)
+	}
+	if shown.CopyFrom != "" || strings.Contains(string(JSON(shown)), canary) {
+		t.Error("private selection still visible")
+	}
+	receipt := shown.Sources[0]
+	if receipt.Status != "ok" || receipt.Attempts != 1 || receipt.Observed != 1 || receipt.Finished != c.Finished || receipt.HTTP != 200 || receipt.Bytes != 98 {
+		t.Error("lost fact of check")
+	}
+	var raw []byte
+	if e = s.DB.QueryRow("select content from run where id=?", r.ID).Scan(&raw); e != nil || strings.Contains(string(raw), canary) || strings.Contains(string(raw), "copy_from") {
+		t.Error("unredacted receipt persisted")
+	}
+}

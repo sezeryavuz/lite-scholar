@@ -29,7 +29,7 @@ func responseModels(definitions M) {
 	for _, model := range []any{
 		library.Profile{}, library.Footprint{}, library.Operations{}, library.Cleanup{}, library.NoticePreview{}, library.Screening{},
 		policy.Status{}, provider.Profile{}, provider.Description{}, provider.CacheInfo{}, provider.Template{},
-		provider.ThreadPreview{}, provider.ExpansionPreview{}, provider.SchedulePreview{}, provider.LocationReview{},
+		provider.CopyReview{}, provider.ThreadPreview{}, provider.ExpansionPreview{}, provider.SchedulePreview{}, provider.LocationReview{},
 	} {
 		describe(reflect.TypeOf(model), definitions)
 	}
@@ -63,7 +63,7 @@ func responseModels(definitions M) {
 		"arrivalPage":        "source=string operation=string page=integer attempts=integer state=string reason=string observed=integer items=sampleRecord[]",
 		"discoveryProgress":  "state=string digest?=string local?=sampleRecord[] pages?=arrivalPage[]",
 		"simulationBudget":   "initial_metadata=integer initial_units=integer confirmed_files=integer run_attempts=integer run_bytes=integer file_limit=integer file_slots=integer daily_attempts=integer daily_bytes=integer included_units=integer reset=string metadata_seconds=integer confirmation_seconds=integer",
-		"simulationPreview":  "digest=string templates=Template[]? page_limit=integer older=boolean preserved_pages=integer windows=Forecast[]? budget=simulationBudget external_requests=integer simulation=boolean payable_usd=integer",
+		"simulationPreview":  "digest=string file_review?=CopyReview templates=Template[]? page_limit=integer older=boolean preserved_pages=integer windows=Forecast[]? budget=simulationBudget external_requests=integer simulation=boolean payable_usd=integer",
 		"simulationResult":   "run=string question=string status=string transient?=string location_review?=LocationReview",
 	} {
 		definitions[name] = fields(shape)

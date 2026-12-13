@@ -69,6 +69,25 @@ func (s *Store) Revoke(id string) error {
 	return s.retryPurge()
 }
 
+// A single response can mention several editions. When a run has an
+// omission, retain the fact and cost of every check without selectors,
+// derived fields, per-record validation data or reusable cursors. Apply
+// the same boundary before and after permanent withdrawal.
+func (r *Run) omitLinks() {
+	r.CopyFrom = ""
+	r.Windows = nil
+	r.Graph = nil
+	r.Context = nil
+	for i, c := range r.Sources {
+		r.Sources[i] = Coverage{
+			Source: c.Source, Status: c.Status, Operation: c.Operation, Clock: c.Clock, Page: c.Page,
+			From: c.From, To: c.To, Started: c.Started, Finished: c.Finished,
+			HTTP: c.HTTP, Attempts: c.Attempts, Observed: c.Observed, Skipped: c.Skipped, Total: c.Total,
+			Bytes: c.Bytes, Credits: c.Credits, Preserved: c.Preserved, Shared: c.Shared,
+		}
+	}
+}
+
 func redactLinked(tx *sql.Tx, id string) error {
 	// A withdrawn ID keeps its place in the sealed snapshot. Run projects
 	// this placeholder into an explicit omission before returning any hits.
@@ -109,14 +128,7 @@ func redactLinked(tx *sql.Tx, id string) error {
 					return err
 				}
 			}
-			r.Windows = nil
-			r.Graph = nil
-			r.Context = nil
-			for i := range r.Sources {
-				r.Sources[i].Next = ""
-				r.Sources[i].Validator = ""
-				r.Sources[i].Frontier = nil
-			}
+			r.omitLinks()
 
 			if _, err = tx.Exec("update run set content=? where rowid=?", JSON(r), row); err != nil {
 				return err

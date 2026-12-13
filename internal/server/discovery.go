@@ -93,7 +93,11 @@ func (s *Server) reviewDiscovery(p *Principal, sc provider.Scenario, plan []prov
 		"run_attempts": maxCalls, "run_bytes": maxBytes, "file_limit": min(status.Limits.FileBytes, status.FileBytes),
 		"file_slots": status.Remaining.Downloads, "daily_attempts": status.Remaining.Daily, "daily_bytes": status.Remaining.DailyBytes,
 		"included_units": status.Remaining.Credits, "reset": status.Reset, "metadata_seconds": 60, "confirmation_seconds": 60}
-	return 200, M{"digest": digest, "templates": plan, "page_limit": sc.Depth(), "older": sc.Older(), "preserved_pages": preserved, "windows": windows, "budget": budget, "external_requests": 0, "simulation": true, "payable_usd": 0}
+	response := M{"digest": digest, "templates": plan, "page_limit": sc.Depth(), "older": sc.Older(), "preserved_pages": preserved, "windows": windows, "budget": budget, "external_requests": 0, "simulation": true, "payable_usd": 0}
+	if file := sc.CopyPreview(plan); file != nil {
+		response["file_review"] = file
+	}
+	return 200, response
 }
 
 func disclosureDigest(p *Principal, sc provider.Scenario, plan []provider.Template, scope string, v policy.Status) string {
@@ -103,5 +107,5 @@ func disclosureDigest(p *Principal, sc provider.Scenario, plan []provider.Templa
 	for _, id := range sc.Sources {
 		rules[id] = [2]policy.Rule{v.Operator.Routes[id], v.Preferences[id]}
 	}
-	return library.Digest([]any{p.Library, p.Actor, sc, plan, scope, v.Limits, rules})
+	return library.Digest([]any{p.Library, p.Actor, sc, plan, sc.CopyPreview(plan), scope, v.Limits, rules})
 }
