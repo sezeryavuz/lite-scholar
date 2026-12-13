@@ -42,7 +42,11 @@ func emptyCollection(tm Template) string {
 		return `<feed xmlns="http://www.w3.org/2005/Atom"/>`
 	case "pubmed":
 		return `{"esearchresult":{"count":"0","idlist":[]}}`
-	case "github", "stack", "trdizin":
+	case "github":
+		return `{"items":[],"incomplete_results":false,"total_count":0}`
+	case "stack":
+		return `{"items":[],"has_more":false,"quota_remaining":250}`
+	case "trdizin":
 		return `{"items":[]}`
 	case "datacite":
 		return `{"data":[]}`
@@ -53,7 +57,7 @@ func emptyCollection(tm Template) string {
 	case "openml":
 		return `{"data":{"dataset":[]}}`
 	case "openaire":
-		return `{"results":[]}`
+		return `{"header":{"page":1,"pageSize":50,"numFound":0},"results":[]}`
 	}
 	return ""
 }

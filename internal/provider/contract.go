@@ -3,7 +3,6 @@ package provider
 import (
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/sezeryavuz/lite-scholar/internal/library"
@@ -82,7 +81,7 @@ func (p Profile) feed() bool { return slices.Contains(p.Ops, "feed") }
 // introduce a destination, operation or new search term.
 func Follow(t Template, next string) (Template, error) {
 	q := t.Query
-	if next == "" || len(next) > 2048 || strings.ContainsAny(next, "\r\n\x00") || strings.Contains(next, "://") || next == q.Cursor || q.Page >= 3 {
+	if !safeToken(next) || next == q.Cursor || q.Page >= 3 {
 		return Template{}, library.Invalid
 	}
 	q.Page++

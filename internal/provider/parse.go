@@ -93,6 +93,9 @@ func Parse(t Template, b []byte) (Page, error) {
 	if e != nil {
 		return Page{}, e
 	}
+	if p.Next != "" && !safeToken(p.Next) {
+		return Page{}, library.Invalid
+	}
 	seen := map[string]bool{}
 	for i := range p.Items {
 		r := &p.Items[i]
@@ -249,10 +252,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		if q.Op == "releases" {
 			items = raw
 		}
-		if m["incomplete_results"] == true || m["has_more"] == true {
-			p.Status = "partial"
-			p.Warning = "more results"
-		}
+
 	case "openml":
 		items = dict(m["data"])["dataset"]
 		if q.Op == "resolve" {
@@ -265,6 +265,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	}
 	if arr(items) == nil {
 		return p, bad
+	}
+	if e := pageDetails(&p, q, m, len(arr(items))); e != nil {
+		return Page{}, e
 	}
 	limit := pageSize(q)
 	if q.Op == "recent" {
@@ -400,6 +403,11 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				return p, bad
 			}
 		case "europepmc":
+			source := str(a["source"])
+			if r.ID == "" || len(source) < 2 || len(source) > 12 || strings.Trim(source, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != "" {
+				return p, bad
+			}
+			r.ID = source + ":" + r.ID
 			r.Date = str(a["firstPublicationDate"])
 		case "opencitations":
 			r.ID = str(a["oci"])
@@ -414,7 +422,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Link = str(loc["url_for_pdf"])
 			r.Version = str(loc["version"])
 		case "github":
-			if a["private"] == true || a["pull_request"] != nil || a["draft"] == true {
+			if !number.MatchString(r.ID) || a["private"] != nil && a["private"] != false || a["pull_request"] != nil || a["draft"] == true || q.Op == "repositories" && a["private"] != false || q.Op == "issues" && a["repository_url"] != "https://api.github.com/repos/"+q.ID || q.Op == "releases" && (a["draft"] != false || str(a["tag_name"]) == "") {
 				return p, library.Denied
 			}
 			r.Type = q.Op
@@ -430,6 +438,11 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			}
 		case "stack":
 			r.ID = str(a["question_id"])
+			if !number.MatchString(r.ID) {
+				return p, bad
+			}
+			r.ID = "stackoverflow:" + r.ID
+			r.License = str(a["content_license"])
 			r.Link = str(a["link"])
 			r.Type = "question"
 			r.Date = unix(a["creation_date"])
@@ -445,6 +458,21 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Type = "dataset"
 		case "openaire":
 			r.Title = str(a["mainTitle"])
+			switch str(a["type"]) {
+			case "dataset", "software":
+				r.Type = str(a["type"])
+			}
+			for _, rawID := range arr(a["pids"]) {
+				pid := dict(rawID)
+				if pid["scheme"] != "doi" {
+					continue
+				}
+				value := str(pid["value"])
+				if library.DOI(value) == "" || r.DOI != "" && library.DOI(r.DOI) != library.DOI(value) {
+					return p, library.Conflict
+				}
+				r.DOI = value
+			}
 			r.Date = str(a["publicationDate"])
 		}
 		if err := validateIdentity(q, r); err != nil {
@@ -517,6 +545,8 @@ func parseXML(t Template, b []byte) (Page, error) {
 	}
 	var x struct {
 		XMLName xml.Name
+		Total   *string `xml:"http://a9.com/-/spec/opensearch/1.1/ totalResults"`
+		Offset  *string `xml:"http://a9.com/-/spec/opensearch/1.1/ startIndex"`
 		Channel *struct {
 			Items []entry `xml:"item"`
 			Lang  string  `xml:"language"`
@@ -532,6 +562,15 @@ func parseXML(t Template, b []byte) (Page, error) {
 	}
 	if xml.Unmarshal(b, &x) != nil {
 		return p, library.Invalid
+	}
+	if t.Query.Provider == "arxiv" && t.Query.Op == "search" {
+		if x.Total != nil || x.Offset != nil {
+			if x.Total == nil || x.Offset == nil || strings.TrimSpace(*x.Offset) != strconv.Itoa(t.Query.Page*pageSize(t.Query)) || numbered(&p, t.Query, strings.TrimSpace(*x.Total)) != nil {
+				return p, library.Invalid
+			}
+		} else if len(x.Entries) >= pageSize(t.Query) {
+			p.Status, p.Warning = "partial", "missing OpenSearch count"
+		}
 	}
 	if t.Query.Op == "pages" {
 		if x.XMLName.Local != "OAI-PMH" || x.List == nil {

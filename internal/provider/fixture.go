@@ -138,21 +138,21 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 			body = fmt.Sprintf(`<rss version="2.0"><channel><language>%s</language><item><guid>n1</guid><title>%s</title><pubDate>Thu, 10 Dec 2026 09:00:00 +0000</pubDate><link>https://example.org/news/%s</link></item></channel></rss>`, lang, title, host)
 		case "export.arxiv.org":
-			body = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/2601.00001v2</id><title>Shade sensor benchmark</title><link href="https://example.org/preprint/2"/><published>2026-01-02T00:00:00Z</published><updated>2026-12-09T12:00:00Z</updated></entry></feed>`
+			body = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"><opensearch:totalResults>1</opensearch:totalResults><opensearch:startIndex>0</opensearch:startIndex><entry><id>https://arxiv.org/abs/2601.00001v2</id><title>Shade sensor benchmark</title><link href="https://example.org/preprint/2"/><published>2026-01-02T00:00:00Z</published><updated>2026-12-09T12:00:00Z</updated></entry></feed>`
 		case "eutils.ncbi.nlm.nih.gov":
 			body = `{"esearchresult":{"count":"1","idlist":["31001"]}}`
 			if strings.HasSuffix(path, "esummary.fcgi") {
 				body = `{"result":{"31001":{"uid":"31001","title":"Noon heat exposure under shade"}}}`
 			}
 		case "search.trdizin.gov.tr":
-			body = `{"items":[{"id":"61","language":"tr","title":"Gölge altında yaprak sıcaklığı","year":2025,"url":"https://example.org/tr/61"}]}`
+			body = `{"total":1,"items":[{"id":"61","language":"tr","title":"Gölge altında yaprak sıcaklığı","year":2025,"url":"https://example.org/tr/61"}]}`
 		case "zenodo.org":
 			body = `{"id":321,"doi":"10.0000/plot-dataset","metadata":{"title":"Shade canopy measurements","publication_date":"2026-12-07","access_right":"open","version":"2"}}`
 			if path == "/api/records" {
 				body = `{"hits":{"total":1,"hits":[` + body + `]}}`
 			}
 		case "www.ebi.ac.uk":
-			body = `{"resultList":{"result":[{"id":"31001","title":"Exposure to canopy heat","firstPublicationDate":"2025-08-01"}]}}`
+			body = `{"hitCount":1,"resultList":{"result":[{"source":"MED","id":"31001","title":"Exposure to canopy heat","firstPublicationDate":"2025-08-01"}]}}`
 		case "api.unpaywall.org":
 			body = `{"doi":"10.0000/plot-a","best_oa_location":{"license":"cc-by","url_for_pdf":"https://example.org/plot.pdf","version":"publishedVersion"}}`
 		case "api.opencitations.net":
@@ -168,6 +168,9 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		case "api.github.com":
 			body = `{"incomplete_results":false,"total_count":1,"items":[{"id":31,"private":false,"title":"Shade data logger","created_at":"2026-12-05T14:10:00Z","html_url":"https://example.org/logger"}]}`
+			if path == "/search/issues" {
+				body = `{"incomplete_results":false,"total_count":1,"items":[{"id":33,"repository_url":"https://api.github.com/repos/example/demo","title":"Canopy logging interval","created_at":"2026-12-05T14:10:00Z","html_url":"https://example.org/logger/issues/33"}]}`
+			}
 			if strings.HasSuffix(path, "releases") {
 				body = `[{"id":32,"name":"Logger release","tag_name":"v1","draft":false,"published_at":"2026-12-05T14:11:00Z","html_url":"https://example.org/logger/v1"}]`
 			}
@@ -181,9 +184,9 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "doaj.org":
 			body = `<OAI-PMH><ListRecords><record><header><identifier>oai:example:15</identifier><datestamp>2026-11-11</datestamp></header></record></ListRecords></OAI-PMH>`
 		case "api.openaire.eu":
-			body = `{"results":[{"id":"ex16","mainTitle":"Outdoor shade measurements","publicationDate":"2026-06-01"}]}`
+			body = `{"header":{"numFound":1,"page":1,"pageSize":50},"results":[{"id":"ex16","type":"publication","pids":[{"scheme":"doi","value":"10.0000/outdoor-16"}],"mainTitle":"Outdoor shade measurements","publicationDate":"2026-06-01"}]}`
 		case "api.datacite.org":
-			body = `{"data":[{"id":"10.0000/sensor.2","attributes":{"doi":"10.0000/sensor.2","titles":[{"title":"Noon sensor readings"}],"version":"2","publicationYear":2026,"url":"https://example.org/sensor"}}]}`
+			body = `{"meta":{"total":1,"totalPages":1,"page":1},"data":[{"id":"10.0000/sensor.2","attributes":{"doi":"10.0000/sensor.2","titles":[{"title":"Noon sensor readings"}],"version":"2","publicationYear":2026,"url":"https://example.org/sensor"}}]}`
 			if path != "/dois" {
 				body = strings.Replace(strings.Replace(body, `"data":[`, `"data":`, 1), `}]}`, `}}`, 1)
 			}

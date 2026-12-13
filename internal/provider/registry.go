@@ -20,7 +20,9 @@ const Version = "connector/1.0"
 
 func mapper(id string) string {
 	switch id {
-	case "openalex", "arxiv", "pmc", "pmc_id", "opencitations", "unpaywall", "datacite":
+	case "arxiv", "datacite":
+		return id + "/3"
+	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo", "doaj", "pubmed":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -122,7 +124,8 @@ func Translate(q Query) (Template, error) {
 	if p.feed() && (q.From != "" || q.To != "" || q.ID != "" || q.Terms != "") {
 		return t, library.Denied
 	}
-	if q.Cursor != "" && !slices.Contains([]string{"crossref", "crossref_polite", "europepmc", "doaj"}, p.ID) {
+	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || p.ID == "doaj" && q.Op == "pages"
+	if q.Cursor != "" && (!cursorRoute || !safeToken(q.Cursor)) || q.Page > 0 && cursorRoute && q.Cursor == "" {
 		return t, library.Invalid
 	}
 	if q.Page > 0 && (q.Op == "resolve" || q.Op == "locate" || q.Op == "jats" || q.Op == "pdf" || q.Op == "item" || q.Op == "recent") {
@@ -276,7 +279,7 @@ func Translate(q Query) (Template, error) {
 		put("retmode", "json")
 	case "trdizin":
 		put("q", q.Terms)
-		put("order", "relevance")
+		put("order", "relevance-DESC")
 		put("page", page)
 		put("limit", "50")
 		t.Loss = "year precision · review temperature terms locally"

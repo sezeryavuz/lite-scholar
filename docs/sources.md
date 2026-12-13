@@ -104,3 +104,33 @@ git rev-parse HEAD
 GOPROXY=off go test -count=1 -timeout 10m ./internal/provider ./internal/policy ./internal/server
 GOPROXY=off go test -race -count=1 -timeout 10m ./internal/provider -run 'Test(FeedExtension|PerOperationFailureAccounting|MismatchedResponseKeepsGap|OfflineContract|ChangedPolicyNeedsAnotherReview)$' -v
 ```
+
+## Checking a continuation
+
+A second page needs an explicit disclosure preview. The simulated study offers
+at most two pages. The adapter rejects a fifth page independently. Every page
+competes for time, attempts and bytes. Read its exact request, time, count,
+warning, next token and expiry alongside the original observation. Never copy a
+continuation URL into a new request. The local adapter constructs the next
+request from the approved template and a validated index or opaque token.
+
+| Source | Check on the authored responses |
+|---|---|
+| [arXiv](https://info.arxiv.org/help/api/user-manual.html) and [PubMed](https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/) | Compare OpenSearch count and offset, or ESearch count and returned offset. Keep a provider translation warning visible. |
+| [DataCite](https://support.datacite.org/docs/pagination) and [Zenodo](https://developers.zenodo.org/) | Verify the count against rows and page. Reject a displaced page or inexact end. The guest Zenodo page has at most 25 entries. |
+| [TR Dizin](https://development.trdizin.gov.tr/) | Use explicit `relevance-DESC` ordering, limit 50 and one-based page numbers. The authored envelope does not establish live field names or retention rights. |
+| [Europe PMC](https://europepmc.org/RestfulWebService) and [DOAJ](https://doaj.org/docs/oai-pmh/) | Keep the Europe PMC source with its ID. Use a cursor or an [OAI resumption token](https://www.openarchives.org/OAI/openarchivesprotocol.html) only in the corresponding template. |
+| [GitHub](https://docs.github.com/en/rest/search/search) and [Stack Exchange](https://api.stackexchange.com/docs/wrapper) | Require the completeness flag and count for GitHub searches. An issue must match the selected repository. Reject drafts and pull requests. Scope question IDs by site and respect `has_more`. |
+| [OpenML](https://docs.openml.org/reference/datasets/) and [OpenAIRE Graph](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/) | Reconstruct offsets from the row limit. Graph v4 uses `page_size` in requests and `pageSize` in the response header. A mismatched page or conflicting DOI is invalid. |
+
+Run the [paging examples](../internal/provider/paging_test.go) with the other
+[contract cases](../internal/provider/contract_test.go).
+
+```sh
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+```
+
+These exercises check deterministic reconstruction and safe stopping. They
+cannot establish upstream completeness, service availability or actual terms
+for a particular user. A full response without a trustworthy terminal count
+can leave a gap. Sampled coverage has no completeness guarantee.
