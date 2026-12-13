@@ -38,6 +38,10 @@ func run() error {
 	if cmd == "verify" {
 		return verify(os.Args[2:])
 	}
+	if cmd == "profiles" {
+		_, err := os.Stdout.Write(library.Canonical(server.Catalog(time.Now().UTC())))
+		return err
+	}
 	if cmd == "openapi" {
 		_, err := os.Stdout.Write(library.Canonical(server.OpenAPI()))
 		return err

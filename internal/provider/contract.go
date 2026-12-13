@@ -23,10 +23,11 @@ type Description struct {
 	Fingerprint string      `json:"fingerprint,omitempty"`
 }
 type Operation struct {
-	Name    string `json:"name,omitempty"`
-	State   string `json:"state,omitempty"`
-	Reason  string `json:"reason,omitempty"`
-	Fixture bool   `json:"fixture"`
+	Name    string           `json:"name,omitempty"`
+	State   string           `json:"state,omitempty"`
+	Reason  string           `json:"reason,omitempty"`
+	Fixture bool             `json:"fixture"`
+	Limits  *OperationLimits `json:"limits,omitempty"`
 }
 
 func Describe(id string, now time.Time) (Description, error) {
@@ -65,6 +66,8 @@ func Describe(id string, now time.Time) (Description, error) {
 			x.Reason = "policy review expired"
 		default:
 			x.Fixture = true
+			limits := limitsFor(p, op)
+			x.Limits = &limits
 		}
 		d.Operations = append(d.Operations, x)
 	}

@@ -62,7 +62,11 @@ func (l *Ledger) ResetPreferences() error {
 	return l.change(func(s *state, _ time.Time) error { s.Limits = Default(); s.Preferences = nil; return nil })
 }
 
-func allocation(route string) (string, int) {
+// Allocation returns the shared per-run pool. It grants no access.
+func Allocation(route string, feed bool) (string, int) {
+	if feed {
+		return "feeds", 3
+	}
 	switch route {
 	case "openalex", "openalex_key":
 		return "works", 8

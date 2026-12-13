@@ -97,10 +97,13 @@ var repo = regexp.MustCompile(`^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$`)
 
 func Translate(q Query) (Template, error) {
 	p, ok := Lookup(q.Provider)
-	t := Template{Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}, Cadence: time.Second, Cap: 4, MaxBytes: library.MiB}
+	t := Template{Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}}
 	if !ok || !slices.Contains(p.Ops, q.Op) || p.Retention == "blocked" || p.Host == "manual" || p.Host == "local" {
 		return t, library.Denied
 	}
+	limits := limitsFor(p, q.Op)
+	t.Cadence = time.Duration(limits.Cadence) * time.Millisecond
+	t.Cap, t.Credits, t.File, t.MaxBytes = limits.Cap, limits.Credits, limits.File, limits.Decoded
 	if q.Clock != "" && (q.From == "" || q.To == "" || !(q.Provider == "crossref" && q.Op == "search" && q.Clock == "index" || q.Provider == "openalex" && q.Op == "search" && (q.Clock == "publication" || q.Clock == "older") || q.Provider == "hn_search" && q.Op == "newest" && q.Clock == "creation")) {
 		return t, library.Invalid
 	}
@@ -134,13 +137,11 @@ func Translate(q Query) (Template, error) {
 	}
 	switch p.ID {
 	case "openalex":
-		t.Cap = 8
 		switch q.Op {
 		case "search":
 			put("search", q.Terms)
 			put("per_page", "50")
 			put("page", page)
-			t.Credits = 10
 			if q.From != "" {
 				put("filter", "from_publication_date:"+q.From+",to_publication_date:"+q.To)
 				t.Loss = ""
@@ -152,7 +153,6 @@ func Translate(q Query) (Template, error) {
 			put("filter", "cites:"+id)
 			put("per_page", "10")
 			put("page", page)
-			t.Credits = 1
 		default:
 			if work.MatchString(id) {
 				t.Path += "/" + id
@@ -163,7 +163,6 @@ func Translate(q Query) (Template, error) {
 			}
 		}
 	case "crossref", "crossref_polite":
-		t.Cap = 8
 		if q.Op == "search" {
 			put("query.bibliographic", q.Terms)
 			put("rows", "50")
@@ -197,13 +196,10 @@ func Translate(q Query) (Template, error) {
 		put("format", "json")
 		put("versions", "yes")
 		put("tool", "LiteScholar")
-		t.Cadence = 5 * time.Second
 	case "pmc", "pmc_cloud":
 		if !pmcID.MatchString(id) {
 			return t, library.Invalid
 		}
-		t.Cap = 1
-		t.Cadence = 5 * time.Second
 		if q.Op == "jats" {
 			put("verb", "GetRecord")
 			put("metadataPrefix", "pmc")
@@ -215,10 +211,6 @@ func Translate(q Query) (Template, error) {
 				suffix = ".pdf"
 			}
 			t.Path = "/" + id + "/" + id + suffix
-		}
-		if q.Op != "locate" {
-			t.File = true
-			t.MaxBytes = 25 * library.MiB
 		}
 	case "hn_search":
 		if q.Page >= 2 || q.Tag != "story" && q.Tag != "comment" {
@@ -237,8 +229,6 @@ func Translate(q Query) (Template, error) {
 			put("numericFilters", fmt.Sprintf("created_at_i>=%d,created_at_i<%d", a.Unix(), b.AddDate(0, 0, 1).Unix()))
 		}
 	case "hn_official":
-		t.Cap = 16
-		t.Cadence = 5 * time.Second
 		if q.Op == "recent" {
 			t.Path += "newstories.json"
 		} else {
@@ -248,7 +238,6 @@ func Translate(q Query) (Template, error) {
 			t.Path += "item/" + id + ".json"
 		}
 	case "arxiv":
-		t.Cadence = 3 * time.Second
 		if q.Op == "resolve" {
 			if !regexp.MustCompile("^[0-9]{4}[.][0-9]{4,5}(v[1-9][0-9]*)?$").MatchString(id) {
 				return t, library.Invalid
@@ -277,7 +266,6 @@ func Translate(q Query) (Template, error) {
 		put("tool", "LiteScholar")
 		put("retmode", "json")
 	case "trdizin":
-		t.Cadence = 5 * time.Second
 		put("q", q.Terms)
 		put("order", "relevance")
 		put("page", page)
@@ -296,7 +284,6 @@ func Translate(q Query) (Template, error) {
 			put("page[number]", page)
 		}
 	case "zenodo":
-		t.Cadence = 4 * time.Second
 		if q.Op == "resolve" {
 			if !number.MatchString(id) {
 				return t, library.Invalid
@@ -316,13 +303,11 @@ func Translate(q Query) (Template, error) {
 			q.Cursor = "*"
 		}
 		put("cursorMark", q.Cursor)
-		t.Cadence = 5 * time.Second
 	case "unpaywall":
 		if library.DOI(id) == "" {
 			return t, library.Invalid
 		}
 		t.Path += library.DOI(id)
-		t.Cadence = 5 * time.Second
 	case "opencitations":
 		if library.DOI(id) == "" {
 			return t, library.Invalid
@@ -338,10 +323,8 @@ func Translate(q Query) (Template, error) {
 				return t, library.Invalid
 			}
 			t.Path = "/repos/" + id + "/releases"
-			t.Cadence = 120 * time.Second
 		} else {
 			t.Path += q.Op
-			t.Cadence = 12 * time.Second
 			if q.Op == "issues" {
 				if !repo.MatchString(id) {
 					return t, library.Invalid
@@ -358,7 +341,6 @@ func Translate(q Query) (Template, error) {
 		put("q", q.Terms)
 		put("page", page)
 		put("pagesize", "50")
-		t.Cadence = time.Minute
 	case "openml":
 		if q.Op == "resolve" {
 			if !number.MatchString(id) {
@@ -368,12 +350,10 @@ func Translate(q Query) (Template, error) {
 		} else {
 			t.Path += "/limit/50/offset/" + strconv.Itoa(q.Page*50)
 		}
-		t.Cadence = 5 * time.Second
 	case "openaire":
 		put("search", q.Terms)
 		put("page", page)
 		put("page_size", "50")
-		t.Cadence = 120 * time.Second
 	case "doaj":
 		put("verb", "ListRecords")
 		if q.Cursor != "" {
@@ -381,13 +361,10 @@ func Translate(q Query) (Template, error) {
 		} else {
 			put("metadataPrefix", "oai_dc")
 		}
-		t.Cadence = 5 * time.Second
 	default:
 		if q.Op != "feed" || q.Page != 0 || q.Cursor != "" || p.Path == "/" {
 			return t, library.Denied
 		}
-		t.Cap = 1
-		t.Cadence = 6 * time.Hour
 		t.Loss = "local filtering · latest feed only · no backfill"
 	}
 	return t, nil
@@ -401,7 +378,7 @@ func IntervalMS(id string) int {
 		return 21600000
 	}
 	switch id {
-	case "hn_official", "pmc_id", "pmc", "pmc_cloud", "trdizin", "unpaywall", "openml", "doaj":
+	case "hn_official", "pmc_id", "pmc", "pmc_cloud", "trdizin", "unpaywall", "openml", "doaj", "europepmc":
 		return 5000
 	case "arxiv":
 		return 3000

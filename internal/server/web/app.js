@@ -641,7 +641,25 @@ function providerControls(x){
     const host=x.ledger.hosts?.[p.host]||{}
     const operator=x.ledger.operator?.routes?.[p.id]||{}
     const choice=x.ledger.preferences?.[p.id]||{}
-    const stop=field('Block '+p.id+' simulations')
+    const info=x.profiles.operations[p.id]
+    const local=p.id==='notice_csv'
+    const available=info.operations.some(o=>o.fixture)
+    const policies=info.operations.map(o=>{
+      const v=o.limits
+      const name=o.name+' · '+(o.fixture&&!local?'synthetic only':o.state)
+      if(!v)return el('p',name+' · '+o.reason)
+      const ms=Math.max(v.spacing_ms,operator.spacing_ms||0,choice.spacing_ms||0)
+      const cap=Math.min(v.route_cap,v.pool_cap,operator.per_run||Infinity)
+      const daily=Math.max(0,(operator.daily||Infinity)-(usage.Attempts||0)-(usage.Files||0))
+      const left=x.ledger.remaining
+      const bytes=Math.min(v.decoded_bytes,operator.bytes||Infinity,v.confirmed_file?Math.min(left.file_bytes,x.ledger.file_bytes_left):Math.min(left.bytes,left.daily_bytes))
+      const starts=operator.disabled||choice.disabled||host.Blocked||!bytes?0:Math.min(cap,daily,v.fresh_minute_starts,1+Math.floor(55000/ms),v.confirmed_file?left.downloads:Math.min(left.attempts,left.daily))
+      return detail(name,el('p',o.reason),
+        el('p',cap+' per run · '+v.pool+' pool of '+v.pool_cap+' · '+ms+' ms between starts · '+v.host_concurrency+' at a time per host'),
+        el('p',v.fresh_minute_starts+' starts in a fresh minute · up to '+starts+' with current preferences and counts. Credit, byte, spacing and cooldown checks can block a start.'),
+        el('p',v.timeout_ms+' ms maximum · '+v.wire_bytes+' wire bytes · up to '+bytes+' decoded bytes left for one response · '+v.included_units+' included units per attempt'))
+    })
+    const stop=field(local?'Block local notice CSV import':'Block '+p.id+' simulations')
     stop.input.type='checkbox'
     stop.input.checked=Boolean(choice.disabled||operator.disabled)
     stop.input.disabled=Boolean(operator.disabled)
@@ -651,17 +669,18 @@ function providerControls(x){
     const review=button('Review '+p.id+' limit',async()=>{
       const input={provider:p.id,rate:Number(rate.value),disabled:stop.input.checked}
       const v=await request('owner/source-limits',input)
-      panel('Review source limit',el('h2',p.id),el('p','Requested '+v.requested_per_second+'/s · effective '+v.effective_per_second+'/s · '+v.minimum_spacing_ms+' ms spacing'),el('p',v.reason),
-        el('p',v.disabled?'Simulation blocked':'Simulations still require explicit confirmation'),
+      panel('Review source limit',el('h2',p.id),el('p',v.local?'CSV import':'Requested '+v.requested_per_second+'/s · effective '+v.effective_per_second+'/s · '+v.minimum_spacing_ms+' ms spacing'),el('p',v.reason),
+        el('p',v.disabled?'Operation blocked':'Use still requires explicit confirmation'),
         button('Apply source limit',async()=>{await request('owner/source-limits',{...input,confirm:v.digest});await providers()},true))
     })
-    wrap.append(detail(p.id+' · '+p.access+' · off',
+    wrap.append(detail(p.id+' · '+p.access+(local?(stop.input.checked?' · blocked':' · manual'):' · off'),
       el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
       el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
       el('p',p.reviewer+' · '+p.review+' to '+p.expires),el('code',p.evidence),
       el('p',(usage.Attempts||0)+' metadata requests · '+(usage.Bytes||0)+' bytes · '+(usage.Credits||0)+' included units · '+(usage.Files||0)+' files. Last host status · '+(host.LastStatus||'unknown')+' · in flight '+Number(Boolean(host.Active))),
       el('p',host.Blocked?'Host paused':host.Pause?'Cooldown boundary '+new Date(host.Pause).toISOString():'No recorded cooldown'),
-      el('p',p.attribution),rate.label,stop.label,review))
+      el('p',p.attribution+' · '+info.retention_rule),...policies,
+      ...(available?(local?[stop.label,review]:[rate.label,stop.label,review]):[])))
   }
 }
 $('simulate').onclick=act(async()=>{

@@ -394,6 +394,10 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 		return s.panel(r, p, b, k == "adjudications")
 	}
 	if k == "notice-imports" && id == "" && p.Role == "owner" {
+		status, err := s.Ledger.Status()
+		if err != nil || status.Operator.Routes["notice_csv"].Disabled || status.Preferences["notice_csv"].Disabled {
+			return errResult(library.Denied)
+		}
 		var x struct{ CSV, Confirm string }
 		if library.Decode(b, &x) != nil {
 			return errResult(library.Invalid)

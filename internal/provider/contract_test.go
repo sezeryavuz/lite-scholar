@@ -74,6 +74,13 @@ func TestOfflineContract(t *testing.T) {
 			total++
 			t.Run(profile.ID+"/"+op.Name, func(t *testing.T) {
 				tm := fixtureTemplate(t, profile.ID, op.Name)
+				limits := op.Limits
+				if limits == nil || limits.Cap != tm.Cap || limits.Cadence != int(tm.Cadence.Milliseconds()) || limits.File != tm.File || limits.Decoded != tm.MaxBytes || limits.Credits != tm.Credits || limits.Starts < 1 || limits.Starts > limits.Cap || limits.Parallel != 1 || limits.Wire != tm.MaxBytes || limits.Duration < 5000 {
+					t.Fatal("inconsistent published limits", limits)
+				}
+				if profile.ID == "hn_official" && (limits.Cap != 16 || limits.Starts != 12) || profile.ID == "europepmc" && limits.Cadence != 5000 || profile.feed() && (limits.Pool != "feeds" || limits.PoolCap != 3 || limits.Cadence != 21600000) {
+					t.Fatal("source limits", limits)
+				}
 				if tm.Host != profile.Host || !strings.HasPrefix(tm.URL(), "https://"+profile.Host+"/") {
 					t.Fatal("destination")
 				}
@@ -434,5 +441,59 @@ func TestPMCIDNormalizesOnlyValidDOIWrappers(t *testing.T) {
 				t.Fatal("unapproved identifier template", name)
 			}
 		}
+	}
+}
+
+// One static feed can reuse the parser, ledger, circuit breaker and review
+// mechanics without any new branch in the application or provider engine.
+func TestFeedExtension(t *testing.T) {
+	before := registry
+	t.Cleanup(func() { registry = before })
+	registry = strings.TrimSpace(before) + "\nbulletin\tbulletin.example.org\t/news.xml\tfeed\tanonymous\tlink\ttitle URL date\tpublished\t6 h\tnone\thttps://bulletin.example.org/terms\tSynthetic only\n"
+	b, c, g := harness(t)
+	tm := fixtureTemplate(t, "bulletin", "feed")
+	d, e := Describe("bulletin", c.t)
+	if e != nil || d.Operations[0].Limits.Pool != "feeds" || tm.Cadence != 6*time.Hour {
+		t.Fatal(d, e)
+	}
+	if _, e = Translate(Query{Provider: "bulletin", Op: "feed", Terms: "private"}); e == nil {
+		t.Fatal("leaked a search term")
+	}
+	calls := 0
+	b.Transport = round(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.URL.String() != "https://bulletin.example.org/news.xml" {
+			t.Fatal("destination changed")
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/rss+xml"}}, Body: io.NopCloser(strings.NewReader("<rss><channel><language>tr</language><item><guid>1</guid><title>Gölge</title><link>https://bulletin.example.org/post</link><pubDate>Wed, 09 Dec 2026 07:00:00 +0300</pubDate></item></channel></rss>"))}, nil
+	})
+	for _, id := range []string{"nasa", "mit", "trt"} {
+		q := fixtureTemplate(t, id, "feed")
+		v, e := b.Ledger.Reserve(policy.Request{Route: id, Run: g.Run, Start: g.Start, Host: q.Host, Max: g.Limits, Bytes: q.MaxBytes, RouteCap: 1, Interval: q.Cadence, Manual: true, Feed: true, Free: true})
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = b.Ledger.Settle(v.ID, policy.Result{Bytes: 1, Status: "ok", Final: true}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if result := b.Call(t.Context(), grant(tm, g), tm); calls != 0 || result.Coverage.Attempts != 0 || result.Coverage.Reason != "allocated pool" {
+		t.Fatal(result.Coverage)
+	}
+	g.Run = "fresh"
+	got := b.Call(t.Context(), grant(tm, g), tm)
+	if calls != 1 || got.Coverage.Status != "ok" || len(got.Page.Items) != 1 {
+		t.Fatal(got.Coverage)
+	}
+	item := got.Page.Items[0]
+	if item.Title != "Gölge" || item.Language != "tr" || item.Date != "2026-12-09T04:00:00Z" {
+		t.Fatal(item)
+	}
+	if err := b.Ledger.SetRoute("bulletin", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	g.Run = "blocked"
+	if result := b.Call(t.Context(), grant(tm, g), tm); calls != 1 || result.Coverage.Attempts != 0 {
+		t.Fatal(result.Coverage)
 	}
 }

@@ -9,10 +9,13 @@ import (
 	"time"
 )
 
-func (s *Server) providers() any {
+func (s *Server) providers() any { return Catalog(s.Store.Now()) }
+
+// Catalog is identical in the CLI and HTTP views. Reading it needs no provider access.
+func Catalog(at time.Time) any {
 	details := map[string]provider.Description{}
 	for _, p := range provider.Profiles() {
-		details[p.ID], _ = provider.Describe(p.ID, s.Store.Now())
+		details[p.ID], _ = provider.Describe(p.ID, at)
 	}
 	return M{"network": "off", "operations": details, "sources": provider.Profiles(), "payable_usd": 0}
 }
@@ -94,7 +97,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			return
 		}
 		profile, ok := provider.Lookup(x.Provider)
-		if !ok {
+		if !ok || x.Provider == "notice_csv" && x.Rate != 0 {
 			failure(w, library.Invalid)
 			return
 		}
@@ -111,6 +114,10 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		effective := max(ms, rule.SpacingMS, provider.IntervalMS(profile.ID))
 		digest := library.Digest([]any{p.Library, x.Provider, x.Rate, x.Disabled, rule, v.Preferences[profile.ID]})
 		if x.Confirm == "" {
+			if x.Provider == "notice_csv" {
+				send(w, 200, M{"digest": digest, "disabled": rule.Disabled || x.Disabled, "live": false, "local": true, "reason": "Local CSV input only. No request rate applies."})
+				return
+			}
 			send(w, 200, M{"digest": digest, "requested_per_second": x.Rate, "effective_per_second": 1000.0 / float64(effective), "minimum_spacing_ms": effective, "disabled": rule.Disabled || x.Disabled, "live": false, "reason": "strictest of product, source, operator and user limits. Cooldowns can add further delay."})
 			return
 		}

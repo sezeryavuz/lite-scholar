@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
 )
 
 func (a manager) request(method, route, key string, body io.Reader) *httptest.ResponseRecorder {
@@ -194,5 +195,41 @@ func TestResetRetiresGrantsPreservesHistory(t *testing.T) {
 	state, e := s.Ledger.Status()
 	if e != nil || state.Used.Attempts != 1 || state.Used.Auto != 1 || len(state.Preferences) != 0 || s.Store.Revision() != revision || s.Store.Profile != before {
 		t.Fatal("history changed", e)
+	}
+}
+
+func TestNoticeSourceStop(t *testing.T) {
+	s := setup(t).app
+	a := manage(t, s)
+	input := M{"csv": "edition,action,date,reporter,link\ne2,corrected,2025-12-01,Fictional,\n"}
+	post := func(key string, code int) M {
+		w := a.request("POST", "notice-imports", key, bytes.NewReader(library.JSON(input)))
+		var result M
+		if w.Code != code || json.Unmarshal(w.Body.Bytes(), &result) != nil {
+			t.Fatal(key, w.Code, w.Body.String())
+		}
+		return result
+	}
+	v := post("check-notice", 200)
+	input["confirm"] = v["preview"].(map[string]any)["digest"]
+	before := s.Store.Revision()
+	a.call("source-limits", M{"provider": "notice_csv", "rate": 1}, 422)
+	pref := M{"provider": "notice_csv", "disabled": true}
+	preview := a.call("source-limits", pref, 200)
+	if preview["local"] != true || preview["disabled"] != true {
+		t.Fatal("preview")
+	}
+	pref["confirm"] = preview["digest"]
+	a.call("source-limits", pref, 200)
+	post("apply-disabled", 403)
+	delete(input, "confirm")
+	post("preview-disabled", 403)
+	if s.Ledger.SetRoute("notice_csv", false, 0) != nil || s.Ledger.SetOperator(policy.Bound{Routes: map[string]policy.Rule{"notice_csv": {Disabled: true}}}) != nil {
+		t.Fatal("operator")
+	}
+	post("operator-disabled", 403)
+	u, err := s.Ledger.Status()
+	if err != nil || u.Used.Attempts != 0 || before != s.Store.Revision() {
+		t.Fatal("notice mutated state")
 	}
 }

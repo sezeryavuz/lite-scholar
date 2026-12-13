@@ -225,12 +225,12 @@ func (l *Ledger) Status() (v Status, e error) {
 }
 
 type Request struct {
-	Run, Host, Route                     string
-	Start                                time.Time
-	Max                                  Limits
-	RouteCap, Bytes, Credits             int
-	Interval                             time.Duration
-	Manual, File, Confirmed, Probe, Free bool
+	Run, Host, Route                           string
+	Start                                      time.Time
+	Max                                        Limits
+	RouteCap, Bytes, Credits                   int
+	Interval                                   time.Duration
+	Manual, File, Confirmed, Probe, Free, Feed bool
 }
 type Ticket struct {
 	ID, Host, Run, Day, Route string
@@ -297,7 +297,7 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 		}
 		u := s.Total
 		p := s.Operator.clamp(s.Limits.Clamp(a.Max))
-		pool, cap := allocation(a.Route)
+		pool, cap := Allocation(a.Route, a.Feed)
 		if !a.File && r.Routes["pool/"+pool] >= cap {
 			return deny("allocated pool")
 		}
