@@ -1,0 +1,349 @@
+package library
+
+import (
+	"bytes"
+	"encoding/json"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type Locator struct {
+	Section   string    `json:"section,omitempty"`
+	Paragraph int       `json:"paragraph,omitempty"`
+	Page      int       `json:"page,omitempty"`
+	Printed   string    `json:"printed,omitempty"`
+	Bytes     [2]int    `json:"utf8_bytes,omitempty"`
+	Box       []float64 `json:"box,omitempty"`
+	Glyphs    []int     `json:"glyphs,omitempty"`
+	Table     string    `json:"table,omitempty"`
+	Caption   string    `json:"caption,omitempty"`
+	Row       string    `json:"row,omitempty"`
+	Column    string    `json:"column,omitempty"`
+	Unit      string    `json:"unit,omitempty"`
+	Note      string    `json:"note,omitempty"`
+}
+type Event struct {
+	ID        string   `json:"id,omitempty"`
+	Run       string   `json:"run,omitempty"`
+	Kind      string   `json:"kind,omitempty"`
+	Edition   string   `json:"edition,omitempty"`
+	At        string   `json:"at,omitempty"`
+	Reviewer  string   `json:"reviewer,omitempty"`
+	Prior     string   `json:"prior,omitempty"`
+	Rule      string   `json:"rule,omitempty"`
+	Stage     string   `json:"stage,omitempty"`
+	Action    string   `json:"action,omitempty"`
+	Reason    string   `json:"reason,omitempty"`
+	Note      string   `json:"note,omitempty"`
+	Hash      string   `json:"sha256,omitempty"`
+	Locator   *Locator `json:"locator,omitempty"`
+	Quote     string   `json:"quote,omitempty"`
+	QuoteHash string   `json:"quote_sha256,omitempty"`
+	Confirm   bool     `json:"confirmed,omitempty"`
+	Scope     string   `json:"scope,omitempty"`
+	Stance    string   `json:"stance,omitempty"`
+	Claim     string   `json:"claim,omitempty"`
+	Evidence  []string `json:"evidence,omitempty"`
+	Target    string   `json:"target,omitempty"`
+	Reporter  string   `json:"reporter,omitempty"`
+	Link      string   `json:"link,omitempty"`
+}
+type Passage struct {
+	ID            string  `json:"edition,omitempty"`
+	Hash          string  `json:"sha256,omitempty"`
+	Quote         string  `json:"quote,omitempty"`
+	QuoteHash     string  `json:"quote_sha256,omitempty"`
+	Locator       Locator `json:"locator,omitempty"`
+	ContextBefore string  `json:"before,omitempty"`
+	ContextAfter  string  `json:"after,omitempty"`
+	Warning       string  `json:"warning,omitempty"`
+}
+
+func bounds(b []byte, a, z int) bool {
+	return a >= 0 && z > a && z <= len(b) && z-a <= 2048 && utf8.Valid(b[a:z])
+}
+func (s *Store) Passage(id, section string, a, z int) (Passage, error) {
+	var p Passage
+	m, e := s.Edition(id)
+	if e != nil {
+		return p, e
+	}
+	b, e := s.Read(id, false)
+	if e != nil {
+		return p, e
+	}
+	start := 0
+	if section != "" {
+		if strings.ContainsAny(section, "\r\n\f") {
+			return p, Invalid
+		}
+		found := false
+		for pos := 0; pos < len(b); {
+			n := bytes.IndexAny(b[pos:], "\n\f")
+			if n < 0 {
+				break
+			}
+			next := pos + n + 1
+			if strings.TrimSpace(string(b[pos:pos+n])) == section && (a < 0 || next <= a) {
+				start = next
+				found = true
+				if a < 0 {
+					break
+				}
+			}
+			pos = next
+		}
+		if !found {
+			return p, Missing
+		}
+	}
+	if a < 0 {
+		a = start
+		for a < len(b) && bytes.ContainsRune([]byte("\r\n \t\f"), rune(b[a])) {
+			a++
+		}
+	}
+	if a >= len(b) || a < start {
+		return p, Invalid
+	}
+	if z <= 0 {
+		z = len(b)
+		if n := bytes.IndexAny(b[a:], "\r\n\f"); n >= 0 {
+			z = a + n
+		}
+	}
+	if !bounds(b, a, z) || bytes.IndexByte(b[a:z], '\f') >= 0 {
+		return p, Invalid
+	}
+	page := bytes.Count(b[:a], []byte{'\f'}) + 1
+	para := 1
+	for _, l := range bytes.Split(b[start:a], []byte{'\n'}) {
+		if len(bytes.TrimSpace(l)) > 0 {
+			para++
+		}
+	}
+	if a > start && b[a-1] != '\n' && len(bytes.TrimSpace(b[bytes.LastIndexByte(b[:a], '\n')+1:a])) > 0 {
+		para--
+	}
+	ctx := (2048 - (z - a)) / 2
+	lo := max(0, a-ctx)
+	hi := min(len(b), z+ctx)
+	for lo < a && !utf8.RuneStart(b[lo]) {
+		lo++
+	}
+	for hi > z && hi < len(b) && !utf8.RuneStart(b[hi]) {
+		hi--
+	}
+	before := bytes.Split(b[lo:a], []byte{'\n'})
+	after := bytes.Split(b[z:hi], []byte{'\n'})
+	return Passage{id, m.Hash, string(b[a:z]), Hash(b[a:z]), Locator{Section: section, Paragraph: para, Page: page, Bytes: [2]int{a, z}}, string(bytes.Join(before[max(0, len(before)-2):], []byte{'\n'})), string(bytes.Join(after[:min(2, len(after))], []byte{'\n'})), m.Warning(s.Now())}, nil
+}
+func (s *Store) CheckQuote(v Event) error {
+	if v.Locator == nil || v.Reviewer == "" || !v.Confirm || v.Quote == "" {
+		return Invalid
+	}
+	l := *v.Locator
+	p, e := s.Passage(v.Edition, l.Section, l.Bytes[0], l.Bytes[1])
+	if e != nil {
+		return e
+	}
+	if v.Hash != p.Hash || p.Quote != v.Quote || v.QuoteHash != p.QuoteHash || l.Page != p.Locator.Page || l.Paragraph != p.Locator.Paragraph || l.Bytes != p.Locator.Bytes {
+		return Conflict
+	}
+	m, e := s.Edition(v.Edition)
+	if e != nil {
+		return e
+	}
+	if m.Original != "" {
+		if _, e = s.Read(m.ID, true); e != nil {
+			return e
+		}
+	}
+	if m.Media == "application/pdf" && (len(l.Box) != 4 || l.Box[2] <= l.Box[0] || l.Box[3] <= l.Box[1] || l.Box[0] < 0 || l.Box[1] < 0 || l.Box[2] > 1 || l.Box[3] > 1) {
+		return Invalid
+	}
+	return nil
+}
+func (s *Store) Event(id string) (Event, error) {
+	var v Event
+	var b []byte
+	if s.DB.QueryRow("select content from event where id=?", id).Scan(&b) != nil {
+		return v, Missing
+	}
+	if json.Unmarshal(b, &v) != nil {
+		return v, Damaged
+	}
+	if v.Edition != "" {
+		if _, e := s.Edition(v.Edition); e != nil {
+			return Event{}, e
+		}
+	}
+	if v.Kind == "evidence" {
+		if e := s.CheckQuote(v); e != nil {
+			return Event{}, e
+		}
+	}
+	return v, nil
+}
+func (s *Store) Record(v Event) (Event, error) {
+	if v.Reviewer == "" {
+		return v, Denied
+	}
+	if v.At == "" {
+		v.At = s.Time()
+	}
+	if v.ID == "" {
+		v.ID = ID("ev")
+	}
+	var m Edition
+	var e error
+	if v.Edition != "" {
+		m, e = s.Edition(v.Edition)
+		if e != nil {
+			return v, e
+		}
+	} else if v.Kind != "claim" {
+		return v, Invalid
+	}
+	if v.Run != "" {
+		r, e := s.Run(v.Run)
+		if e != nil {
+			return v, e
+		}
+		ok := v.Edition == ""
+		for _, h := range r.Hits {
+			if h.Edition == v.Edition {
+				ok = true
+			}
+		}
+		if !ok {
+			return v, Conflict
+		}
+	}
+	if v.Prior != "" {
+		old, e := s.Event(v.Prior)
+		if e != nil || old.Kind != v.Kind || old.Edition != v.Edition {
+			return v, Conflict
+		}
+	}
+	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil) {
+		return v, Invalid
+	}
+	switch v.Kind {
+	case "evidence":
+		if e := s.CheckQuote(v); e != nil {
+			return v, e
+		}
+	case "decision":
+		if v.Rule == "" || !one(v.Stage, "title", "full text", "adjudication") {
+			return v, Invalid
+		}
+		if !one(v.Action, "include", "exclude", "uncertain", "awaiting text") || v.Action == "exclude" && v.Reason == "" || v.Reason == "other" && strings.TrimSpace(v.Note) == "" {
+			return v, Invalid
+		}
+		if v.Action == "include" && one(m.Warning(s.Now()), "superseded", "retracted", "corrected", "reinstated", "concern") {
+			return v, Conflict
+		}
+	case "claim":
+		if v.Claim == "" || v.Reason == "" || !one(v.Stance, "supports", "challenges", "mixed", "unresolved", "unsupported", "abstract only", "discussion") {
+			return v, Invalid
+		}
+		if len(v.Evidence) == 0 && one(v.Stance, "supports", "challenges", "mixed") {
+			return v, Invalid
+		}
+		for _, ref := range v.Evidence {
+			ev, er := s.Event(ref)
+			if er != nil || ev.Kind != "evidence" {
+				return v, Conflict
+			}
+			ed, er := s.Edition(ev.Edition)
+			if er != nil || one(ed.Warning(s.Now()), "retracted", "superseded", "corrected", "reinstated", "concern") {
+				return v, Conflict
+			}
+		}
+	case "relation":
+		if !one(v.Action, "preprint_of", "supersedes", "supplements", "same_study", "possible_same_work", "split", "prefer", "reports_on", "replies_to", "corrects", "retracts", "reinstates") || v.Reason == "" || v.Edition == v.Target {
+			return v, Invalid
+		}
+		if _, e := s.Edition(v.Target); e != nil {
+			return v, e
+		}
+	case "notice":
+		if !one(v.Action, "concern", "corrected", "retracted", "reinstated", "superseded", "changed", "deleted", "no notice found") || v.Reporter == "" {
+			return v, Invalid
+		}
+		if _, e = time.Parse(time.RFC3339, v.At); e != nil {
+			return v, Invalid
+		}
+	default:
+		return v, Invalid
+	}
+	tx, e := s.DB.Begin()
+	if e != nil {
+		return v, e
+	}
+	defer tx.Rollback()
+	if _, e = tx.Exec("insert into event(id,kind,edition,content) values(?,?,?,?)", v.ID, v.Kind, v.Edition, JSON(v)); e != nil {
+		return v, Conflict
+	}
+	if v.Kind == "notice" {
+		m.Status = v.Action
+		m.Checked = v.At
+		if _, e = tx.Exec("update edition set meta=? where id=?", JSON(m), v.Edition); e != nil {
+			return v, e
+		}
+	}
+	return v, tx.Commit()
+}
+func one(s string, values ...string) bool {
+	for _, v := range values {
+		if s == v {
+			return true
+		}
+	}
+	return false
+}
+func (s *Store) Revision() int {
+	var n int
+	_ = s.DB.QueryRow("select coalesce(max(seq),0) from event").Scan(&n)
+	return n
+}
+func (s *Store) Events(run string, revision int) ([]Event, error) {
+	r, e := s.Run(run)
+	if e != nil {
+		return nil, e
+	}
+	visible := map[string]bool{}
+	for _, h := range r.Hits {
+		visible[h.Edition] = true
+	}
+	rows, e := s.DB.Query("select id from event where seq<=? order by seq", revision)
+	if e != nil {
+		return nil, e
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) != nil {
+			rows.Close()
+			return nil, Damaged
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	ev := []Event{}
+	for _, id := range ids {
+		v, e := s.Event(id)
+		if e == Denied {
+			continue
+		}
+		if e != nil {
+			return nil, e
+		}
+		if visible[v.Edition] || v.Edition == "" && v.Run == run {
+			ev = append(ev, v)
+		}
+	}
+	return ev, rows.Err()
+}
