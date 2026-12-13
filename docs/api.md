@@ -66,6 +66,27 @@ target. Its verification is suspended in the current findings. Reinspect the
 new quotation and explicitly revise the claim to use it. Historical readings
 of `/findings?revision=…` keep the earlier citation, subject to current access.
 
+## Compare source mappings
+
+An owner browser can request `GET /v1/owner/route-options/{question}` with no
+query parameters. The response (`SourceOptions`) describes a hypothetical
+first pass and the limits that would apply to the simulated adapters. It
+cannot start work. No keys, contact details, original queries, exclusions,
+identifiers, metadata filter values or dates from the question appear in
+the result. Each entry has either a reason for exclusion, or symbolic
+operations with field names, losses and a forecast. Numbered terms and
+phrases restart at one in each variant. Two Hacker News shapes mean separate
+story and comment operations. A fixed feed takes no search terms.
+
+Read `attempts_available`, `bytes_available` and `included_units_available`
+as shared bounds. A provider's `forecast.starts` assumes that route runs
+alone and consumes zero bytes. Confirm the per-host stop reason even when
+a source is suggested. An OpenAlex search, for example, has zero starts
+without a verified included balance. Comparing sources creates no lease,
+receipt, permission, subscription or provider cache entry. The browser can
+save an ordered shortlist as a local protocol note. It confers no outbound
+authority. A normal local run still uses only the saved matching expression.
+
 ## Inspect a local cited summary
 
 The local `--briefs` switch defaults off. A personal owner browser session reads `GET /v1/owner/brief/{run}?revision={current}` when `session.briefs` is true. Bearer clients, other roles and hosted libraries cannot use it. Recheck with the quoted ETag in `If-Match`. A stale revision returns 409 and a changed fingerprint returns 412. Discard the old contents on failure. The digest covers the canonical response with `digest` omitted. It provides no signature.

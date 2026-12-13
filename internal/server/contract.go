@@ -19,6 +19,7 @@ var operations = []operation{
 	{"GET", "/capacity", "capacity", "capacity:read", "", "object", "200", "Read storage pressure and reservations."},
 	{"GET", "/providers", "catalog", "records:read", "", "object", "200", "List operation profiles without any provider request."},
 	{"GET", "/owner/brief/{id}", "brief", "owner", "", "Brief", "200", "Check the current revision and assemble a local evidence summary with inspected passage bindings."},
+	{"GET", "/owner/route-options/{id}", "routeOptions", "owner", "", "SourceOptions", "200", "Compare source operations, field losses and estimated limits for one private question without disclosing its values."},
 	{"GET", "/owner/discovery", "arrivals", "owner", "", "object", "200", "Inspect provisional local and page arrivals for the current session."},
 	{"GET", "/owner/providers", "settings", "owner", "", "object", "200", "Read masked session and installation limits offline."},
 	{"POST", "/owner/provider-bindings", "bind", "owner", "binding", "object", "200", "Add or replace a session-only synthetic value. A new operation ID is required for rotation."},

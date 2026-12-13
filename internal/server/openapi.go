@@ -101,7 +101,7 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{library.Brief{}, library.Findings{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{library.Brief{}, library.Findings{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{

@@ -282,7 +282,7 @@ func Translate(q Query) (Template, error) {
 		put("order", "relevance-DESC")
 		put("page", page)
 		put("limit", "50")
-		t.Loss = "year precision · review temperature terms locally"
+		t.Loss = "year precision · review full dates locally"
 	case "datacite":
 		if q.Op == "resolve" {
 			if library.DOI(id) == "" {

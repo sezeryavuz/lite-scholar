@@ -6,6 +6,7 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/document"
 	"github.com/sezeryavuz/lite-scholar/internal/exchange"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -55,6 +56,34 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 	case "providers":
 		v = s.providers()
 	case "owner":
+		if id == "route-options" {
+			if p.Role != "owner" || p.CSRF == "" || !p.allows("search:local") {
+				fail(w, 403, "owner_only")
+				return
+			}
+			if r.URL.RawQuery != "" {
+				fail(w, 422, "unexpected_fields")
+				return
+			}
+			q, err := st.Question(op)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			shape, err := q.SearchShape()
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			choices, err := provider.CompareSources(shape, s.Ledger, st.Now())
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			choices.Revision = q.Revision
+			send(w, 200, choices)
+			return
+		}
 		if id == "brief" {
 			s.brief(w, r, p, op)
 			return
