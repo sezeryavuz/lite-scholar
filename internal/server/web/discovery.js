@@ -90,6 +90,12 @@ function discoveryPreview(profiles,scenario,plan,local){
     if(q.provider==='discourse_demo'){
       route.append(el('p','Public RSS example. Only the instance, public IDs, posting dates, language and links are kept. A missing feed leaves a gap.'))
     }
+    if(q.provider==='hn_search'){
+      route.append(el('p','Algolia · '+q.tag+' creation time · UTC '+q.from+' to '+q.to+'. Up to two pages of 25. English example only. An empty index window is inconclusive.'))
+    }
+    if(q.provider==='hn_official'){
+      route.append(el('p','Official HN v0 · item '+q.id+'. Pointer and creation time only. Threads need a separate preview.'))
+    }
     if(q.provider==='stack'){
       route.append(el('p','Stack Exchange Network · Stack Overflow. This example keeps post identifiers and activity facts only.'))
       if(q.operation!=='answers')route.append(el('p',(q.clock==='updated'?'Last activity':'Creation time')+' · UTC '+q.from+' to '+q.to+'. At most one host start fits. Revisit missing languages separately.'))
@@ -452,6 +458,29 @@ function depositDetails(out,h) {
         section.append(button('Inspect linked record · '+target.title,jump(target)))
     }
   }
+  out.append(section)
+}
+
+function hnDetails(out,h){
+  if(!['hn_search','hn_official'].includes(h.source))return
+  const rows=(run?.observations||[]).filter(o=>o.edition===h.edition&&o.provider===h.source)
+  const item=rows.at(-1), f=item?.fields
+  if(!f?.item_id)return
+  const section=detail('Hacker News item '+f.item_id,
+    el('p',f.identity||'Identity unconfirmed'),
+    el('p','Created · '+f.date+' · observed '+item.captured),
+    el('p','Story · '+(f.story_id||'unknown')+' · immediate parent · '+(f.parent||(item.kind==='story'?'none':'unknown'))),
+    el('p',item.rank_reason+(item.rank?' · position '+item.rank:'')))
+  if(f.official_check)section.append(el('p','Official item read · '+f.official_check))
+  if(f.ranked_children)section.append(el('p','Ranked children · '+f.ranked_children.split(',').join(', ')+'. This order does not establish chronology.'))
+  if(f.parent){
+    const parent=hits.find(v=>v.source==='hn_official'&&v.native===f.parent)
+    if(parent)section.append(button('Inspect parent '+f.parent,()=>inspect(parent)))
+  }
+  section.append(el('p','Synthetic IDs. This permalink illustrates the format only.'),
+    el('code',f.item_url))
+  if(f.external)section.append(el('p','Separate external target'),el('code',f.external))
+  section.append(el('p','Creation time does not establish publication or index time. Coverage and index lag are uncertain. Identity checks cannot verify wording. No post body saved. Discussion adds no independent trial.'))
   out.append(section)
 }
 

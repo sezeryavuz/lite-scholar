@@ -202,7 +202,17 @@ func (req ThreadRequest) Read(ctx context.Context, st *library.Store, l *policy.
 	c.Finished = now().UTC().Format(time.RFC3339Nano)
 	if req.Mode == "recent" {
 		c.Status = "partial"
-		c.Reason += fmt.Sprintf(" · %d omitted · %d filtered locally · index lag unknown", c.Skipped, result.Filtered)
+		sample := slices.Clone(result.Items)
+		if req.Continue {
+			seen := map[string]bool{}
+			for _, o := range prev.Observations {
+				if o.Provider == "hn_official" && o.Kind == "story" && prev.Context.Visited[o.Native] && !seen[o.Native] {
+					seen[o.Native] = true
+					sample = append(sample, Record{ID: o.Native, Date: o.Fields["date"], Title: o.Fields["title"], Type: o.Kind})
+				}
+			}
+		}
+		c.Reason += fmt.Sprintf(" · %d omitted · %d filtered locally · %s", c.Skipped, result.Filtered, hnLag(prev, sample))
 	}
 	x.run.Sources = append(x.run.Sources, c)
 	return x.finish(question)

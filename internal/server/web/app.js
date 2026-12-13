@@ -246,6 +246,8 @@ async function openRun(id,target){
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()
+    if(run.sources.some(c=>c.source==='hn_search'&&!['ok','empty'].includes(c.status)))
+      actions.append(el('p','Topic search incomplete. A recent official sample checks only story titles and URLs. Historic comments and older stories can be missed.','warning'))
     if(run.context?.pending?.length)actions.append(button('Resume missing context',()=>threadPreview(run.context.mode,run.context.root||'',true)))
     else actions.append(button('Preview recent HN sample',()=>threadPreview('recent')))
     if(run.context){
@@ -349,6 +351,7 @@ async function inspect(h,jump,evidenceID,target){
   productDetails(out,h)
   instituteDetails(out,h)
   feedDetails(out,h)
+  hnDetails(out,h)
   stackDetails(out,h)
   projectDetails(out,h)
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))

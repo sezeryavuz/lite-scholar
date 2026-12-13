@@ -244,16 +244,19 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
-	feeds     map[string]feedSample
-	release   releaseCheck
-	pubmed    map[string]summaryPlan
-	store     *library.Store
-	run       library.Run
-	lists     map[string][]library.Hit
-	prior     map[string]library.Coverage
-	originals map[string]library.Edition
-	checked   map[string]bool
-	now       func() time.Time
+	hnRemoved  []string
+	hnLast     map[string]library.Observation
+	hnFamilies map[string]string
+	feeds      map[string]feedSample
+	release    releaseCheck
+	pubmed     map[string]summaryPlan
+	store      *library.Store
+	run        library.Run
+	lists      map[string][]library.Hit
+	prior      map[string]library.Coverage
+	originals  map[string]library.Edition
+	checked    map[string]bool
+	now        func() time.Time
 }
 
 func (x *simulationState) restore(previous library.Run, prior map[string]library.Coverage) {
@@ -329,14 +332,26 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	var batch []library.Input
 	var items []Record
 	var ranks []int
+	if hnSource(id) && (len(reply.Original) > 0 || len(reply.Page.Text) > 0) {
+		return library.Denied
+	}
 	full := false
 	for rank, item := range reply.Page.Items {
 		if len(x.run.Observations)+len(batch) >= 600 {
 			full = true
 			break
 		}
-		if item.Status == "deleted" || item.Status == "absent" {
+		if item.Status == "deleted" || item.Status == "absent" || item.Status == "unsupported" {
+			if id == "hn_official" {
+				x.hnRemoved = append(x.hnRemoved, item.ID)
+			}
 			continue
+		}
+		if hnSource(id) {
+			var err error
+			if item, err = hnPointer(item); err != nil {
+				return err
+			}
 		}
 		if item.Type == "" {
 			item.Type = "article"
@@ -354,10 +369,10 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		if id == "doaj" && !strings.Contains(titles, "shade") && !strings.Contains(titles, "gölge") {
 			continue
 		}
-		if id == "hn_official" || id == "hn_search" {
-			item.Link = "https://example.org/hn/" + item.ID
-		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if hnSource(id) {
+			keepHN(&meta, item)
+		}
 		if item.Feed != nil {
 			keepFeed(&meta, t, item)
 		}
@@ -415,11 +430,6 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		case "crossref:10.0000/plot-b":
 			meta.Work = "sim-B"
 			meta.Note = "Contrary title · text unavailable"
-		case "hn_official:701", "hn_official:702", "hn_search:701", "hn_search:702":
-			meta.Work = "sim-thread"
-		}
-		if (id == "hn_official" || id == "hn_search") && item.Parent == "701" {
-			meta.Work = "sim-thread"
 		}
 		in := library.Input{Meta: meta, Text: reply.Page.Text, Original: reply.Original}
 		if q.Op == "jats" {
@@ -581,6 +591,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		o.Rank = 0
 		o.Reason = q.Op + " lookup"
 	}
+	if item.HN != nil {
+		hnFields(&o, q, item)
+	}
 	if item.Post != nil {
 		stackFields(&o, q, item, i)
 	}
@@ -625,6 +638,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		}
 		if item.Deposit != nil {
 			depositAssertion(&a, k, q, item)
+		}
+		if item.HN != nil {
+			hnAssertion(&a, k, q, item)
 		}
 		if item.Post != nil {
 			stackAssertion(&a, k, item)
@@ -719,6 +735,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		if !sc.Resume && prev.Question == q.ID && prev.Lineage == library.Digest(q) {
 			x.feeds = map[string]feedSample{}
 			for _, t := range templates {
+				x.hnPrevious(prev, t)
 				if t.Query.Op == "feed" {
 					x.feeds[t.Query.Provider] = feedHistory(t, prev)
 				}
@@ -753,6 +770,7 @@ func (f timedFixture) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func (x *simulationState) finish(q library.Question) (library.Run, error) {
+	x.reconcileHN()
 	ids := []string{}
 	candidates := map[string]library.Hit{}
 	routes := make([]string, 0, len(x.lists))
@@ -776,7 +794,11 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 				return x.run, err
 			}
 			ids = append(ids, h.Edition)
-			candidates[h.Edition] = library.HitFor(m, "simulated "+h.Source, "", x.now())
+			current := library.HitFor(m, "simulated "+h.Source, "", x.now())
+			if family := x.hnFamilies[h.Edition]; family != "" {
+				current.Family = family
+			}
+			candidates[h.Edition] = current
 		}
 	}
 	local, e := x.store.CandidateMatches(q, ids)

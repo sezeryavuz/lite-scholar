@@ -62,6 +62,8 @@ func hnExampleItem(path string) string {
 		return `{"id":701,"title":"Shade canopy field readings","time":1796893200,"type":"story","url":"https://example.org/news/1","kids":[702,703,704,705,706,707,708,709,710,711,712,713,714,715,716]}`
 	case 801:
 		return `{"id":801,"title":"Shade and weather","time":1796880000,"type":"story","url":"https://example.org/news/801","kids":[802]}`
+	case 803:
+		return `{"id":803,"title":"Shade canopy at night","type":"story","time":1796880900,"url":"https://example.org/news/803"}`
 	case 802:
 		return `{"id":802,"parent":801,"time":1796880900,"type":"comment"}`
 	}

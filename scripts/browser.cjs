@@ -111,6 +111,13 @@ async function main(){
       assert.deepEqual(errors,[])
       return
     }
+    if(process.argv.includes('--hn')){
+      await require('./hn.cjs')(page,click)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--community')||process.argv.includes('--feeds')){
       if(process.argv.includes('--community')){
         await require('./stack.cjs')(page,click)

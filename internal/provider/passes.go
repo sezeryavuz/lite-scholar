@@ -223,6 +223,10 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	}
 	reply := b.Call(ctx, a, t)
 	c := reply.Coverage
+	if id == "hn_official" && t.Query.Op == "item" {
+		c.Selection = []string{t.Query.ID}
+		x.hnOutage(&c, t)
+	}
 	if t.Query.Op == "feed" && c.HTTP == 304 {
 		return x.reuseFeed(t, c)
 	}
