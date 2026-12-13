@@ -703,7 +703,7 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 			return errResult(err)
 		}
 		m.Media = "application/pdf"
-		m.Tool = "PDFium 8206 · glyph map/1"
+		m.Tool = document.PDFTool
 		m.Note = doc.Quality + " · visual review required"
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: doc.Text, Original: body}})
 	case "text":

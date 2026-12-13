@@ -164,3 +164,23 @@ all roots to the scorer. It cannot measure losses at discovery time or
 prove that a recent sample replaces a topic search. These are additional
 regressions on known synthetic data. Reordering the same cases supplies
 no new independent scientific judgments.
+
+## Check rotated page citations
+
+The second [document set](../testdata/document/README.md) fixes 30 source
+hashes and 60 targets at `7432c4e`. The original reader returned the sign
+after the value in all five half-turn cells. Its measured result was 55/60
+located and mapped targets. The corrected glyph map recovered 60/60 on
+macOS arm64, with ten matches for each layout. The original set remained
+60/60. The new check also requires ink at both ends of the returned region.
+Neither test establishes that a human accepts the transcription.
+
+```sh
+shasum -a 256 -c testdata/document/SHA256SUMS
+REQUIRE_PDF=1 GOPROXY=off go test -count=1 -v -run '^Test(DigitalLayouts|PDFium|HelperBoundary)$' ./internal/document
+```
+
+Inspect the negative sign in document 20 on physical page 5, labeled M-4.
+Check the upright reading of the number, control row, units and note.
+See [migration advice](migrations.md#rotated-pdf-pages) before checking
+an existing citation.

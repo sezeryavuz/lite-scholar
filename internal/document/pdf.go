@@ -19,6 +19,7 @@ import (
 )
 
 const MiB = 1 << 20
+const PDFTool = "PDFium 8206 · glyph map/2"
 
 var invalid = errors.New("unmapped or unsafe document")
 var active = make(chan struct{}, 1)

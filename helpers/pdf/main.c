@@ -3,6 +3,7 @@
 #include "isolation.h"
 #include "fpdfview.h"
 #include "fpdf_text.h"
+#include "fpdf_edit.h"
 #include "fpdf_doc.h"
 #include "fpdf_attachment.h"
 
@@ -50,7 +51,17 @@ int main(int argc,char **argv){
         unsigned long len=FPDF_GetPageLabel(d,i,label,sizeof(label));
         if(len>sizeof(label))return 21;
         number(len);emit(label,len);
+        // Extract in page coordinates. Display rotation can reverse adjacent
+        // PDF text objects (notably a sign and its value). Restore it before
+        // any coordinate conversion or rendering. The buffer is never saved.
+        int rotation=FPDFPage_GetRotation(p);
+        if(rotation<0||rotation>3)return 22;
+        if(rotation)FPDFPage_SetRotation(p,0);
+        if(FPDFPage_GetRotation(p)!=0)return 22;
         FPDF_TEXTPAGE text=FPDFText_LoadPage(p);if(!text)return 22;
+        if(rotation)FPDFPage_SetRotation(p,rotation);
+        if(FPDFPage_GetRotation(p)!=rotation || FPDF_GetPageWidthF(p)!=w ||
+           FPDF_GetPageHeightF(p)!=h)return 22;
         int chars=FPDFText_CountChars(text);
         if(chars<0||chars>250000||(total+=chars)>8388608)return 23;
         number(chars);

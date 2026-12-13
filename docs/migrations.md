@@ -59,3 +59,19 @@ path rejects links, oversized manifests, malformed ledgers and interrupted
 snapshots before publishing a directory. Preserve the original on any error.
 An inventory that passes these checks says nothing about permission to
 distribute a paper. Review rights before retaining a backup.
+
+## Rotated PDF pages
+
+The PDFium 8206 glyph map changed from version 1 to 2 for new extractions.
+The original reader ordered some text objects by their orientation on the
+display. In a 180-degree table it placed a minus after the number. Version 2
+loads the text with the page rotation temporarily neutralized inside the
+isolated helper, then restores and checks the display geometry before
+mapping or rendering. The original file stays untouched.
+
+Keep existing derivative bytes and citations. If a fresh read of a page
+disagrees with a saved text layer, the reader withholds verification.
+Restore the matching previous binary and backup to inspect prior behavior
+offline. Where permitted, attach a new derivative separately, review the
+signed values and record new evidence. Do not transfer offsets. No schema
+migration or policy change is required.

@@ -311,7 +311,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			in.Meta.Media = "application/xml"
 		}
 		if q.Op == "pdf" {
-			in.Meta.Tool = "PDFium 8206 · glyph map/1"
+			in.Meta.Tool = document.PDFTool
 			in.Meta.Media = "application/pdf"
 		}
 		if old, ok := x.originals[id]; ok && t.File && old.Original != library.Hash(reply.Original) {
