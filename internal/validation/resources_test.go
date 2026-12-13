@@ -1,13 +1,18 @@
 package validation
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -17,13 +22,93 @@ func report(t *testing.T, label string, times []time.Duration) {
 	n := len(times)
 	t.Logf("%s n=%d p50=%v p95=%v max=%v", label, n, times[(n-1)/2], times[(95*n-1)/100], times[n-1])
 }
+
+type launch struct {
+	Root string
+	Q    library.Question
+}
+
+func peak(who int) int64 {
+	var use syscall.Rusage
+	if syscall.Getrusage(who, &use) != nil {
+		return 0
+	}
+	if runtime.GOOS == "linux" {
+		return use.Maxrss * 1024
+	}
+	return use.Maxrss
+}
+
+func sampleShelf(t *testing.T, s *library.Store) func() {
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		var samples int
+		var allocated, transient, rss int64
+		for {
+			select {
+			case <-stop:
+				t.Logf("import 1s samples=%d max allocated=%d transient=%d process high water=%d", samples, allocated, transient, rss)
+				if allocated > 1280*library.MiB || rss > 512*library.MiB || rss == 0 {
+					t.Error("import memory or storage limit")
+				}
+				return
+			case <-ticker.C:
+				v, e := s.Space()
+				if e != nil {
+					continue
+				} // Another transaction may have finished its journal.
+				samples++
+				temp := v.Scratch + v.Diagnostics + v.Cache + v.Journal
+				allocated = max(allocated, v.Saved-v.ReservedSaved+temp)
+				transient = max(transient, temp)
+				rss = max(rss, peak(syscall.RUSAGE_SELF))
+			}
+		}
+	}()
+	return sync.OnceFunc(func() { close(stop); <-done })
+}
+
 func TestShelf(t *testing.T) {
 	if os.Getenv("LITE_SHELF") != "1" {
 		t.Skip("set LITE_SHELF=1 on a measurement host")
 	}
+	if os.Getenv("LITE_SHELF_REOPEN") == "1" {
+		var p launch
+		if json.NewDecoder(os.Stdin).Decode(&p) != nil {
+			t.Fatal("launch")
+		}
+		s, e := library.Open(p.Root, false)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer s.Close()
+		l, e := policy.Open(p.Root, s.Now)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer l.Close()
+		if h, e := s.Search(p.Q, 25); e != nil || len(h) != 25 {
+			t.Fatal(e, len(h))
+		}
+		return
+	}
+	exe, e := os.Executable()
+	if e != nil {
+		t.Fatal(e)
+	}
 	for trial := 1; trial <= 3; trial++ {
 		s := db(t)
 		root := s.Root
+		ledger, e := policy.Open(root, s.Now)
+		if e != nil {
+			t.Fatal(e)
+		}
+		ledger.Close()
+		finish := sampleShelf(t, s)
+		t.Cleanup(finish)
 		start := time.Now()
 		for batch := 0; batch < 100; batch++ {
 			rows := make([]library.Input, 100)
@@ -41,6 +126,8 @@ func TestShelf(t *testing.T) {
 			}
 		}
 		elapsed := time.Since(start)
+		finish()
+		var last library.Run
 		q := func(i int) library.Question {
 			return library.Question{Original: fmt.Sprintf("field%03d", i), Query: fmt.Sprintf("field%03d", i), Mode: "ranked", Language: "en"}
 		}
@@ -50,6 +137,7 @@ func TestShelf(t *testing.T) {
 				t.Fatal(e)
 			}
 			r, e := s.Local(v.ID, "")
+			last = r
 			if e != nil || len(r.Hits) != 100 {
 				t.Fatal(len(r.Hits), e)
 			}
@@ -86,17 +174,58 @@ func TestShelf(t *testing.T) {
 		s.Close()
 		for i := 0; i < 20; i++ {
 			t0 := time.Now()
-			reopened, e := library.Open(root, false)
-			if e != nil {
-				t.Fatal(e)
-			}
-			if _, e = reopened.Search(q(i), 25); e != nil {
-				t.Fatal(e)
+			cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestShelf$")
+			cmd.Env = append(os.Environ(), "LITE_SHELF_REOPEN=1")
+			cmd.Stdin = strings.NewReader(string(library.JSON(launch{root, q(i)})))
+			if out, e := cmd.CombinedOutput(); e != nil {
+				t.Fatalf("cold launch %v %s", e, out)
 			}
 			cold = append(cold, time.Since(t0))
-			reopened.Close()
 		}
-		report(t, "reopen including digest checks", cold)
+		report(t, "fresh process including digest checks", cold)
+		t.Logf("launch child OS high water=%d", peak(syscall.RUSAGE_CHILDREN))
+		dir := t.TempDir()
+		backup, restore := filepath.Join(dir, "snapshot"), filepath.Join(dir, "restored")
+		s, e = library.Open(root, false)
+		if e != nil {
+			t.Fatal(e)
+		}
+		t0 := time.Now()
+		digest, e := s.Backup(backup)
+		if e != nil {
+			t.Fatal(e)
+		}
+		s.Close()
+		t.Logf("offline coordinated backup %v", time.Since(t0))
+		t0 = time.Now()
+		if e = library.Restore(backup, restore, digest, nil); e != nil {
+			t.Fatal(e)
+		}
+		s, e = library.Open(restore, false)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer s.Close()
+		ledger, e = policy.Open(restore, s.Now)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer ledger.Close()
+		var editions, runs int
+		if s.DB.QueryRow("select (select count(*) from edition),(select count(*) from run)").Scan(&editions, &runs) != nil || editions != 10000 || runs != 100 {
+			t.Fatal("row counts", editions, runs)
+		}
+		if r, e := s.Run(last.ID); e != nil || library.Digest(r) != library.Digest(last) {
+			t.Fatal("snapshot drift", e)
+		}
+		if hits, e := s.Search(q(99), 100); e != nil || len(hits) != 100 {
+			t.Fatal("index drift", e)
+		}
+		recovered := time.Since(t0)
+		t.Logf("restore to verified read %v, editions=%d, snapshots=%d, maximum RSS=%d", recovered, editions, runs, peak(syscall.RUSAGE_SELF))
+		if recovered > 30*time.Minute || peak(syscall.RUSAGE_SELF) > 512*library.MiB || peak(syscall.RUSAGE_CHILDREN) > 512*library.MiB {
+			t.Error("restore time or memory target missed")
+		}
 		if warm[474] > 200*time.Millisecond || cold[18] > time.Second || passages[474] > 150*time.Millisecond {
 			t.Error("latency target missed")
 		}
