@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
 
 const versions = `{"status":"ok","records":[{"pmcid":"PMC100","doi":"10.0000/plot-a","pmid":"31001","versions":[{"pmcid":"PMC100.1","mid":"NIHMS100","current":false},{"pmcid":"PMC100.2","current":true}]}]}`
@@ -97,5 +99,16 @@ func TestProviderLinkExceptionIsLocal(t *testing.T) {
 	}
 	if !matchArxiv("http://arxiv.org/abs/2601.00001v2", "2601.00001") || matchArxiv("https://arxiv.org/abs/2613.00001", "") {
 		t.Fatal("preprint key")
+	}
+}
+
+func TestFeedKeyCannotRetainUnsafeLink(t *testing.T) {
+	tm := fixtureTemplate(t, "mit", "feed")
+	for _, tag := range []string{"guid", "link"} {
+		raw := []byte("<rss><channel><item><title>Canopy reading</title><" + tag + ">https://example.org/trial?field=private</" + tag + "></item></channel></rss>")
+		page, e := Parse(tm, raw)
+		if e != nil || page.Status != "partial" || len(page.Items) != 1 || page.Items[0].Link != "" || !strings.HasPrefix(page.Items[0].ID, "redacted-") || strings.Contains(string(library.JSON(page)), "private") {
+			t.Fatal("unsafe key retained", tag)
+		}
 	}
 }

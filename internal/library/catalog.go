@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -135,10 +134,6 @@ func DOI(s string) string {
 	}
 	return s
 }
-func SafeLink(s string) bool {
-	u, e := url.Parse(s)
-	return e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == "" && u.RawQuery == "" && !strings.Contains(s, "\\")
-}
 func Date(s string) bool {
 	for _, layout := range []string{"2006", "2006-01", "2006-01-02", time.RFC3339} {
 		if _, e := time.Parse(layout, s); e == nil {
@@ -213,7 +208,7 @@ func (s *Store) Import(inputs []Input) (result []Edition, err error) {
 		if !m.Rights.Allows(s.Now()) || s.Profile.Version == "hosted-small/1" && !m.Rights.Host {
 			return nil, Denied
 		}
-		if m.Title == "" || len(m.Title) > 4096 || len(m.Abstract) > MiB || m.Source == "" || m.Native == "" || !ValidText(in.Text) || len(in.Original) > 25*MiB || m.Date != "" && !Date(m.Date) || m.Link != "" && !SafeLink(m.Link) && m.Source != "fixture" {
+		if m.Title == "" || len(m.Title) > 4096 || len(m.Abstract) > MiB || m.Source == "" || m.Native == "" || !ValidText(in.Text) || len(in.Original) > 25*MiB || m.Date != "" && !Date(m.Date) || !validEditionLink(m) {
 			return nil, Invalid
 		}
 		if m.Hash != "" || m.Original != "" {

@@ -568,6 +568,11 @@ func parseXML(t Template, b []byte) (Page, error) {
 		if id == "" {
 			id = link
 		}
+		if t.Query.Provider != "arxiv" && strings.Contains(id, "://") && !library.SafeLink(id) {
+			id = "redacted-" + library.Hash([]byte(id))
+			p.Warning = "untrusted source key · local digest only"
+			p.Status = "partial"
+		}
 		if id == "" {
 			id = library.Hash([]byte(item.Title + item.Date))
 			p.Warning = "weak key · review collisions"
