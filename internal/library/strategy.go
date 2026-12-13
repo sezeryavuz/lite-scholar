@@ -192,13 +192,16 @@ func (q Question) accepts(m Edition) (bool, string, string) {
 		}
 	}
 	date := m.Date
+	last := ""
 	switch f.DateBasis {
 	case "publication":
 		if !research && m.Lane() != "news" || one(m.Basis, "event", "creation", "activity", "first_seen", "first seen", "observed", "observation", "first submission", "upload") {
 			date = ""
 		}
 	case "event":
-		if !one(m.Basis, "event", "creation", "activity") && (m.Lane() != "discussion" || m.Basis != "") {
+		if m.Announcement != nil {
+			date, last = m.Announcement.Start, m.Announcement.End
+		} else if !one(m.Basis, "event", "creation", "activity") && (m.Lane() != "discussion" || m.Basis != "") {
 			date = ""
 		}
 	case "first_seen":
@@ -223,11 +226,16 @@ func (q Question) accepts(m Edition) (bool, string, string) {
 		if b.s == "" {
 			continue
 		}
-		cmp := compareDates(date, b.s)
+		// A conference that began earlier can still be in progress.
+		boundary := date
+		if b.lower && last != "" {
+			boundary = last
+		}
+		cmp := compareDates(boundary, b.s)
 		if b.lower && cmp < 0 || !b.lower && cmp > 0 {
 			return false, "", ""
 		}
-		if cmp == 0 && len(date) <= 10 && len(date) < len(b.s) {
+		if cmp == 0 && len(boundary) <= 10 && len(boundary) < len(b.s) {
 			review = "date overlaps the boundary at lower precision"
 		}
 	}

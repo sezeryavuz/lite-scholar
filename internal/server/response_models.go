@@ -16,6 +16,8 @@ func outputFor(op operation, code string) string {
 		switch op.Name {
 		case "context", "expand":
 			return "saved"
+		case "saveAnnouncement":
+			return "imported"
 		case "simulate":
 			return "simulationResult"
 		case "subscribe":

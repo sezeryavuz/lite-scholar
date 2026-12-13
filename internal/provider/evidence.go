@@ -143,7 +143,12 @@ func review(p Profile) ReviewNotes {
 	case "ntrs":
 		source("technical reports", "mainly English", "catalog only pending public distribution review", "https://ntrs.nasa.gov/")
 	case "neurips", "research_blog":
-		source("announcements", "mainly English", "manual link only")
+		source("announcements", "mainly English", "Owner-entered permalink only. No requests, media, remote text or feed access.")
+		if p.ID == "neurips" {
+			n.ReferenceURLs = append(n.ReferenceURLs, "https://neurips.cc/")
+		}
+		n.Allowance = "manual local annotation only"
+		n.Attribution = "Blog name and permitted pointer with local observation time. Check reported papers separately."
 	case "gdelt":
 		source("news aggregation", "multilingual", "no approved search",
 			"https://blog.gdeltproject.org/doc-geo-2-0-api-updates-full-year-searching-and-more/",

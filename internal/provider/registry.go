@@ -19,6 +19,8 @@ const Version = "connector/1.0"
 
 func mapper(id string) string {
 	switch id {
+	case "neurips", "research_blog":
+		return id + "/2"
 	case "arxiv", "datacite", "openaire", "stack":
 		return id + "/4"
 	case "pmc", "pmc_id", "openalex", "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
@@ -58,6 +60,10 @@ func Profiles() []Profile {
 			panic("invalid profile")
 		}
 		out = append(out, Profile{v[0], v[1], v[2], strings.Fields(v[3]), v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], "2026-12-13", "2027-03-13", "independent review pending", v[0] + " · preserve origin and applicable item credit", "off · simulator only", false})
+		if ManualAnnouncement(v[0]) {
+			out[len(out)-1].Effective = "local annotation opt-in only · no feed access"
+			out[len(out)-1].Attribution = "Blog name, post link and capture time · user annotation"
+		}
 	}
 	return out
 }
@@ -135,7 +141,7 @@ func supportsClock(q Query) bool {
 func Translate(q Query) (Template, error) {
 	p, ok := Lookup(q.Provider)
 	t := Template{Mapper: mapper(p.ID), Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}}
-	if !ok || !slices.Contains(p.Ops, q.Op) || p.Retention == "blocked" || p.Host == "manual" || p.Host == "local" {
+	if !ok || p.Access == "manual" || !slices.Contains(p.Ops, q.Op) || p.Retention == "blocked" || p.Host == "manual" || p.Host == "local" {
 		return t, library.Denied
 	}
 	if (p.ID == "pmc_id" || p.ID == "pmc" || p.ID == "pmc_cloud") && (q.Terms != "" || q.From != "" || q.To != "" || q.Language != "" || q.Tag != "" || q.Clock != "") {

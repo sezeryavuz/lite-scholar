@@ -121,7 +121,14 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			return
 		}
 		profile, ok := provider.Lookup(x.Provider)
-		if !ok || x.Provider == "notice_csv" && x.Rate != 0 {
+		if provider.ManualAnnouncement(x.Provider) {
+			desc, err := provider.Describe(x.Provider, s.Store.Now())
+			if err != nil || len(desc.Operations) != 1 || desc.Operations[0].State != "manual" || !s.canAnnotate(p) {
+				failure(w, library.Denied)
+				return
+			}
+		}
+		if !ok || (x.Provider == "notice_csv" || provider.ManualAnnouncement(x.Provider)) && x.Rate != 0 {
 			failure(w, library.Invalid)
 			return
 		}
@@ -155,6 +162,10 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		}
 		digest := library.Digest([]any{p.Library, p.Actor, x.Provider, x.Rate, x.Disabled, rule, v.Preferences[profile.ID], generation})
 		if x.Confirm == "" {
+			if provider.ManualAnnouncement(x.Provider) {
+				send(w, 200, M{"digest": digest, "disabled": rule.Disabled || x.Disabled, "live": false, "local": true, "reason": "Owner-entered link and annotations only. No external requests or source text."})
+				return
+			}
 			if x.Provider == "notice_csv" {
 				send(w, 200, M{"digest": digest, "disabled": rule.Disabled || x.Disabled, "live": false, "local": true, "reason": "Local CSV input only. No request rate applies."})
 				return

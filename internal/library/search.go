@@ -36,6 +36,7 @@ type Question struct {
 	To       string            `json:"to,omitempty"`
 }
 type Hit struct {
+	MatchedUntil string         `json:"matched_through,omitempty"`
 	SelectedFile bool           `json:"selected_file,omitempty"`
 	Local        *LocalMatch    `json:"local_score,omitempty"`
 	DateReview   string         `json:"date_review,omitempty"`
@@ -432,6 +433,9 @@ func (q Question) searchHit(m Edition, why string, score float64, date, review s
 	if f := q.restrictions(); f.DateBasis != "" && f.DateBasis != "source" {
 		h.DateBasis = f.DateBasis
 		h.MatchedDate = date
+		if f.DateBasis == "event" && m.Announcement != nil {
+			h.MatchedUntil = m.Announcement.End
+		}
 	}
 	return h
 }

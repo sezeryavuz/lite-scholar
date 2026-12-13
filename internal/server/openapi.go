@@ -125,11 +125,11 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
-		"session":     "library=string csrf?=string briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
+		"session":     "library=string csrf?=string announcements?=boolean briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
 		"client":      "run=string role?=string passages?=boolean alias?=string",
 		"clientGrant": "token=string actor=string expires=string scopes=string[] role=string run=string",
 		"binding":     "provider=string operation=string value?=string handle?=string confirm?=string",

@@ -499,6 +499,9 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 		}
 		return 201, M{"question": out.Question, "run": out.ID}
 	}
+	if k == "announcements" && id == "" {
+		return s.announcement(p, b, false)
+	}
 	if k == "notice-imports" && id == "" && p.Role == "owner" {
 		status, err := s.Ledger.Status()
 		if err != nil || status.Operator.Routes["notice_csv"].Disabled || status.Preferences["notice_csv"].Disabled {

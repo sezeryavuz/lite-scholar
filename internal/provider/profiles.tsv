@@ -37,8 +37,8 @@ openaire	api.openaire.eu	/graph/v4/research-products	search resolve	anonymous	op
 oai_demo	archive.example.org	/oai	identify sets pages resolve	anonymous	link	repository ID set link language dates tombstone	datestamp	5s serial, 4 starts including controls, 50 records per page	openaire	https://www.openarchives.org/OAI/openarchivesprotocol.html	Fictional institute and one set only · access review required for any new source
 oai	manual	/	pages resolve	unknown	link	repository ID and link	datestamp	unknown	openaire	https://www.openarchives.org/OAI/openarchivesprotocol.html	Institution and set rights pending
 ntrs	ntrs.nasa.gov	/citations/search	search	unknown	blocked	none	publication	unknown	nasa	https://ntrs.nasa.gov/api/openapi/	Public distribution, parameters and cost unverified
-neurips	neurips.cc	/	link	unknown	link	manual link	publication	manual	crossref	https://neurips.cc/	Feed not verified
-research_blog	research.google	/blog/	link	unknown	link	manual link	publication	manual	crossref	https://research.google/blog/	Feed not verified
+neurips	blog.neurips.cc	/	link	manual	link	permalink and capture time plus owner annotations	publication	no network	crossref	https://blog.neurips.cc/	Manual links only. Feed and reuse terms unverified
+research_blog	research.google	/blog/	link	manual	link	permalink and capture time plus owner annotations	publication	no network	crossref	https://research.google/blog/	Manual links only. Feed and reuse terms unverified
 gdelt	api.gdeltproject.org	/api/v2/doc/doc	search	unknown	blocked	none	seen	250 list, depth unknown	trt	https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/	Freshness, terms and schema unverified
 semantic_scholar	api.semanticscholar.org	/graph/v1/	search	unknown	blocked	none	publication	shared pool, no assigned capacity	openalex	https://api.semanticscholar.org/license/	Sharing terms and costs unresolved
 core	api.core.ac.uk	/v3/	search	unknown	blocked	none	unknown	unknown	oai	https://core.ac.uk/services/api	Current permissions and pricing unknown

@@ -169,6 +169,7 @@ func TestStructuredResponses(t *testing.T) {
 	read("download", "200", a.request("GET", url, "", nil))
 	post("importNotices", "notice-imports", M{"csv": "edition,action,date,reporter,link\ne2,concern,2025-01-01,Example registry,\n"})
 	post("locations", "editions/e2/locations", M{})
+	checkManualPostSchemas(t, read)
 	added, err := s.Store.Import([]library.Input{{Meta: library.Edition{Source: "local", Native: "checked-file", Title: "Different account", Version: "2", Rights: library.ExampleRights(), AttachedTo: "e2"}, Text: []byte("Fictional note.")}})
 	if err != nil {
 		t.Fatal(err)

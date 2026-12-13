@@ -58,6 +58,7 @@ func run() error {
 		home = "."
 	}
 	root := flags.String("data", filepath.Join(home, ".lite-scholar"), "private data directory")
+	announcements := flags.Bool("announcements", false, "allow owner-entered local announcement links without fetching posts")
 	lab := flags.Bool("lab", false, "enable opt-in, scoped local screening roles")
 	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
@@ -75,6 +76,9 @@ func run() error {
 		if e = flags.Parse(os.Args[2:]); e != nil {
 			return e
 		}
+	}
+	if *announcements && (*host || cmd != "serve") {
+		return fmt.Errorf("manual announcements require a local server")
 	}
 	if *briefs && (*host || cmd != "serve") {
 		return fmt.Errorf("briefs require a local server")
@@ -183,6 +187,7 @@ func run() error {
 		origin = *site
 	}
 	app := server.New(st, l, origin)
+	app.Announcements = *announcements && !*host && st.Profile.Version == "local/1"
 	app.Lab = *lab && !*host
 	app.Briefs = *briefs && !*host && st.Profile.Version == "local/1"
 	if *host {

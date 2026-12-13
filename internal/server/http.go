@@ -55,22 +55,23 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
-	cache      provider.MetadataCache
-	flights    provider.Flights
-	VolumeOK   func() bool
-	generation uint64
-	pending    map[string]chan struct{}
-	Lab        bool
-	Briefs     bool
-	Store      *library.Store
-	Ledger     *policy.Ledger
-	Origin     string
-	Bootstrap  string
-	signing    []byte
-	sessions   map[string]*Principal
-	mu         sync.Mutex
-	clients    chan struct{}
-	uploads    chan struct{}
+	cache         provider.MetadataCache
+	flights       provider.Flights
+	VolumeOK      func() bool
+	generation    uint64
+	pending       map[string]chan struct{}
+	Lab           bool
+	Announcements bool
+	Briefs        bool
+	Store         *library.Store
+	Ledger        *policy.Ledger
+	Origin        string
+	Bootstrap     string
+	signing       []byte
+	sessions      map[string]*Principal
+	mu            sync.Mutex
+	clients       chan struct{}
+	uploads       chan struct{}
 }
 
 func New(st *library.Store, l *policy.Ledger, origin string) *Server {
@@ -275,7 +276,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if path == "/v1/session" {
 		if !write {
-			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "briefs": s.canBrief(p), "audience": p.Audience, "scopes": p.Scopes, "library": p.Library, "revision": s.Store.Revision()})
+			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "announcements": s.canAnnotate(p), "briefs": s.canBrief(p), "audience": p.Audience, "scopes": p.Scopes, "library": p.Library, "revision": s.Store.Revision()})
 			return
 		}
 		if r.Method == "DELETE" {
@@ -466,7 +467,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			v["file_review"] = current
 		}
-		if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
+		if path == "/v1/announcements" && (status == 200 || status == 201) {
+			code, check := s.announcement(p, b, true)
+			if code != 200 {
+				send(w, code, check)
+				return
+			}
+			if status == 200 && v["digest"] != check["digest"] {
+				fail(w, 409, "stale_review")
+				return
+			}
+		}
+		if path == "/v1/imports" || path == "/v1/announcements" || strings.HasSuffix(path, "/artifacts") {
 			if id, ok := v["edition"].(string); ok {
 				if _, err := s.Store.Edition(id); err != nil {
 					failure(w, err)

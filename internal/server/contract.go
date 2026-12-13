@@ -74,6 +74,7 @@ var operations = []operation{
 	{"POST", "/adjudications", "adjudicate", "adjudicate:write", "Event", "revision", "201", "Resolve two blinded decisions using their IDs and If-Match."},
 	{"POST", "/claims", "saveClaim", "review:write", "Event", "revision", "201", "Save interpretation and evidence links. Preserve unsupported findings."},
 	{"POST", "/notices", "saveNotice", "review:write", "Event", "revision", "201", "Record a dated edition warning."},
+	{"POST", "/announcements", "saveAnnouncement", "owner", "linkRequest", "digest", "200 201", "Preview or save an owner-authored local announcement and permitted permalink. Requires local opt-in."},
 	{"POST", "/notice-imports", "importNotices", "owner", "notices", "noticeResult", "200", "Preview and confirm a local notice CSV."},
 	{"POST", "/simulations", "simulate", "owner", "simulation", "simulationPreview", "200 201", "Preview or confirm synthetic discovery. Each file requires confirmation. A display-only location_review is discarded before receipt storage."},
 	{"POST", "/context", "context", "owner", "context", "contextPreview", "200 201", "Preview or confirm a paced official thread or recent sample."},

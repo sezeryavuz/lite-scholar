@@ -167,6 +167,9 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		meta := map[string]any{}
 		for id, ed := range allowed {
 			meta[id] = map[string]any{"source": ed.Source, "native": ed.Native, "kind": ed.Kind, "original_sha256": ed.Original, "sha256": ed.Hash, "extractor": ed.Tool, "version": ed.Version, "permission": ed.Rights, "observed": ed.Retrieved, "date_basis": ed.Basis, "attached_to": ed.AttachedTo}
+			if ed.Announcement != nil {
+				meta[id].(map[string]any)["announcement"] = ed.Announcement
+			}
 		}
 		b.Payloads["provenance"] = meta
 	} else {
@@ -259,7 +262,9 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 		seen[h.Edition] = true
 		prior, ok := old[h.Edition]
 		kind := ""
-		if !ok && h.SelectedFile {
+		if !ok && one(h.Source, "neurips", "research_blog") {
+			kind = "manual announcement link"
+		} else if !ok && h.SelectedFile {
 			kind = "selected local file"
 		} else if !ok && h.Source == "local" && h.Lane != "research" {
 			kind = "local file match"

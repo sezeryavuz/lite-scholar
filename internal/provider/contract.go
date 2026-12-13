@@ -48,6 +48,10 @@ func Describe(id string, now time.Time) (Description, error) {
 	if p.Access == "key" || p.Access == "contact" {
 		d.Scope = "owner only · independent account and egress limits"
 	}
+	if ManualAnnouncement(p.ID) {
+		d.Scope = "owner · local annotation only"
+		d.Retention = "permitted link and capture time plus owner-written label and dates · no source text or media"
+	}
 	expiry, e := time.Parse(time.DateOnly, p.Expires)
 	for _, op := range p.Ops {
 		x := Operation{Name: op, State: "conditional", Reason: p.Condition}
@@ -55,6 +59,9 @@ func Describe(id string, now time.Time) (Description, error) {
 		case p.ID == "notice_csv":
 			x.State = "local"
 			x.Fixture = true
+		case op == "link" && (e != nil || !now.Before(expiry) || now.UTC().Format(time.DateOnly) < p.Review):
+			x.State = "expired"
+			x.Reason = "manual profile outside its review window"
 		case op == "link":
 			x.State = "manual"
 		case p.ID == "pmc_legacy":

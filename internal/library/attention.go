@@ -7,6 +7,7 @@ import (
 )
 
 type TimeRow struct {
+	Through     string `json:"event_through,omitempty"`
 	Edition     string `json:"edition,omitempty"`
 	Publication string `json:"publication,omitempty"`
 	Indexed     string `json:"indexed,omitempty"`
@@ -35,6 +36,9 @@ func timeline(r Run, editions map[string]Edition, events []Event) []TimeRow {
 		default:
 			row.Publication = m.Date
 		}
+		if m.Announcement != nil {
+			row.Event, row.Through = m.Announcement.Start, m.Announcement.End
+		}
 		when[m.ID] = row
 	}
 	for _, obs := range r.Observations {
@@ -58,7 +62,7 @@ func timeline(r Run, editions map[string]Edition, events []Event) []TimeRow {
 			continue
 		}
 		row := when[ev.Edition]
-		if ev.Occurred > row.Event {
+		if editions[ev.Edition].Announcement == nil && ev.Occurred > row.Event {
 			row.Event = ev.Occurred
 		}
 		if ev.At > row.Changed {
@@ -133,7 +137,7 @@ func countTopics(r Run) phraseCounts {
 	end := observedAt(r)
 	start := end.AddDate(0, 0, -7)
 	for _, h := range r.Hits {
-		if !one(h.Lane, "discussion", "news") || h.Status == "deleted" || h.Source == "local" || h.SelectedFile {
+		if !one(h.Lane, "discussion", "news") || h.Status == "deleted" || one(h.Source, "local", "neurips", "research_blog") || h.SelectedFile {
 			continue
 		}
 		eligible := false
