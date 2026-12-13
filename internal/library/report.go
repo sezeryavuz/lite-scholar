@@ -85,6 +85,9 @@ func searchReport(r Run, q Question, events []Event, revision int, local bool) m
 		report["query_revision"] = q.Revision
 		report["exact_strategy_payload"] = "strategy"
 		report["applied_limits"] = map[string]any{"from": q.From, "to": q.To, "language": q.Language, "rules": q.Protocol}
+		if q.Filters != nil {
+			report["filters"] = q.Filters
+		}
 		report["windows"] = r.Windows
 		if r.Graph != nil {
 			report["citation_search"] = r.Graph

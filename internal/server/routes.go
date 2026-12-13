@@ -250,6 +250,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		} else if op == "" {
 			m, err := st.Edition(id)
 			e = err
+			var authors, subjects []string
+			if e == nil && p.Role == "owner" && m.Rights.Index && m.Rights.Allows(st.Now()) {
+				authors, subjects = m.Bibliography()
+			}
 			m.CSL = nil
 			if !p.allows("passages:read") {
 				m.Abstract = ""
@@ -262,6 +266,12 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m.AttachedTo = ""
 			}
 			metadata := M{"edition": m, "warning": m.Warning(st.Now())}
+			if len(authors) > 0 {
+				metadata["authors"] = authors
+			}
+			if len(subjects) > 0 {
+				metadata["subjects"] = subjects
+			}
 			if m.DOI != "" && library.DOI(m.DOI) == "" {
 				metadata["identifier_warning"] = "Ambiguous DOI. Original spelling retained for review. Excluded from DOI lookup and matching."
 			}
@@ -473,7 +483,11 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 			return errResult(e)
 		}
 		if op == "preview" {
-			return 200, M{"plan": library.Digest(q), "mode": "local", "external_attempts": 0, "recipe": library.Recipe}
+			expr, err := q.Expression()
+			if err != nil {
+				return errResult(err)
+			}
+			return 200, M{"plan": library.Digest(q), "mode": "local", "external_attempts": 0, "recipe": q.Ranking(), "expression": expr, "filters": q.Filters, "revision": q.Revision}
 		}
 		if op != "runs" {
 			return errResult(library.Invalid)

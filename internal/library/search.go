@@ -20,6 +20,7 @@ type Variant struct {
 	Field    string     `json:"field,omitempty"`
 }
 type Question struct {
+	Filters  *Filters          `json:"filters,omitempty"`
 	ID       string            `json:"id,omitempty"`
 	Revision int               `json:"revision,omitempty"`
 	Previous string            `json:"previous,omitempty"`
@@ -36,21 +37,24 @@ type Question struct {
 	To       string            `json:"to,omitempty"`
 }
 type Hit struct {
-	Edition  string         `json:"edition,omitempty"`
-	Family   string         `json:"family,omitempty"`
-	Lane     string         `json:"lane,omitempty"`
-	Title    string         `json:"title,omitempty"`
-	Date     string         `json:"date,omitempty"`
-	Language string         `json:"language,omitempty"`
-	Score    string         `json:"score,omitempty"`
-	Why      string         `json:"why,omitempty"`
-	Status   string         `json:"status,omitempty"`
-	Source   string         `json:"source,omitempty"`
-	Native   string         `json:"native,omitempty"`
-	Link     string         `json:"link,omitempty"`
-	Hash     string         `json:"sha256,omitempty"`
-	Study    string         `json:"study,omitempty"`
-	Votes    map[string]int `json:"votes,omitempty"`
+	DateReview  string         `json:"date_review,omitempty"`
+	MatchedDate string         `json:"matched_date,omitempty"`
+	DateBasis   string         `json:"matched_by,omitempty"`
+	Edition     string         `json:"edition,omitempty"`
+	Family      string         `json:"family,omitempty"`
+	Lane        string         `json:"lane,omitempty"`
+	Title       string         `json:"title,omitempty"`
+	Date        string         `json:"date,omitempty"`
+	Language    string         `json:"language,omitempty"`
+	Score       string         `json:"score,omitempty"`
+	Why         string         `json:"why,omitempty"`
+	Status      string         `json:"status,omitempty"`
+	Source      string         `json:"source,omitempty"`
+	Native      string         `json:"native,omitempty"`
+	Link        string         `json:"link,omitempty"`
+	Hash        string         `json:"sha256,omitempty"`
+	Study       string         `json:"study,omitempty"`
+	Votes       map[string]int `json:"votes,omitempty"`
 }
 type Coverage struct {
 	Route       string   `json:"route,omitempty"`
@@ -149,7 +153,7 @@ type Observation struct {
 }
 
 func (s *Store) Save(q Question) (Question, error) {
-	if q.Original == "" || len(q.Original) > 4096 || len(q.Query) > 2048 || len(q.Variants) > 4 || q.From != "" && !Date(q.From) || q.To != "" && !Date(q.To) || q.From != "" && q.To != "" && q.From > q.To {
+	if strings.TrimSpace(q.Original) == "" || len(q.Original) > 4096 || len(q.Turkish) > 4096 || len(q.Protocol) > 32 || len(JSON(q.Protocol)) > 16*1024 || len(q.Query) > 2048 || len(q.Variants) > 4 || q.From != "" && !Date(q.From) || q.To != "" && !Date(q.To) || q.From != "" && q.To != "" && compareDates(q.From, q.To) > 0 {
 		return q, Invalid
 	}
 	if q.Query == "" {
@@ -210,9 +214,24 @@ func (s *Store) Questions() ([]Question, error) {
 	return out, r.Err()
 }
 func (q Question) Expression() (string, error) {
-	terms := 0
+	if q.validateFilters() != nil || len(q.Variants) > 4 || len(q.Query) > 4096 || strings.ContainsRune(q.Query, 0) {
+		return "", Invalid
+	}
+	f := q.restrictions()
+	terms := len(words(f.Author)) + len(words(f.Subject))
+	if q.Mode == "literal" || q.Mode == "identifier" {
+		n := len(strings.Fields(q.Query))
+		if n == 0 || n+terms > 32 {
+			return "", Invalid
+		}
+		return q.Query, nil
+	}
 	phrase := func(str, lang string) string {
-		terms += len(strings.Fields(str))
+		n := len(words(str))
+		terms += n
+		if n == 0 || len(str) > 2048 || strings.ContainsRune(str, 0) {
+			terms = 33
+		}
 		return `"` + strings.ReplaceAll(normal(str, lang), `"`, `""`) + `"`
 	}
 	var lists []string
@@ -221,6 +240,9 @@ func (q Question) Expression() (string, error) {
 		variants = []Variant{{Query: q.Query, Language: q.Language}}
 	}
 	for _, v := range variants {
+		if len(v.Query) > 2048 || len(v.Concepts) > 32 || len(v.Exclude) > 32 || q.bibliographic() != one(v.Field, "author", "subject") {
+			return "", Invalid
+		}
 		var groups []string
 		if len(v.Concepts) > 0 {
 			for _, group := range v.Concepts {
@@ -238,7 +260,11 @@ func (q Question) Expression() (string, error) {
 			}
 		} else {
 			var or []string
-			for _, p := range strings.Fields(v.Query) {
+			parts, e := phrases(v.Query)
+			if e != nil {
+				return "", e
+			}
+			for _, p := range parts {
 				or = append(or, phrase(p, v.Language))
 			}
 			if len(or) == 0 {
@@ -252,7 +278,7 @@ func (q Question) Expression() (string, error) {
 		}
 		switch v.Field {
 		case "":
-		case "title", "abstract", "body":
+		case "title", "abstract", "body", "author", "subject":
 			expr = v.Field + " : (" + expr + ")"
 		default:
 			return "", Invalid
@@ -274,6 +300,9 @@ func (s *Store) Search(q Question, limit int) ([]Hit, error) {
 	expr, e := q.Expression()
 	if e != nil {
 		return nil, e
+	}
+	if q.bibliographic() {
+		return s.bibliographySearch(q, expr, limit)
 	}
 	query := `select m.meta,bm25(papers,5,2,1) as score from papers join edition m on m.rowid=papers.rowid where papers match ? order by score,m.id`
 	args := []any{expr}
@@ -309,7 +338,8 @@ func (s *Store) Search(q Question, limit int) ([]Hit, error) {
 		if !m.Rights.Allows(s.Now()) || !m.Rights.Index {
 			continue
 		}
-		if m.Date != "" && (q.From != "" && m.Date < q.From[:min(len(m.Date), len(q.From))] || q.To != "" && m.Date[:min(len(m.Date), len(q.To))] > q.To) {
+		ok, date, review := q.accepts(m)
+		if !ok {
 			continue
 		}
 		why := "BM25 · " + expr
@@ -333,12 +363,21 @@ func (s *Store) Search(q Question, limit int) ([]Hit, error) {
 			}
 			why = "identifier"
 		}
-		hits = append(hits, HitFor(m, why, strconv.FormatFloat(-score, 'f', 12, 64), s.Now()))
+		hits = append(hits, q.searchHit(m, why, score, date, review, s.Now()))
 		if len(hits) == limit {
 			break
 		}
 	}
 	return hits, rows.Err()
+}
+func (q Question) searchHit(m Edition, why string, score float64, date, review string, at time.Time) Hit {
+	h := HitFor(m, why, strconv.FormatFloat(-score, 'f', 12, 64), at)
+	h.DateReview = review
+	if f := q.restrictions(); f.DateBasis != "" && f.DateBasis != "source" {
+		h.DateBasis = f.DateBasis
+		h.MatchedDate = date
+	}
+	return h
 }
 func HitFor(m Edition, why, score string, t time.Time) Hit {
 	return Hit{Edition: m.ID, Family: m.Work, Lane: m.Lane(), Title: m.Title, Date: m.Date, Language: m.Language, Score: score, Why: why, Status: m.Warning(t), Source: m.Source, Native: m.Native, Link: m.Link, Hash: m.Hash, Study: m.Study}
@@ -435,6 +474,9 @@ func (s *Store) Freeze(q Question, r Run) (Run, error) {
 		return r, e
 	}
 	r.Recipe = Recipe
+	if r.Mode == "local" {
+		r.Recipe = q.Ranking()
+	}
 	r.Index = Digest(r.Hits)
 	r.Status = "ok"
 	r.Complete = true
