@@ -1,0 +1,65 @@
+# Storage, retention and consent
+
+Local installations use the saved `local/1` policy. A zero saved-data limit
+in that profile means no additional application cap. Free-space admission
+still applies. A zero cache or log limit disables retention of that class.
+The small hosted profile can be selected only on an explicitly new volume.
+Opening a library does not replace its policy. A fully specified unversioned
+policy is read as legacy. Missing prior values, unknown schemas and
+incompatible hosting restrictions require offline review.
+
+## Inspect and change an installation
+
+Stop the service. Point `store` at a **disposable synthetic library** for the
+exercise. The command reads a small JSON object from standard input. All
+sizes are bytes, all durations are hours. Omitted values stay unchanged.
+
+```sh
+store="$(mktemp -d)"
+bin/lite-scholar example --data "$store" >/dev/null
+printf '%s' '{}' | bin/lite-scholar storage --data "$store"
+printf '%s' '{"cache":0}' | bin/lite-scholar storage --data "$store"
+```
+
+Inspect Current, Proposed, Before, After and Eligible. Check pending jobs,
+pressure, reservations by class, changed expiry and the Decision message.
+After deciding to accept that exact preview, supply its Digest in a second
+invocation. For example, set `approved` to the reviewed digest before running
+
+```sh
+printf '%s' '{"cache":0}' | bin/lite-scholar storage --data "$store" --confirm "$approved"
+```
+
+The preview does not grant permission. Confirmation rechecks the installation,
+present limits, pending jobs, usage and disposable inventory. Inconsistent
+plans stop. A successful policy change appends a local record and leaves the
+admission ledger intact. Limits can be restored within the same profile with
+a new preview and separate consent. Reducing a quota below usage preserves
+saved records. A posture change cannot convert a local library for hosting.
+
+## What counts
+
+- Allocated blocks for the database, indexes, object store, admission history
+  and recovery capacity count toward the saved allowance. Pending saved growth
+  is included in the admission figure. Separate columns show the transaction
+  journal, diagnostics, eligible cache, temporary work and reservations.
+- The small profile allows 1 GiB saved. It needs at least 3 GiB usable when
+  created. Admission protects 512 MiB after incoming work, journal, migration,
+  staging, backup and scratch reservations. At 80% investigate growth. At
+  95% inspect disposable files and recheck each operation. Disk or quota
+  pressure can block work earlier. [Read-only export](api.md#export-when-space-is-tight)
+  remains available. Deleting rows need not shrink a database file.
+- Settings → Providers → Storage shows the current breakdown. Preview lists
+  eligible classes and age or size reasons. It excludes saved evidence,
+  permissions, quotas, recovery and unrecognized entries. A changed file,
+  unexpected owner, link or pending reservation invalidates cleanup.
+  Reopen the preview after an interruption. Confirming removes only reviewed
+  disposable files. Expiry and mandatory rights removal also apply on restart.
+- The hosted ceiling for eligible disposable metadata is 16 MiB or six hours.
+  Diagnostics use at most 10 MiB or 72 hours. Whichever bound arrives first
+  applies. A source-specific restriction can disallow a cache altogether.
+  Simulation runs currently retain authorized synthetic observations in the
+  saved library and do not cache provider response bodies.
+- Keep independent encrypted backups on a separately controlled destination.
+  Never count those copies as reclaimable disk. Review [recovery](migrations.md)
+  before changes to state, rights or software.

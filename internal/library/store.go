@@ -114,12 +114,12 @@ func Decode(b []byte, v any) error {
 }
 
 type Profile struct {
-	Version    string `json:"version,omitempty"`
-	Saved      int64  `json:"saved,omitempty"`
-	Cache      int64  `json:"cache,omitempty"`
-	CacheHours int    `json:"cache_hours,omitempty"`
-	LogBytes   int64  `json:"log_bytes,omitempty"`
-	LogHours   int    `json:"log_hours,omitempty"`
+	Version    string `json:"version"`
+	Saved      int64  `json:"saved"`
+	Cache      int64  `json:"cache"`
+	CacheHours int    `json:"cache_hours"`
+	LogBytes   int64  `json:"log_bytes"`
+	LogHours   int    `json:"log_hours"`
 }
 
 func Defaults(host bool) Profile {
@@ -237,8 +237,12 @@ func Open(root string, host bool) (s *Store, err error) {
 	} else {
 		var profile []byte
 		var check string
-		if db.QueryRow("select v from config where k='library'").Scan(&st.Library) != nil || db.QueryRow("select v from config where k='profile'").Scan(&profile) != nil || db.QueryRow("select v from config where k='migration'").Scan(&check) != nil || check != Hash([]byte(schema)) || Decode(profile, &st.Profile) != nil || st.Profile.Version == "" {
+		if db.QueryRow("select v from config where k='library'").Scan(&st.Library) != nil || db.QueryRow("select v from config where k='profile'").Scan(&profile) != nil || db.QueryRow("select v from config where k='migration'").Scan(&check) != nil || check != Hash([]byte(schema)) {
 			return nil, Damaged
+		}
+		st.Profile, e = priorProfile(profile)
+		if e != nil {
+			return nil, e
 		}
 	}
 	for _, d := range []string{"objects/sha256", "staging", "cache", "diagnostics"} {

@@ -78,8 +78,8 @@ func run() error {
 		}
 		return library.Restore(*source, *root, *digest, revocations)
 	}
-	if cmd != "policy" && cmd != "backup" && cmd != "serve" && cmd != "example" && cmd != "check" {
-		return fmt.Errorf("use serve, example, check, policy, backup, restore, ocr or convert")
+	if cmd != "storage" && cmd != "policy" && cmd != "backup" && cmd != "serve" && cmd != "example" && cmd != "check" {
+		return fmt.Errorf("use serve, example, check, policy, storage, backup, restore, ocr or convert")
 	}
 	address := fmt.Sprintf("127.0.0.1:%d", *port)
 	bootstrap := ""
@@ -103,7 +103,7 @@ func run() error {
 			return fmt.Errorf("admission history missing, restore required")
 		}
 	}
-	if (cmd == "backup" || cmd == "check" || cmd == "policy") && before != nil {
+	if (cmd == "backup" || cmd == "check" || cmd == "storage" || cmd == "policy") && before != nil {
 		return fmt.Errorf("library missing")
 	}
 	st, e := library.Open(*root, *host)
@@ -124,6 +124,9 @@ func run() error {
 	}
 	if *host && st.Profile.Version != "hosted-small/1" {
 		return fmt.Errorf("profile conflict, offline review required")
+	}
+	if cmd == "storage" {
+		return storage(st, *confirm)
 	}
 	if cmd == "policy" {
 		return operator(st, l, *confirm)

@@ -12,6 +12,8 @@ import (
 )
 
 type Footprint struct {
+	Floor, Recovery, WritableHeadroom, QuotaHeadroom, ReservedSaved                              int64
+	Reservations                                                                                 Growth
 	Saved, Objects, Database, Ledger, Cache, Diagnostics, Scratch, Journal, Free, Pending, Quota int64
 	Pressure                                                                                     string
 }
@@ -55,6 +57,7 @@ func (v Footprint) Admit(g Growth) error {
 type space struct {
 	mu             sync.Mutex
 	pending, saved int64
+	allocations    Growth
 }
 
 func allocated(info os.FileInfo) int64 {
@@ -64,7 +67,7 @@ func allocated(info os.FileInfo) int64 {
 	return info.Size()
 }
 func (s *Store) measure() (Footprint, error) {
-	v := Footprint{Quota: s.Profile.Saved, Free: Free(s.Root), Pending: s.space.pending}
+	v := Footprint{Floor: 512 * MiB, ReservedSaved: s.space.saved, Reservations: s.space.allocations, Quota: s.Profile.Saved, Free: Free(s.Root), Pending: s.space.pending}
 	e := filepath.Walk(s.Root, func(path string, i os.FileInfo, e error) error {
 		if e != nil {
 			return e
@@ -88,6 +91,8 @@ func (s *Store) measure() (Footprint, error) {
 			v.Journal += size
 		case strings.HasPrefix(rel, "objects/"):
 			v.Objects += size
+		case rel == "recovery.pad":
+			v.Recovery += size
 		case rel == "admission.sqlite":
 			v.Ledger += size
 		default:
@@ -95,7 +100,12 @@ func (s *Store) measure() (Footprint, error) {
 		}
 		return nil
 	})
-	v.Saved = v.Objects + v.Ledger + v.Database + s.space.saved
+	v.Saved = v.Objects + v.Ledger + v.Database + v.Recovery + s.space.saved
+	v.WritableHeadroom = max(0, v.Free-v.Pending-v.Floor)
+	v.QuotaHeadroom = v.WritableHeadroom
+	if v.Quota > 0 {
+		v.QuotaHeadroom = max(0, v.Quota-v.Saved)
+	}
 	v.Pressure = v.class()
 	return v, e
 }
@@ -115,34 +125,78 @@ func (s *Store) Reserve(g Growth) (func(), error) {
 		return nil, e
 	}
 	n, _ := g.total()
+	s.space.allocations.adjust(g, 1)
 	s.space.saved += g.Saved
 	s.space.pending += n
-	return sync.OnceFunc(func() { s.space.mu.Lock(); defer s.space.mu.Unlock(); s.space.saved -= g.Saved; s.space.pending -= n }), nil
+	return sync.OnceFunc(func() {
+		s.space.mu.Lock()
+		defer s.space.mu.Unlock()
+		s.space.allocations.adjust(g, -1)
+		s.space.saved -= g.Saved
+		s.space.pending -= n
+	}), nil
+}
+
+func (g *Growth) adjust(add Growth, factor int64) {
+	g.Saved += add.Saved * factor
+	g.Journal += add.Journal * factor
+	g.Staging += add.Staging * factor
+	g.Scratch += add.Scratch * factor
+	g.Migration += add.Migration * factor
+	g.Backup += add.Backup * factor
 }
 
 type Disposable struct {
-	Class, Name, Reason string
-	Bytes, Modified     int64
+	Name                 string `json:"-"`
+	Class, Reason, Token string
+	Bytes, Modified      int64
 }
+
+func eligibleName(dir, name string) bool {
+	prefixes := map[string][]string{"cache": {"cache-"}, "diagnostics": {"event-"}, "staging": {"draft-", "download-", "intake-", "transfer-"}}
+	for _, prefix := range prefixes[dir] {
+		if strings.HasPrefix(name, prefix) && len(name) > len(prefix) {
+			return true
+		}
+	}
+	return false
+}
+func disposableFile(dir, name string, info os.FileInfo) (Disposable, bool) {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.Mode().IsRegular() || stat.Nlink != 1 || int(stat.Uid) != os.Geteuid() || !eligibleName(dir, name) {
+		return Disposable{}, false
+	}
+	fingerprint := Digest([]any{dir, name, stat.Dev, stat.Ino, info.Size(), info.Mode()})
+	return Disposable{Name: name, Class: dir, Token: fingerprint, Bytes: allocated(info), Modified: info.ModTime().UnixNano()}, true
+}
+
 type Cleanup struct {
 	Items       []Disposable
+	ByClass     map[string]int64
+	Excluded    int
+	Protected   []string
+	Reclaimed   int64
+	Removed     int
+	Failures    int
 	Recoverable int64
 	Saved       int64
 	Digest      string
 }
 
-func (s *Store) preview() (Cleanup, error) {
+func (s *Store) previewWith(profile Profile) (Cleanup, error) {
 	usage, e := s.measure()
 	var p Cleanup
 	if e != nil {
 		return p, e
 	}
 	p.Saved = usage.Saved
+	p.ByClass = map[string]int64{}
+	p.Protected = []string{"saved research and decisions", "permission and deletion records", "quota ledger and active reservations", "backups and recovery journal", "unrecognized entries"}
 	for _, rule := range []struct {
 		dir   string
 		hours int
 		cap   int64
-	}{{"cache", s.Profile.CacheHours, s.Profile.Cache}, {"diagnostics", s.Profile.LogHours, s.Profile.LogBytes}, {"staging", 6, 1 << 60}} {
+	}{{"cache", profile.CacheHours, profile.Cache}, {"diagnostics", profile.LogHours, profile.LogBytes}, {"staging", 6, 1 << 60}} {
 		entries, e := os.ReadDir(filepath.Join(s.Root, rule.dir))
 		if e != nil {
 			return p, e
@@ -150,20 +204,17 @@ func (s *Store) preview() (Cleanup, error) {
 		files := []Disposable{}
 		var total int64
 		for _, entry := range entries {
-			if !entry.Type().IsRegular() {
-				continue
-			}
-			name := entry.Name()
-			if !strings.HasPrefix(name, "cache-") && !strings.HasPrefix(name, "event-") && !strings.HasPrefix(name, "draft-") && !strings.HasPrefix(name, "transfer-") && !strings.HasPrefix(name, "intake-") && !strings.HasPrefix(name, "download-") {
-				continue
-			}
 			fi, e := entry.Info()
 			if e != nil {
 				return p, e
 			}
-			n := allocated(fi)
-			total += n
-			files = append(files, Disposable{rule.dir, name, "", n, fi.ModTime().UnixNano()})
+			file, ok := disposableFile(rule.dir, entry.Name(), fi)
+			if !ok {
+				p.Excluded++
+				continue
+			}
+			total += file.Bytes
+			files = append(files, file)
 		}
 		sort.Slice(files, func(i, j int) bool {
 			if files[i].Modified == files[j].Modified {
@@ -180,39 +231,47 @@ func (s *Store) preview() (Cleanup, error) {
 			case rule.dir == "staging" && (strings.HasPrefix(f.Name, "intake-") || strings.HasPrefix(f.Name, "transfer-")) && s.space.pending == 0:
 				f.Reason = "abandoned"
 			default:
+				p.Excluded++
 				continue
 			}
 			total -= f.Bytes
 			p.Recoverable += f.Bytes
+			p.ByClass[f.Class] += f.Bytes
 			p.Items = append(p.Items, f)
 		}
 	}
-	p.Digest = Digest(p)
+	p.Digest = Digest([]any{s.Library, profile, p})
 	return p, nil
 }
 func (s *Store) Clean(confirm string) (Cleanup, error) {
 	s.space.mu.Lock()
 	defer s.space.mu.Unlock()
-	p, e := s.preview()
+	p, e := s.previewWith(s.Profile)
 	if e != nil || confirm == "" {
 		return p, e
 	}
 	if confirm != p.Digest || s.space.pending > 0 {
 		return p, Conflict
 	}
-	var actual int64
 	for _, item := range p.Items {
 		path := filepath.Join(s.Root, item.Class, item.Name)
 		fi, e := os.Lstat(path)
-		if e != nil || !fi.Mode().IsRegular() || fi.ModTime().UnixNano() != item.Modified || allocated(fi) != item.Bytes {
+		if e != nil {
+			p.Failures++
+			return p, Conflict
+		}
+		current, ok := disposableFile(item.Class, item.Name, fi)
+		if !ok || current.Token != item.Token || current.Modified != item.Modified || current.Bytes != item.Bytes {
+			p.Failures++
 			return p, Conflict
 		}
 		if e = os.Remove(path); e != nil {
+			p.Failures++
 			return p, e
 		}
-		actual += item.Bytes
+		p.Reclaimed += item.Bytes
+		p.Removed++
 	}
-	p.Recoverable = actual
 	return p, nil
 }
 func (s *Store) Diagnostic(status int, duration time.Duration) error {

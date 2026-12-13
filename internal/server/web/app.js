@@ -400,14 +400,26 @@ start().catch(()=>{ $('code').focus() })
 function providerControls(x){
   const wrap=$('panel')
   const usage=x.storage
-  wrap.append(detail('Storage · '+usage.Pressure,el('pre',JSON.stringify(usage,null,2)),button('Preview cleanup',async()=>{
-    const plan=await request('owner/cleanup',{})
-    panel('Eligible temporary files',el('p',plan.Recoverable+' bytes eligible. '+plan.Saved+' saved bytes protected.'))
-    for(const group of plan.Items||[])$('panel').append(el('p',group.Class+' · '+group.Bytes+' bytes · '+group.Reason))
-    if(plan.Recoverable)$('panel').append(button('Confirm cleanup',async()=>{
-      await request('owner/cleanup',{confirm:plan.Digest});await providers()
-    }))
-  })))
+  const amount=n=>n.toLocaleString()+' bytes'
+  if(usage.Pressure!=='normal')wrap.append(el('p','Storage · '+usage.Pressure+' · '+amount(usage.Saved)+' including reservations. Saved research stays protected. Stream a copy from Export.','warning'))
+  wrap.append(detail('Storage · '+usage.Pressure,
+    el('p',x.profile.version+' · '+amount(usage.Saved)+' saved or reserved. '+amount(usage.WritableHeadroom)+' above the disk floor.'),
+    el('p','Eligible cache · '+amount(x.profile.cache)+' or '+x.profile.cache_hours+' hours. Diagnostics · '+amount(x.profile.log_bytes)+' or '+x.profile.log_hours+' hours. The earlier limit applies.'),
+    detail('Allocated bytes and pending work',el('pre',JSON.stringify(usage,null,2))),
+    button('Preview cleanup',async()=>{
+      const plan=await request('owner/cleanup',{})
+      panel('Eligible temporary files',el('h2',amount(plan.Recoverable)+' eligible'),
+        el('p',amount(plan.Saved)+' saved or reserved. '+plan.Excluded+' other temporary entries excluded.'),
+        el('p','Protected · '+plan.Protected.join(', ')))
+      for(const [name,n] of Object.entries(plan.ByClass))$('panel').append(el('h3',name+' · '+amount(n)))
+      if(plan.Items?.length){
+        $('panel').append(detail('Eligibility by age and class',...plan.Items.map(item=>el('p',item.Class+' · '+amount(item.Bytes)+' · '+item.Reason+' · modified '+new Date(item.Modified/1000000).toISOString()))))
+        $('panel').append(button('Confirm cleanup',async()=>{
+          const result=await request('owner/cleanup',{confirm:plan.Digest})
+          panel('Cleanup result',el('h2',amount(result.Reclaimed)+' removed'),el('p',result.Removed+' eligible files removed. '+result.Failures+' failed. Saved records remain protected.'),button('Return to providers',providers))
+        }))
+      }
+    })))
   const edits=[]
   const fields=el('div',undefined,'fields')
   for(const [key,value] of Object.entries(x.ledger.limits)){
