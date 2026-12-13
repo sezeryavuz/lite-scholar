@@ -1,7 +1,6 @@
 package library
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,7 +11,7 @@ import (
 )
 
 type Footprint struct {
-	Floor, Recovery, WritableHeadroom, QuotaHeadroom, ReservedSaved                              int64
+	DiskCapacity, Floor, Recovery, WritableHeadroom, QuotaHeadroom, ReservedSaved                int64
 	Reservations                                                                                 Growth
 	Saved, Objects, Database, Ledger, Cache, Diagnostics, Scratch, Journal, Free, Pending, Quota int64
 	Pressure                                                                                     string
@@ -68,6 +67,10 @@ func allocated(info os.FileInfo) int64 {
 }
 func (s *Store) measure() (Footprint, error) {
 	v := Footprint{Floor: 512 * MiB, ReservedSaved: s.space.saved, Reservations: s.space.allocations, Quota: s.Profile.Saved, Free: Free(s.Root), Pending: s.space.pending}
+	var fs syscall.Statfs_t
+	if syscall.Statfs(s.Root, &fs) == nil {
+		v.DiskCapacity = int64(fs.Blocks) * int64(fs.Bsize)
+	}
 	e := filepath.Walk(s.Root, func(path string, i os.FileInfo, e error) error {
 		if e != nil {
 			return e
@@ -274,7 +277,13 @@ func (s *Store) Clean(confirm string) (Cleanup, error) {
 	if confirm != p.Digest || s.space.pending > 0 {
 		return p, Conflict
 	}
+	return s.removeEligible(p, "")
+}
+func (s *Store) removeEligible(p Cleanup, class string) (Cleanup, error) {
 	for _, item := range p.Items {
+		if class != "" && item.Class != class {
+			continue
+		}
 		path := filepath.Join(s.Root, item.Class, item.Name)
 		fi, e := os.Lstat(path)
 		if e != nil {
@@ -294,20 +303,4 @@ func (s *Store) Clean(confirm string) (Cleanup, error) {
 		p.Removed++
 	}
 	return p, nil
-}
-func (s *Store) Diagnostic(status int, duration time.Duration) error {
-	if status < 100 || status > 599 {
-		return Invalid
-	}
-	body := fmt.Sprintf("%s %d %dms\n", s.Time(), status, duration.Milliseconds()/10*10)
-	path := filepath.Join(s.Root, "diagnostics", ID("event")+"-status")
-	path = filepath.Join(s.Root, "diagnostics", "event-"+filepath.Base(path))
-	if e := os.WriteFile(path, []byte(body), 0600); e != nil {
-		return e
-	}
-	p, e := s.Clean("")
-	if e == nil && len(p.Items) > 0 {
-		_, e = s.Clean(p.Digest)
-	}
-	return e
 }

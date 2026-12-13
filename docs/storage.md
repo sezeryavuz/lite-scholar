@@ -84,3 +84,24 @@ An intake records its intent before installing an immutable object. If the
 process stops, startup reconciles those markers with committed references.
 An unknown, linked or damaged entry halts recovery. Preserve it for inspection.
 A confirmed object is never deleted to satisfy a quota.
+
+## Redacted diagnostics
+
+On the small hosted profile, authenticated mutations can leave short
+diagnostics under `diagnostics/`. A locally generated `X-Request-ID` links
+an event with its response. The remaining fields are an allowlisted action,
+UTC time, HTTP status, coarse error category, duration in 10 ms increments
+and storage pressure. A path, query, actor, provider value, filename,
+submitted data and exception message have no place in the record.
+
+The coordinator reserves a filesystem block for the next event and rotates
+only eligible closed diagnostics. It skips recording if the block cannot fit
+or diagnostics are disabled. Quiet-period maintenance also expires entries.
+Cleanup previews, streamed downloads and read requests leave no diagnostic
+file. Ordinary local mode does not record request diagnostics. Platform
+logs, if any, require a separate operator review. Operational diagnostics
+cannot substitute for receipts, budget history or backup records.
+
+```sh
+GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -count=1 -run 'TestDiagnosticRedaction|TestRotatingDiagnostics' ./internal/server ./internal/library
+```

@@ -78,7 +78,8 @@ var operations = []operation{
 	{"GET", "/exports/{id}", "download", "export:create", "", "artifact", "200", "Read a preview or download confirmed canonical bytes before expiry."},
 }
 
-func route(method, path string) bool {
+func route(method, path string) bool { return routeName(method, path) != "" }
+func routeName(method, path string) string {
 	path = strings.TrimPrefix(path, "/v1")
 	for _, op := range operations {
 		if op.Method != method {
@@ -87,7 +88,7 @@ func route(method, path string) bool {
 		prefix, suffix, dynamic := strings.Cut(op.Path, "{id}")
 		if !dynamic {
 			if path == op.Path {
-				return true
+				return op.Name
 			}
 			continue
 		}
@@ -106,8 +107,8 @@ func route(method, path string) bool {
 			}
 		}
 		if valid {
-			return true
+			return op.Name
 		}
 	}
-	return false
+	return ""
 }

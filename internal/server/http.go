@@ -106,8 +106,14 @@ func send(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	w.Write(library.Canonical(v))
 }
+func requestID(w http.ResponseWriter) string {
+	if id := w.Header().Get("X-Request-ID"); id != "" {
+		return id
+	}
+	return library.ID("req")
+}
 func fail(w http.ResponseWriter, status int, code string) {
-	send(w, status, M{"error": M{"code": code, "retryable": status == 429}, "request_id": library.ID("req")})
+	send(w, status, M{"error": M{"code": code, "retryable": status == 429}, "request_id": requestID(w)})
 }
 func failure(w http.ResponseWriter, e error) {
 	switch e {
@@ -279,6 +285,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "scope")
 		return
 	}
+	if s.Store.Profile.Version == "hosted-small/1" && path != "/v1/owner/cleanup" {
+		event := library.NewActivity(routeName(r.Method, path))
+		observed := &responseStatus{ResponseWriter: w}
+		observed.Header().Set("X-Request-ID", event.ID())
+		w = observed
+		defer func() { _ = s.Store.Diagnostic(event, observed.status) }()
+	}
 	limit := int64(128 << 10)
 	if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
 		limit = 65 << 20
@@ -436,11 +449,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.pending[pendingKey] = make(chan struct{})
 	defer func() { close(s.pending[pendingKey]); delete(s.pending, pendingKey) }()
-	started := time.Now()
 	status, res := s.post(r, p, b)
-	if s.Store.Profile.Saved > 0 {
-		_ = s.Store.Diagnostic(status, time.Since(started))
-	}
 	// Only opaque result identifiers and safe status codes survive a retry.
 	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(res)}, args...)...); e != nil {
 		fail(w, 503, "receipt")
