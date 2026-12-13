@@ -34,6 +34,7 @@ type ThreadPreview struct {
 	Interval int    `json:"spacing_ms,omitempty"`
 	Bytes    int    `json:"bytes_per_attempt,omitempty"`
 	Pending  int    `json:"pending,omitempty"`
+	Used     int    `json:"starts_used,omitempty"`
 	Message  string `json:"message,omitempty"`
 }
 
@@ -50,6 +51,10 @@ func (req ThreadRequest) Preview(s *library.Store, l *policy.Ledger, now time.Ti
 			return p, library.Invalid
 		}
 		p.Pending = len(prior.Pending)
+		p.Used = prior.Starts
+		if p.Used != len(prior.Routes) || p.Used < 0 || p.Used < len(prior.Visited) || p.Used >= threadLimit(req.Mode == "recent") || req.Mode == "recent" && (p.Used == 0 || len(prior.Pending) > 12) {
+			return p, library.Denied
+		}
 		q.ID = prior.Pending[0].ID
 	}
 	switch req.Mode {
@@ -103,12 +108,12 @@ func (req ThreadRequest) Preview(s *library.Store, l *policy.Ledger, now time.Ti
 	p.Reason = window.Stop
 	p.Interval = window.Spacing
 	p.Bytes = window.Bytes
-	p.Starts = min(window.Starts, p.Ceiling)
+	p.Starts = min(window.Starts, p.Ceiling-p.Used)
 	if req.Continue && req.Mode == "recent" {
 		p.Starts = min(p.Starts, p.Pending)
 	}
 	if p.Starts < window.Starts {
-		p.Reason = "sample boundary"
+		p.Reason = "remaining context limit"
 	}
 	return p, nil
 }
@@ -132,6 +137,12 @@ func (req ThreadRequest) Read(ctx context.Context, st *library.Store, l *policy.
 	var prior Thread
 	if req.Continue {
 		c := prev.Context
+		prior.Routes = c.Routes
+		prior.Starts = c.Starts
+		prior.Parents = c.Parents
+		prior.Excluded = c.Excluded
+		prior.Removed = c.Removed
+		prior.Filtered = c.Filtered
 		prior.Visited = c.Visited
 		prior.Pending = c.Pending
 		prior.Omitted = c.Omitted
@@ -152,7 +163,7 @@ func (req ThreadRequest) Read(ctx context.Context, st *library.Store, l *policy.
 	limits.Attempts = min(again.Starts, plan.Starts)
 	g := Grant{Actor: "fixture", Project: "synthetic", Library: st.Library, Generation: "anonymous", Run: library.ID("run"), Start: start, Expiry: start.Add(time.Minute), Limits: limits, Manual: true}
 	result := b.Context(ctx, g, prior, req.Mode == "recent", "shade")
-	state := &library.ThreadState{Root: req.Root, Mode: req.Mode, Pending: result.Pending, Visited: result.Visited, Omitted: result.Omitted, From: result.Coverage.From, To: result.Coverage.To}
+	state := &library.ThreadState{Routes: result.Routes, Starts: result.Starts, Parents: result.Parents, Excluded: result.Excluded, Removed: result.Removed, Filtered: result.Filtered, Root: req.Root, Mode: req.Mode, Pending: result.Pending, Visited: result.Visited, Omitted: result.Omitted, From: result.Coverage.From, To: result.Coverage.To}
 	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, run: library.Run{Base: prev.ID, ID: g.Run, Created: start.UTC().Format(time.RFC3339), Mode: "context", Context: state}}
 	for _, c := range prev.Sources {
 		if c.Operation == "context" {
@@ -167,7 +178,7 @@ func (req ThreadRequest) Read(ctx context.Context, st *library.Store, l *policy.
 	}
 	x.run.Observations = slices.Clone(prev.Observations)
 	for _, h := range prev.Hits {
-		if slices.Contains(result.Removed, h.Native) && h.Lane == "discussion" {
+		if slices.Contains(result.Removed, h.Native) && (h.Source == "hn_search" || h.Source == "hn_official") {
 			continue
 		}
 		route := routeFor(h.Source)
@@ -186,12 +197,12 @@ func (req ThreadRequest) Read(ctx context.Context, st *library.Store, l *policy.
 	c.Connector = Version
 	c.Fingerprint = library.Digest(plan)
 	c.Request = plan.Path
-	c.Skipped = len(result.Pending) + result.Omitted
+	c.Skipped = len(result.Pending) + len(result.Excluded) + result.Omitted
 	c.Started = start.UTC().Format(time.RFC3339Nano)
 	c.Finished = now().UTC().Format(time.RFC3339Nano)
 	if req.Mode == "recent" {
 		c.Status = "partial"
-		c.Reason = fmt.Sprintf("recent sample only · %d omitted · no historic comments · index lag unknown", c.Skipped)
+		c.Reason += fmt.Sprintf(" · %d omitted · %d filtered locally · index lag unknown", c.Skipped, result.Filtered)
 	}
 	x.run.Sources = append(x.run.Sources, c)
 	return x.finish(question)

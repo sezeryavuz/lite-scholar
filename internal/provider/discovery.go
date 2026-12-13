@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
@@ -809,111 +808,4 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 	x.run.Hits = library.FuseRanked(rows)
 	x.run.Recipe = library.CandidateRecipe
 	return x.store.Freeze(q, x.run)
-}
-
-type Node = library.ThreadNode
-type Thread struct {
-	Omitted  int
-	Removed  []string
-	Coverage library.Coverage
-	Items    []Record
-	Pending  []Node
-	Visited  map[string]bool
-}
-
-func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool, terms string) Thread {
-	x := prior
-	if x.Visited == nil {
-		x.Visited = map[string]bool{}
-	}
-	c := library.Coverage{Source: "hn_official", Status: "ok", From: prior.Coverage.From, To: prior.Coverage.To}
-	if recent {
-		c.Reason = "recent sample only · no historic comments"
-	}
-	if recent && len(x.Pending) == 0 {
-		t := mustTemplate(Query{Provider: "hn_official", Op: "recent"})
-		v := b.Call(ctx, grant(t, g), t)
-		c = v.Coverage
-		c.Reason = "recent sample only · no historic comments"
-		if c.Status != "ok" {
-			x.Coverage = c
-			return x
-		}
-		for i, item := range v.Page.Items {
-			if i < 12 {
-				x.Pending = append(x.Pending, Node{ID: item.ID, Depth: 0})
-			} else {
-				x.Omitted++
-			}
-		}
-	}
-	for len(x.Pending) > 0 {
-		n := x.Pending[0]
-		if x.Visited[n.ID] {
-			x.Pending = x.Pending[1:]
-			continue
-		}
-		if n.Depth > 4 {
-			c.Frontier = append(c.Frontier, n.ID)
-			x.Pending = x.Pending[1:]
-			continue
-		}
-		t, e := Translate(Query{Provider: "hn_official", Op: "item", ID: n.ID})
-		if e != nil {
-			c.Status = "invalid"
-			break
-		}
-		v := b.Call(ctx, grant(t, g), t)
-		c.Receipts = append(c.Receipts, v.Receipts...)
-		c.Shared = c.Shared || v.Coverage.Shared
-		c.Attempts += v.Coverage.Attempts
-		c.Bytes += v.Coverage.Bytes
-		if len(v.Page.Items) != 1 {
-			c.Status = "partial"
-			c.Reason += " " + v.Coverage.Reason
-			break
-		}
-		item := v.Page.Items[0]
-		x.Visited[n.ID] = true
-		x.Pending = x.Pending[1:]
-		if item.Status == "deleted" || item.Status == "absent" {
-			c.Status = "partial"
-			x.Removed = append(x.Removed, item.ID)
-			c.Reason += " removed item"
-			continue
-		}
-		if c.From == "" || item.Date < c.From {
-			c.From = item.Date
-		}
-		if item.Date > c.To {
-			c.To = item.Date
-		}
-		if !recent || item.Type == "story" && strings.Contains(strings.ToLower(item.Title+" "+item.External), strings.ToLower(terms)) {
-			x.Items = append(x.Items, item)
-		}
-		if !recent {
-			if item.Parent != "" {
-				x.Pending = append(x.Pending, Node{ID: item.Parent, Depth: n.Depth + 1})
-			}
-			for i, child := range item.Kids {
-				if i >= 100 || len(x.Pending) >= 256 {
-					x.Omitted += len(item.Kids) - i
-					break
-				}
-				x.Pending = append(x.Pending, Node{ID: child, Depth: n.Depth + 1})
-			}
-		}
-	}
-	for _, n := range x.Pending {
-		if !x.Visited[n.ID] {
-			c.Frontier = append(c.Frontier, n.ID)
-		}
-	}
-	if len(c.Frontier) > 0 || x.Omitted > 0 {
-		c.Status = "partial"
-		c.Reason += fmt.Sprintf(" · %d unvisited", len(c.Frontier)+x.Omitted)
-	}
-	c.Observed = len(x.Items)
-	x.Coverage = c
-	return x
 }

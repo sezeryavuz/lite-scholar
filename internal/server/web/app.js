@@ -242,13 +242,24 @@ async function openRun(id,target){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
-    ...run.sources.map(c=>el('p',[c.source,c.status,c.source==='oai_demo'?c.operation:'',quantity(c.observed||0,'observation'),c.omitted?c.omitted+' omitted locally':'',removedListings(c),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.provider_translation?'Provider translation · '+c.provider_translation:'',c.selected_ids?.length?'Selected IDs · '+c.selected_ids.join(', '):'',c.request].filter(Boolean).join(' · '))),
+    ...run.sources.map(c=>el('p',[c.source,c.status,c.source==='oai_demo'?c.operation:'',quantity(c.observed||0,'observation'),c.omitted?c.omitted+' omitted locally':'',removedListings(c),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+(c.operation==='context'?' unvisited or unverified':' pending'):'',c.translation_loss,c.provider_translation?'Provider translation · '+c.provider_translation:'',c.selected_ids?.length?'Selected IDs · '+c.selected_ids.join(', '):'',c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()
     if(run.context?.pending?.length)actions.append(button('Resume missing context',()=>threadPreview(run.context.mode,run.context.root||'',true)))
     else actions.append(button('Preview recent HN sample',()=>threadPreview('recent')))
-    if(run.context)actions.append(el('p',Object.keys(run.context.visited||{}).length+' visited · '+(run.context.pending?.length||0)+' pending · '+(run.context.from||'unknown')+' to '+(run.context.to||'unknown')))
+    if(run.context){
+      const t=run.context
+      const count=t.starts??'unrecorded'
+      actions.append(el('p',Object.keys(t.visited||{}).length+' visited · '+(t.pending?.length||0)+' pending · '+count+' starts · '+(t.from||'unknown')+' to '+(t.to||'unknown')))
+      const info=detail('Context requests and gaps',
+        el('p',(t.filtered||0)+' filtered locally · '+(t.omitted||0)+' outside the sample or ID list limit'),
+        el('p','Resumable IDs · '+(t.pending?.map(n=>n.id).join(', ')||'none')),
+        el('p','Outside limits or unconfirmed · '+(t.excluded?.join(', ')||'none')),
+        el('p','Removed or absent · '+(t.removed?.join(', ')||'none')))
+      for(const [i,route] of (t.routes||[]).entries())info.append(el('p',(i+1)+' · '+route))
+      actions.append(info)
+    }
     $('coverage').append(actions)
   }
   const seeds=hits.filter(h=>['openalex','crossref'].includes(h.source)&&h.lane==='research')
@@ -1127,21 +1138,40 @@ async function threadPreview(mode,root='',resume=false) {
   const p=v.plan
   const runButton=button('Confirm simulated reads',async()=>{
     const stop=new AbortController()
-    panel('Context',el('h2','Reading the synthetic thread'),el('p','Paced requests may take up to a minute. Unfinished IDs are kept for a separate continuation.'),
-      button('Stop reads',()=>stop.abort()))
+    const dialog=$('modal'),ticket=navigation
+    const progress=el('p','Paced requests may take up to a minute. Only the pending IDs can resume within the remaining context limit.')
+    const cancel=()=>stop.abort()
+    const active=()=>dialog.open&&progress.isConnected
+    const halt=button('Stop reads',cancel)
+    panel('Context',el('h2','Reading the synthetic thread'),progress,halt)
+    dialog.addEventListener('close',cancel,{once:true})
+    let saved=false
     try {
       const x=await request('context',{request:input,confirm:v.digest},'POST',stop.signal)
-      $('modal').close()
-      await openQuestion(await request('searches/'+x.question),x.run)
+      if(!active()||stop.signal.aborted)return
+      saved=true
+      halt.disabled=true
+      progress.textContent='Context saved. Opening results…'
+      const q=await request('searches/'+x.question)
+      if(!active()||navigation!==ticket)return
+      await openQuestion(q,x.run)
+      if(active()&&run?.id===x.run)await dismissPanel()
     }catch(e){
-      if(e.name!=='AbortError')throw e
+      if(!active())return
+      if(e.name!=='AbortError'){
+        halt.disabled=true
+        progress.textContent=saved?'Context saved. Reopen the question from Library.':'Context unavailable. Check the latest saved run before another attempt.'
+        throw e
+      }
       panel('Context',el('h2','Cancellation requested'),el('p','Reopen the saved question to inspect partial progress. No automatic retry.'))
+    }finally{
+      dialog.removeEventListener('close',cancel)
     }
   },true)
   runButton.disabled=!p.starts
   panel('Context preview',el('h2',mode==='recent'?'Recent sample only':'Thread '+root),
     el('p',p.message),el('code',p.host+p.path),
-    el('p','At most '+p.starts+' starts in the next minute, including a list or root. Structural limit '+p.structural_limit+'. '+p.spacing_ms+' ms between starts. Five seconds reserved for the last response.'),
+    el('p','At most '+p.starts+' starts in the next minute, including a list or root. Already used '+(p.starts_used||0)+' of '+p.structural_limit+'. '+p.spacing_ms+' ms between starts. Five seconds reserved for the last response.'),
     el('p',p.remaining_attempts+' attempts and '+p.remaining_bytes+' decoded bytes left today. Reset '+p.reset+'.'),
     el('p',(p.earliest?'Next opportunity '+p.earliest+' · ':'')+'Stop rule · '+p.stop+' · '+p.bytes_per_attempt+' bytes per attempt.'),
     el('p','Shared installation balance · no external request or payable charge. Only a new confirmation resumes missing context.'),runButton)

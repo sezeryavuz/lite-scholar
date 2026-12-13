@@ -403,8 +403,13 @@ async function main(){
       await page.getByText(/^[0-9]+ visited · [0-9]+ pending/).waitFor()
       await shot('frontier')
       await click('Resume missing context')
+      await page.getByText(/Already used [1-9][0-9]? of 16/).waitFor()
       await click('Confirm simulated reads')
       await page.getByText(/^16 visited · 0 pending/).waitFor({timeout:42000})
+      await page.getByText(/16 visited · 0 pending · 16 starts/).waitFor()
+      await page.getByText('Context requests and gaps').click()
+      await page.getByText(/^16 · https:.*\/item\/716\.json$/).waitFor()
+      await page.getByText('Resumable IDs · none').waitFor()
       console.log('Paced thread continuation passed')
     }
     assert.equal(external,0)

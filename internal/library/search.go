@@ -105,17 +105,25 @@ type Coverage struct {
 	Checkpoint string   `json:"checkpoint,omitempty"`
 }
 type ThreadNode struct {
-	ID    string `json:"id"`
-	Depth int    `json:"depth"`
+	Parent string `json:"expected_parent,omitempty"`
+	Child  string `json:"expected_child,omitempty"`
+	ID     string `json:"id"`
+	Depth  int    `json:"depth"`
 }
 type ThreadState struct {
-	Mode    string          `json:"mode"`
-	Root    string          `json:"root,omitempty"`
-	Visited map[string]bool `json:"visited,omitempty"`
-	Pending []ThreadNode    `json:"pending,omitempty"`
-	Omitted int             `json:"omitted,omitempty"`
-	From    string          `json:"from,omitempty"`
-	To      string          `json:"to,omitempty"`
+	Routes   []string          `json:"routes,omitempty"`
+	Starts   int               `json:"starts,omitempty"`
+	Filtered int               `json:"filtered,omitempty"`
+	Parents  map[string]string `json:"parents,omitempty"`
+	Excluded []string          `json:"excluded,omitempty"`
+	Removed  []string          `json:"removed,omitempty"`
+	Mode     string            `json:"mode"`
+	Root     string            `json:"root,omitempty"`
+	Visited  map[string]bool   `json:"visited,omitempty"`
+	Pending  []ThreadNode      `json:"pending,omitempty"`
+	Omitted  int               `json:"omitted,omitempty"`
+	From     string            `json:"from,omitempty"`
+	To       string            `json:"to,omitempty"`
 }
 
 // ManualWindow records the maximum approved depth for the large search

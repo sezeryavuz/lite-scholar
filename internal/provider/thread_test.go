@@ -33,7 +33,7 @@ func TestThreadRestartAndDailyBalance(t *testing.T) {
 				t.Fatal(e, partial.Status)
 			}
 			during, _ := l.Status()
-			if during.Used.Attempts-base.Used.Attempts != 12 {
+			if partial.Context.Starts != 12 || len(partial.Context.Routes) != 12 || during.Used.Attempts-base.Used.Attempts != 12 {
 				t.Fatal("wrong number of starts", during.Used)
 			}
 			path := st.Root
@@ -54,9 +54,15 @@ func TestThreadRestartAndDailyBalance(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
+			if view.Used != 12 || view.Starts != map[string]int{"recent": 1, "thread": 4}[mode] {
+				t.Error("unbounded continuation preview", view.Used, view.Starts)
+			}
 			final, e := req.Read(t.Context(), st, l, view, c.now, c.advance)
 			if e != nil || len(final.Context.Pending) > 0 {
 				t.Fatal("resume", e)
+			}
+			if final.Context.Starts != len(final.Context.Routes) || len(final.Context.Routes) != view.Ceiling {
+				t.Fatal("missing request chain")
 			}
 			after, _ := l.Status()
 			if mode == "thread" {
