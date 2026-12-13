@@ -1,0 +1,46 @@
+# Security and rights review · version 1
+
+## Boundary
+
+Use a clean inspected revision, the [public dependency inventory](licensing.md), local generated records and one new private directory per exercise. Never import an unknown database, production backup, real credential or third-party document into a development build. The only permitted outputs of this review are disposable test data and a private report. With a separate implementation assignment, change the narrow failing component and regression test. This procedure grants no publishing, account or network access.
+
+| Asset | Boundary and checks | Residual risk |
+|---|---|---|
+| Local research | Loopback by default, expected host and origin, one-time sign-in, SameSite HttpOnly session, CSRF header and scoped projections | The operating account and machine administrator can inspect process memory, terminal output, files and backups. Local SQLite and exports have no built-in at-rest encryption. Use protected storage, encrypted backups and a private browser profile. |
+| Reader access | Check the actor, library, scope, selected run, role and expiry again on use. Test field projection separately from the status code. End sessions, revoke actors and retire obsolete schedules. | Another person with browser, operating system or backup access may still read a copy. Review previous exports after withdrawals. |
+| Provider settings | Owner-only with recent authentication. Empty by default. No remote transport or independent persistence key. Only disposable simulated bindings can be created. | A server operator could inspect request bodies and memory. No assurance of complete memory erasure, control over browser extensions, swap or operating system crash collection. Never submit real keys or contact details. |
+| Untrusted documents | Inspect the pinned [reader](../helpers/pdf/main.c), its [containment](../helpers/pdf/isolation.h) and the [coordinator](../internal/document/pdf.go). Restrict file size, pages, output, time, memory and active helpers. Use pipes and a minimal environment. | A successful canary bounds the exercised path on that host. Native code and linked components still require review, updates and independent tests. Reject a platform if containment fails. |
+| Untrusted metadata | Closed [templates](../internal/provider/registry.go), authored response transport, bounded parsing, no executable markup, inert links, no third-party browser assets. | No live provider client has been approved. Remote DNS validation, TLS, shared upstream policy and production logging are unverified. |
+| Replay and recovery | Compare trusted digests, rights, withdrawals, operator ceilings, reservation history and reader versions. Only restore a separately authenticated backup into a new directory. | A matching hash alone cannot establish authorship, permission, truth or confidentiality. Never trust a checksum that arrived only with an untrusted file. |
+
+Read the [client boundary](api.md), [source guide](sources.md), [storage rules](storage.md), [recovery procedure](migrations.md) and [private hosting prerequisites](hosting.md). Disable telemetry, crash uploads and request capture in the test environment. Keep credentials out of command arguments, environment reports, URLs, clipboard logs, images, browser storage, Git and CI. Do not paste raw traces into public issues.
+
+## Exercise in isolation
+
+Prepare the locked [development dependencies](maintenance.md#implement-a-change) first. Require the native helper. Allow 15 minutes for the following exercise. Run longer storage, workload and restore drills separately. A trusted operator can repeat the [denied-egress container exercise](hosting.md#rehearse-on-an-isolated-workstation) in a clean Linux environment.
+
+```sh
+export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off REQUIRE_PDF=1
+probe=$(bin/lite-pdf check </dev/null)
+test "$probe" = "PDFium containment active"
+go test -race -count=1 -timeout 10m ./internal/document ./internal/policy ./internal/server
+go test -count=1 -timeout 10m ./internal/library ./internal/provider -run 'Test(Withdraw|Emergency|Untrusted|Adverse|Faults|Coalesce|EachProfile|RecheckConsent|ExpiredPolicy|PerOperation|MismatchedResponse|VersionBinding|RateHint|CreditHeader|PriceDrift|NoForwarded)'
+python3 -B scripts/client.py
+npm test
+python3 -B scripts/recovery.py
+python3 -B scripts/audit.py --history
+```
+
+1. **Admission.** Try an omitted origin on a cookie write, a different host, expired or wrong-library access, a stale review, a concurrent identical write and the same key with a different body. Check 401, 403, 409 and denied projections. A client with an immutable snapshot must receive no private adjacent records, unrelated questions, open-ended network operation or credentials. Test termination during upload and pacing.
+2. **Provider lifecycle.** Open settings and measure zero provider calls. The [browser cases](../scripts/credentials.cjs) generate disposable synthetic values, preview a single test, rotate, disconnect and inspect browser state and outgoing requests. Values have a 15-minute session limit. A confirmed probe can use one attempt, at most 64 KiB, no retry and no payable units. An old handle cannot authorize a new test. Revoking an upstream account would be a separate action. A disconnect cannot recall a dispatched request.
+3. **Files and feeds.** The native [boundary test](../internal/document/safety_test.go) places a readable synthetic sibling beside the probe. It requires the helper to receive a permission error. Confirm no temporary write, network access, oversized page, attachment, invalid selector or truncated file succeeds. Compare the 200 and 201 page cases. Check that failed parsing produces no verified evidence. In [adapter tests](../internal/provider/boundary_test.go), check wrong schemas, redirects, denial, timeout, compression, changed IDs and missing pages. A response cannot expand the destination list.
+4. **Rights.** For each fictional source record the allowed actions by field and by edition, license evidence, expiry, attribution, storage partition and fallback. Inspect a denied passage, a retained edition and a later withdrawal. Test shared blobs, saved warnings and a restored older backup. Document which fields are absent from each export. A correction, changed file or different edition needs a new evidence check.
+5. **Leak review.** Review every revision and removed file in the proposed range, metadata, archives, images, generated schemas, dependency locks, diagnostics and workflow outputs. The offline scanner includes synthetic negative controls. It cannot recognize every secret or confidential fact. Check human-readable material and screenshots separately. Do not print suspected matches.
+
+Stop the affected path immediately on unexpected access, external traffic, unredacted data, an admission bypass, a reusable expired handle, an unbounded wait or unclear rights. Do not weaken a sandbox or retry a charge to improve a score. Preserve only permitted evidence privately and use the [incident policy](../SECURITY.md). Record the code revision, tested native platform, component versions, case identifiers, scope and duration, expected versus observed status, residual risk, containment and independent recheck. Never claim a review that has not occurred.
+
+## Before any live implementation
+
+Require separate authorization and direct review of provider eligibility, costs, licenses and tenant isolation. A production design must verify the allowed origin and connected address, reject local and metadata destinations, forbid automatic redirects and ambient proxy settings, bind credentials only to the approved final hop and suppress sensitive request material before logging. It must demonstrate a separate key boundary before permitting persistence. Prevent reuse after reset, restore, revocation and replacement. Keep the entire path disabled while any condition is unresolved.
+
+Compare the design with the OWASP guidance on [outbound request restrictions](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) and [file handling](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html), [SQLite security guidance](https://www.sqlite.org/security.html) and [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use). Recheck these references for the actual environment and review date.

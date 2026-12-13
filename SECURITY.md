@@ -9,7 +9,7 @@ path before inviting reports. This file confers no access.
 
 Once a path is verified, use it to share the affected commit, platform,
 impact, minimum synthetic example and mitigations. Proposed maintainer targets
-are acknowledgment within three working days, an initial severity and scope
+are acknowledgment within two working days, an initial severity and scope
 assessment within seven and weekly private updates until coordinated resolution.
 There are no supported releases yet. A future release must state its security
 window and recovery path.
