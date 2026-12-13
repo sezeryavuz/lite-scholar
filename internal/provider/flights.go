@@ -163,6 +163,7 @@ func (r Response) clone() Response {
 	r.Page.Items = slices.Clone(r.Page.Items)
 	for i := range r.Page.Items {
 		x := &r.Page.Items[i]
+		x.Deposit = x.Deposit.clone()
 		x.Life = copyValue(x.Life)
 		x.Index = copyValue(x.Index)
 		x.Citation = copyValue(x.Citation)

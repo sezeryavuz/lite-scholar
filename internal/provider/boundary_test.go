@@ -49,9 +49,9 @@ func emptyCollection(tm Template) string {
 	case "trdizin":
 		return `{"items":[],"page":1,"total":0}`
 	case "datacite":
-		return `{"data":[]}`
+		return `{"data":[],"meta":{"total":0,"page":1,"totalPages":0}}`
 	case "zenodo":
-		return `{"hits":{"hits":[]}}`
+		return `{"hits":{"hits":[],"total":0}}`
 	case "europepmc":
 		return `{"hitCount":0,"resultList":{"result":[]}}`
 	case "openml":

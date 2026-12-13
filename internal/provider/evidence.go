@@ -85,12 +85,14 @@ func review(p Profile) ReviewNotes {
 		source("Turkish journals", "Turkish and English", "publication query by language, year or type with relevance order, page and limit, or one DOI",
 			"https://trdizin.gov.tr/kullanim-sartlari.html")
 	case "datacite":
-		source("research data", "multilingual", "metadata query, updated order and DOI lookup",
+		source("research data", "multilingual", "Findable DOI, resource type, publication year or update range, numbered pages or cursor",
+			"https://support.datacite.org/docs/queries",
 			"https://support.datacite.org/docs/api", "https://support.datacite.org/docs/api-queries",
 			"https://support.datacite.org/docs/connecting-to-works", "https://support.datacite.org/docs/pagination",
 			"https://support.datacite.org/docs/harvesting-datacite-doi-metadata")
 	case "zenodo":
-		source("archive metadata", "multilingual", "all record versions or numeric record ID",
+		source("archive metadata", "multilingual", "all published versions by day or update range, or a single numeric record ID",
+			"https://help.zenodo.org/guides/search/",
 			"https://about.zenodo.org/policies/", "https://about.zenodo.org/terms/")
 	case "europepmc":
 		source("biomedicine", "multilingual with English indexing", "TITLE and ABSTRACT fields, lite results by publication or index date, opaque cursor",

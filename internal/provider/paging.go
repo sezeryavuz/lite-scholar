@@ -79,14 +79,27 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 				return library.Conflict
 			}
 		}
-		// Never retain or follow links.next, even on an expected host.
-		if dict(m["links"])["next"] != nil {
+		raw := dict(m["links"])["next"]
+		if q.Cursor != "" {
+			p.Next = ""
+			if raw != nil {
+				cursor, e := dataCiteCursor(q, str(raw))
+				if e != nil {
+					return e
+				}
+				p.Next = cursor
+			}
+			if p.Total != nil && (*p.Total > (q.Page+1)*pageSize(q)) != (p.Next != "") {
+				p.Status, p.Warning = "partial", "paging references disagree"
+			}
+		} else if raw != nil {
+			// A URL cannot change a numbered query. Rebuild a fresh page.
 			if p.Total != nil && p.Next == "" {
 				p.Status, p.Warning = "partial", "paging references disagree"
 			}
 			p.Next = next
 		}
-		if p.Total == nil && p.Next == "" && full {
+		if p.Total == nil {
 			p.Status, p.Warning = "partial", "missing page metadata"
 		}
 	case "zenodo":
@@ -99,8 +112,15 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 				}
 				raw = item["value"]
 			}
-			return numbered(p, q, raw)
+			if e := numbered(p, q, raw); e != nil {
+				return e
+			}
+			if dict(m["links"])["next"] != nil && p.Next == "" {
+				p.Status, p.Warning = "partial", "paging references disagree"
+			}
+			return nil
 		}
+		p.Status, p.Warning = "partial", "missing page metadata"
 		if full || dict(m["links"])["next"] != nil {
 			p.Next = next
 		}

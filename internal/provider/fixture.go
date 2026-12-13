@@ -168,10 +168,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				}
 			}
 		case "zenodo.org":
-			body = `{"id":321,"doi":"10.0000/plot-dataset","metadata":{"title":"Shade canopy measurements","publication_date":"2026-12-07","access_right":"open","version":"2"}}`
-			if path == "/api/records" {
-				body = `{"hits":{"total":1,"hits":[` + body + `]}}`
-			}
+			body = zenodoFixture(path, f.Refresh, r.URL.Query().Get("q"))
 		case "www.ebi.ac.uk":
 			body = literatureFixture(r.URL.Query().Get("query"), f.Refresh)
 		case "api.unpaywall.org":
@@ -209,10 +206,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "api.openaire.eu":
 			body = `{"header":{"numFound":1,"page":1,"pageSize":50},"results":[{"id":"ex16","type":"publication","pids":[{"scheme":"doi","value":"10.0000/outdoor-16"}],"mainTitle":"Outdoor shade measurements","publicationDate":"2026-06-01"}]}`
 		case "api.datacite.org":
-			body = `{"meta":{"total":1,"totalPages":1,"page":1},"data":[{"id":"10.0000/sensor.2","attributes":{"doi":"10.0000/sensor.2","titles":[{"title":"Noon sensor readings"}],"version":"2","publicationYear":2026,"url":"https://example.org/sensor"}}]}`
-			if path != "/dois" {
-				body = strings.Replace(strings.Replace(body, `"data":[`, `"data":`, 1), `}]}`, `}}`, 1)
-			}
+			body = dataCiteFixture(path, f.Refresh, r.URL.Query().Get("query"))
 		default:
 			code = 503
 		}

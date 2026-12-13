@@ -67,7 +67,7 @@ func sourceRole(p Profile) (lane, purpose, paging string) {
 	case "europepmc":
 		return "research", "Life sciences and preprints", "cursor"
 	case "datacite":
-		return "research", "Registered datasets and other research outputs", "numbered pages"
+		return "research", "Findable datasets and other research outputs", "numbered pages or bounded cursor"
 	case "zenodo":
 		return "research", "Deposited datasets and software", "numbered pages"
 	case "openaire":
@@ -180,7 +180,7 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 				return
 			}
 			q.Language = v.Language
-			boolean := p.ID == "openalex" || p.ID == "arxiv" || p.ID == "pubmed" || p.ID == "europepmc"
+			boolean := p.ID == "openalex" || p.ID == "arxiv" || p.ID == "pubmed" || p.ID == "europepmc" || p.ID == "datacite" || p.ID == "zenodo"
 			q.Terms = v.Abstract(boolean)
 			if p.ID == "arxiv" {
 				q.Tag = map[string]string{"title": "ti", "abstract": "abs", "author": "au"}[v.Field]
@@ -197,6 +197,24 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 				if s.PublicationDays {
 					q.Clock = "publication"
 					shape.Date = "first publication · reported days"
+				}
+			} else if p.ID == "datacite" || p.ID == "zenodo" {
+				if v.Field == "title" {
+					field := "titles.title"
+					if p.ID == "zenodo" {
+						field = "title"
+					}
+					q.Terms = field + ":(" + q.Terms + ")"
+					shape.Query = q.Terms
+				} else if v.Field != "" {
+					shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · broader metadata fields")
+				}
+				if s.PublicationDays {
+					q.Clock = "publication"
+					shape.Date = "publication · inclusive days"
+					if p.ID == "datacite" {
+						shape.Date = "publication · inclusive years"
+					}
 				}
 			} else if v.Field != "" && q.Tag == "" {
 				shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · broader provider field")

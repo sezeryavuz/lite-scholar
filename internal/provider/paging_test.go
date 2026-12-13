@@ -32,9 +32,11 @@ func pageCase(t *testing.T, q Query) []byte {
 			fmt.Fprintf(&xml, `<entry><id>https://arxiv.org/abs/2601.%05dv1</id><title>Shade</title><published>2026-01-01T00:00:00Z</published><updated>2026-01-01T00:00:00Z</updated><author><name>Example</name></author></entry>`, id)
 		case "datacite":
 			row["id"] = doi
-			row["attributes"] = obj{"doi": doi, "titles": []any{obj{"title": "Noon"}}}
+			row["type"] = "dois"
+			row["attributes"] = obj{"doi": doi, "types": obj{"resourceTypeGeneral": "Dataset"}, "state": "findable", "publicationYear": 2026, "titles": []any{obj{"title": "Noon"}}}
 		case "zenodo":
-			row["metadata"] = obj{"access_right": "open", "title": "Shade"}
+			row["status"] = "published"
+			row["metadata"] = obj{"resource_type": obj{"type": "dataset"}, "publication_date": "2026-02-14", "access_right": "open", "title": "Shade"}
 		case "trdizin":
 			row["year"] = 2026
 		case "pubmed":

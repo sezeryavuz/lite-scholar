@@ -20,11 +20,11 @@ const Version = "connector/1.0"
 
 func mapper(id string) string {
 	switch id {
-	case "arxiv":
+	case "arxiv", "datacite":
 		return id + "/4"
-	case "datacite", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack", "openml", "openaire", "zenodo":
+	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack", "openml", "openaire":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -117,6 +117,8 @@ func supportsClock(q Query) bool {
 		return q.Op == "search" && (q.Clock == "publication" || q.Clock == "older")
 	case "hn_search":
 		return q.Op == "newest" && q.Clock == "creation"
+	case "datacite", "zenodo":
+		return q.Op == "search" && (q.Clock == "updated" || q.Clock == "publication")
 	case "europepmc":
 		return q.Op == "search" && (q.Clock == "first_index" || q.Clock == "publication")
 	case "pubmed":
@@ -153,7 +155,7 @@ func Translate(q Query) (Template, error) {
 		return t, library.Denied
 	}
 	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || p.ID == "doaj" && q.Op == "pages"
-	if q.Cursor != "" && (!cursorRoute || !safeToken(q.Cursor)) || q.Page > 0 && cursorRoute && q.Cursor == "" {
+	if q.Cursor != "" && (!cursorRoute && p.ID != "datacite" || !safeToken(q.Cursor)) || q.Page > 0 && cursorRoute && q.Cursor == "" {
 		return t, library.Invalid
 	}
 	if q.Page > 0 && (q.Op == "resolve" || q.Op == "locate" || q.Op == "jats" || q.Op == "pdf" || q.Op == "item" || q.Op == "recent") {
@@ -303,28 +305,12 @@ func Translate(q Query) (Template, error) {
 			return t, e
 		}
 	case "datacite":
-		if q.Op == "resolve" {
-			if library.DOI(id) == "" {
-				return t, library.Invalid
-			}
-			t.Path += "/" + library.DOI(id)
-		} else {
-			put("query", q.Terms)
-			put("sort", "-updated")
-			put("page[size]", "50")
-			put("page[number]", page)
+		if e := dataCiteRequest(&t); e != nil {
+			return t, e
 		}
 	case "zenodo":
-		if q.Op == "resolve" {
-			if !number.MatchString(id) {
-				return t, library.Invalid
-			}
-			t.Path += "/" + id
-		} else {
-			put("q", q.Terms)
-			put("all_versions", "true")
-			put("size", "25")
-			put("page", page)
+		if e := zenodoRequest(&t); e != nil {
+			return t, e
 		}
 	case "europepmc":
 		if e := literatureRequest(&t); e != nil {

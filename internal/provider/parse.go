@@ -14,6 +14,7 @@ import (
 )
 
 type Record struct {
+	Deposit                                                                                         *Deposit       `json:"deposit,omitempty"`
 	Life                                                                                            *LifeIndex     `json:"life_index,omitempty"`
 	Index                                                                                           *NationalIndex `json:"national_index,omitempty"`
 	Citation                                                                                        *Citation      `json:"citation,omitempty"`
@@ -116,10 +117,10 @@ func Parse(t Template, b []byte) (Page, error) {
 			r.Link = ""
 		}
 		when := r.Date
-		if t.Query.Clock == "index" || t.Query.Clock == "datestamp" {
+		if t.Query.Clock == "index" || t.Query.Clock == "updated" || t.Query.Clock == "datestamp" {
 			when = r.Updated
 		}
-		if t.Query.Clock != "" && t.Query.Provider != "pubmed" && t.Query.Provider != "europepmc" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
+		if t.Query.Clock != "" && !(t.Query.Provider == "datacite" && t.Query.Clock == "publication") && t.Query.Provider != "pubmed" && t.Query.Provider != "europepmc" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
 			return Page{}, library.Invalid
 		}
 		if seen[r.ID] {
@@ -372,25 +373,15 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			if !ok || r.ID+"."+r.Version != q.ID || r.License == "" {
 				return p, library.Denied
 			}
-		case "datacite":
-			d := dict(a["attributes"])
-			r.DOI = str(d["doi"])
-			r.Title = str(dict(first(d["titles"]))["title"])
-			r.Date = str(d["publicationYear"])
-			r.Version = str(d["version"])
-			r.Type = "dataset"
-			r.Link = str(d["url"])
-			for _, x := range arr(d["relatedIdentifiers"]) {
-				r.Related = append(r.Related, str(dict(x)["relationType"])+":"+str(dict(x)["relatedIdentifier"]))
+		case "datacite", "zenodo":
+			var e error
+			if q.Provider == "datacite" {
+				r, e = dataCiteRecord(q, a)
+			} else {
+				r, e = zenodoRecord(q, a)
 			}
-		case "zenodo":
-			d := dict(a["metadata"])
-			r.Title = str(d["title"])
-			r.Version = str(d["version"])
-			r.Date = str(d["publication_date"])
-			r.Type = "dataset"
-			if d["access_right"] != "open" {
-				return p, library.Denied
+			if e != nil {
+				return Page{}, e
 			}
 		case "opencitations":
 			r.ID = str(a["oci"])
