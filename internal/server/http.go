@@ -311,11 +311,33 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 412, "stale_revision")
 		return
 	}
+	if s.Store.Profile.Saved > 0 {
+		growth := int64(len(b)*3 + 65536)
+		if path == "/v1/simulations" {
+			growth += 32 * library.MiB
+		}
+		if strings.HasSuffix(path, "/runs") {
+			growth += 8 * library.MiB
+		}
+		if path == "/v1/imports" {
+			growth = library.MiB
+		}
+		release, err := s.Store.Reserve(library.Growth{Saved: growth, Journal: min(128*library.MiB, growth+library.MiB)})
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		defer release()
+	}
 	if _, e = db.Exec("insert or replace into receipt values(?,?,?,?,?,?,0,null)", append(args, digest, now.Add(24*time.Hour).Unix())...); e != nil {
 		fail(w, 503, "receipt")
 		return
 	}
+	started := time.Now()
 	status, res := s.post(r, p, b)
+	if s.Store.Profile.Saved > 0 {
+		_ = s.Store.Diagnostic(status, time.Since(started))
+	}
 	// Only opaque result identifiers and safe status codes survive a retry.
 	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(res)}, args...)...); e != nil {
 		fail(w, 503, "receipt")
@@ -332,4 +354,23 @@ func (s *Server) cursor(id string, offset int) string {
 	mac := hmac.New(sha256.New, s.signing)
 	mac.Write([]byte(s.Store.Library + "|" + id + "|" + v))
 	return v + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// Maintain only expires local state. It has no provider or scheduling authority.
+func (s *Server) Maintain() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k, p := range s.sessions {
+		if !p.Expiry.After(s.Store.Now()) {
+			p.erase()
+			delete(s.sessions, k)
+		} else {
+			p.bound(s.Store.Now())
+		}
+	}
+	if p, e := s.Store.Clean(""); e == nil && len(p.Items) > 0 {
+		_, _ = s.Store.Clean(p.Digest)
+	}
+	_ = s.Store.Expire()
+	_, _ = s.Store.DB.Exec("delete from receipt where expires<=?", s.Store.Now().Unix())
 }

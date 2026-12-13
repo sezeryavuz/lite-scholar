@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -42,15 +43,55 @@ func run() error {
 	root := flags.String("data", filepath.Join(home, ".lite-scholar"), "private data directory")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
+	host := flags.Bool("hosted", false, "require verified volume and runtime authentication")
+	fresh := flags.Bool("init-hosted", false, "initialize a new hosted volume once")
+	volume := flags.String("volume-id", "", "expected non-secret mount marker")
+	site := flags.String("origin", "", "exact trusted HTTPS origin")
+	dest := flags.String("destination", "", "fresh offline backup destination")
+	source := flags.String("source", "", "trusted backup directory")
+	digest := flags.String("digest", "", "independently stored inventory SHA-256")
+	denied := flags.String("revoked", "", "comma-separated later deletion IDs")
 	if len(os.Args) > 2 {
 		if e = flags.Parse(os.Args[2:]); e != nil {
 			return e
 		}
 	}
-	if cmd != "serve" && cmd != "example" && cmd != "check" {
-		return fmt.Errorf("use serve, example or check")
+	if cmd == "restore" {
+		var revocations []string
+		if *denied != "" {
+			revocations = strings.Split(*denied, ",")
+		}
+		return library.Restore(*source, *root, *digest, revocations)
 	}
-	st, e := library.Open(*root, false)
+	if cmd != "backup" && cmd != "serve" && cmd != "example" && cmd != "check" {
+		return fmt.Errorf("use serve, example, check, backup or restore")
+	}
+	address := fmt.Sprintf("127.0.0.1:%d", *port)
+	bootstrap := ""
+	if *host {
+		address, e = hosted(*root, *volume, *site, *fresh)
+		if e != nil {
+			return e
+		}
+		if cmd == "serve" {
+			bootstrap, e = loginCode()
+			if e != nil {
+				return e
+			}
+		}
+	} else if *fresh || *site != "" || *volume != "" {
+		return fmt.Errorf("hosted flags require --hosted")
+	}
+	_, before := os.Stat(filepath.Join(*root, "library.sqlite"))
+	if before == nil {
+		if _, err := os.Stat(filepath.Join(*root, "admission.sqlite")); err != nil {
+			return fmt.Errorf("admission history missing, restore required")
+		}
+	}
+	if (cmd == "backup" || cmd == "check") && before != nil {
+		return fmt.Errorf("library missing")
+	}
+	st, e := library.Open(*root, *host)
 	if e != nil {
 		return e
 	}
@@ -60,6 +101,29 @@ func run() error {
 		return e
 	}
 	defer l.Close()
+	if e = reconcile(st.Root, l); e != nil {
+		return e
+	}
+	if e = st.Expire(); e != nil {
+		return e
+	}
+	if *host && st.Profile.Version != "hosted-small/1" {
+		return fmt.Errorf("profile conflict, offline review required")
+	}
+	if cmd == "backup" {
+		id, e := st.Backup(*dest)
+		if e == nil {
+			fmt.Println(id)
+		}
+		return e
+	}
+	if cleanup, err := st.Clean(""); err != nil {
+		return err
+	} else if len(cleanup.Items) > 0 {
+		if _, e = st.Clean(cleanup.Digest); e != nil {
+			return e
+		}
+	}
 	if *example || cmd == "example" {
 		if _, e = st.Example(); e != nil {
 			return e
@@ -76,19 +140,46 @@ func run() error {
 	if cmd == "check" {
 		return st.Check()
 	}
-	listener, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *port))
+	listener, e := net.Listen("tcp4", address)
 	if e != nil {
 		return e
 	}
 	defer listener.Close()
 	origin := "http://" + listener.Addr().String()
+	if *host {
+		origin = *site
+	}
 	app := server.New(st, l, origin)
-	fmt.Printf("Open %s\nOne-time local code: %s\n", origin, app.Bootstrap)
+	if *host {
+		app.Bootstrap = bootstrap
+	} else {
+		fmt.Printf("Open %s\nOne-time local code: %s\n", origin, app.Bootstrap)
+	}
 	srv := http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192, ErrorLog: log.New(io.Discard, "", 0)}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() { <-ctx.Done(); srv.Shutdown(context.Background()) }()
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				app.Maintain()
+			}
+		}
+	}()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		<-ctx.Done()
+		drain, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+		defer cancel()
+		srv.Shutdown(drain)
+	}()
 	if e = srv.Serve(listener); e == http.ErrServerClosed {
+		<-done
 		return nil
 	}
 	return e

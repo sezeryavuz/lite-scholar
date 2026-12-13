@@ -129,6 +129,7 @@ func Defaults(host bool) Profile {
 }
 
 type Store struct {
+	space         space
 	DB            *sql.DB
 	Root, Library string
 	Profile       Profile
@@ -268,7 +269,9 @@ func (s *Store) Check() error {
 	if s.DB.QueryRow("pragma foreign_key_check").Scan() != sql.ErrNoRows {
 		return Damaged
 	}
-	rows, e := s.DB.Query("select meta from edition where id not in (select id from revoked)")
+	rows, e := s.DB.Query(`select meta from edition where (instr(meta,'"sha256"') or instr(meta,'"original"')) and id not in (select id from revoked)`)
+	buf := make([]byte, 128*1024)
+	checked := map[string]bool{}
 	if e != nil {
 		return e
 	}
@@ -280,11 +283,23 @@ func (s *Store) Check() error {
 			return Damaged
 		}
 		for _, h := range []string{m.Hash, m.Original} {
-			if h != "" {
-				if _, e := s.object(h); e != nil {
-					return Damaged
-				}
+			if h == "" || checked[h] {
+				continue
 			}
+			if !inventoryName("objects/sha256/" + h[:min(2, len(h))] + "/" + h) {
+				return Damaged
+			}
+			f, e := os.OpenFile(filepath.Join(s.Root, "objects/sha256", h[:2], h), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+			if e != nil {
+				return Damaged
+			}
+			hasher := sha256.New()
+			n, e := io.CopyBuffer(hasher, io.LimitReader(f, 25*MiB+1), buf)
+			f.Close()
+			if e != nil || n > 25*MiB || hex.EncodeToString(hasher.Sum(nil)) != h {
+				return Damaged
+			}
+			checked[h] = true
 		}
 	}
 	return rows.Err()

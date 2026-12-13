@@ -306,6 +306,15 @@ $('locale').onclick=act(async()=>{
 start().catch(()=>{ $('code').focus() })
 function providerControls(x){
   const wrap=$('panel')
+  const usage=x.storage
+  wrap.append(detail('Storage · '+usage.Pressure,el('pre',JSON.stringify(usage,null,2)),button('Preview cleanup',async()=>{
+    const plan=await request('owner/cleanup',{})
+    panel('Eligible temporary files',el('p',plan.Recoverable+' bytes eligible. '+plan.Saved+' saved bytes protected.'))
+    for(const group of plan.Items||[])$('panel').append(el('p',group.Class+' · '+group.Bytes+' bytes · '+group.Reason))
+    if(plan.Recoverable)$('panel').append(button('Confirm cleanup',async()=>{
+      await request('owner/cleanup',{confirm:plan.Digest});await providers()
+    }))
+  })))
   const edits=[]
   const fields=el('div',undefined,'fields')
   for(const [key,value] of Object.entries(x.ledger.limits)){

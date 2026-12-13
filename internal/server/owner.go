@@ -17,7 +17,8 @@ func (s *Server) settings(p *Principal) M {
 	if p.bound(s.Store.Now()) {
 		binding = M{"configured": true, "handle": p.binding.Handle, "expires": p.binding.Expires, "provider": p.binding.Provider}
 	}
-	return M{"binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
+	usage, _ := s.Store.Space()
+	return M{"storage": usage, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
 }
 func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
 	if s.Store.Now().Sub(p.Auth) > 15*time.Minute {
@@ -25,6 +26,18 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		return
 	}
 	switch r.URL.Path {
+	case "/v1/owner/cleanup":
+		var in struct{ Confirm string }
+		if library.Decode(b, &in) != nil {
+			failure(w, library.Invalid)
+			return
+		}
+		plan, e := s.Store.Clean(in.Confirm)
+		if e != nil {
+			failure(w, e)
+			return
+		}
+		send(w, 200, plan)
 	case "/v1/owner/provider-bindings", "/v1/owner/provider-test":
 		s.binding(w, r, p, key, b)
 	case "/v1/owner/revoke-client":

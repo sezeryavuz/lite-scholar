@@ -146,6 +146,15 @@ func (s *Store) Import(inputs []Input) ([]Edition, error) {
 	if len(inputs) == 0 || len(inputs) > 10000 {
 		return nil, Invalid
 	}
+	size := int64(0)
+	for _, in := range inputs {
+		size += int64(len(in.Text)*3 + len(in.Original) + len(JSON(in.Meta))*3 + 8192)
+	}
+	release, e := s.Reserve(Growth{Saved: size, Journal: min(size, 128*MiB), Staging: min(size, 25*MiB)})
+	if e != nil {
+		return nil, e
+	}
+	defer release()
 	tx, e := s.DB.Begin()
 	if e != nil {
 		return nil, e
@@ -279,7 +288,7 @@ func (s *Store) Revoke(id string) error {
 	return tx.Commit()
 }
 func (s *Store) Expire() error {
-	rows, e := s.DB.Query("select meta from edition where id not in (select id from revoked) and json_extract(cast(meta as text),'$.rights.until') is not null")
+	rows, e := s.DB.Query("select meta from edition where id not in (select id from revoked) and instr(meta,'\"until\"') and json_extract(cast(meta as text),'$.rights.until') is not null")
 	if e != nil {
 		return e
 	}
