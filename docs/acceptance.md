@@ -32,3 +32,26 @@ release.
 | Small host simulation | c8e844a | untested | Complete pressure and replacement measurements |
 | Distribution | c8e844a | blocked | Independent review, support policy, provenance and signatures |
 | Hosting | c8e844a | blocked | Separate operational decision |
+
+## Expanded checks
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Opt-in schedule | 1e7b24d | passed | Pause, cancel during a wait, revoke, no files and 96 starts inside one UTC day |
+| Late indexing | b9dfe30 | passed | Index overlap, equal timestamps and a recovered gap |
+| Citation paths | 3b1ea33 | passed | Distinct incoming, outgoing and related edges, with a separate candidate list |
+| Scoped API | 1d94b2a | passed | Generated schema, route closure, signed pagination, integrity reads and denied projections |
+| Findings | fbc9820 | passed | Lanes, family links, uncertain independence, timelines and suppressed comparisons |
+| Export verification | 0a30bfa | passed | Independent expected file hash, eight payloads, altered and resealed input rejection |
+| Confidential reporting | 777822c | blocked | Private reporting channel needs configuration and verification |
+| Issue metadata | 8dc5fd0 | passed | Local simulated events only. No public issue creation |
+| Native candidate | 50ade02 | passed | Fresh source, helper isolation, original notices, checksums and unsigned build statement |
+| Linux and macOS CI | c610a5c | passed | 4/4 [branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49116068438) and 4/4 [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49116072873), including denied-egress container tests |
+| Release gate logic | c610a5c | passed | Local ref checks, 10 cases. No tag execution |
+| Release activation | c610a5c | blocked | Protected refs, environment, independent review and approval |
+| Inbox history | 13b6c52 | passed | Acknowledgment, withdrawal, concurrent warning and digest changes, signed page and browser comparisons |
+| Delayed publications | 13b6c52 | failed | Expanded replay classified two publications during an outage as older discoveries |
+| Delayed publications | 07b5570 | passed | Same inputs, now 120/120 transitions, 240/240 controls suppressed, 30/30 notices, two explicit recoveries |
+| Crossref correction | 07b5570 | failed | Integrated refresh minted an extra identity for a status-only notice |
+| Crossref correction | b6d81a3 | passed | One identity, one correction, no repeat after feed cooldown |
+| Empty-library study | d938ff2 | passed | Local macOS, Python [study](../scripts/study.py), physical page 4, contrary report, bilingual feeds, changed coverage and three replays of each export after a service restart |
