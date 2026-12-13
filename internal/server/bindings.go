@@ -1,0 +1,188 @@
+package server
+
+import (
+	"context"
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
+	"github.com/sezeryavuz/lite-scholar/internal/provider"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// Only synthetic values are accepted. There is no storage fallback.
+type binding struct {
+	Provider, Handle, Session string
+	Expires                   time.Time
+	value                     []byte
+}
+
+func (p *Principal) erase() {
+	if p.binding != nil {
+		clear(p.binding.value)
+	}
+	p.binding = nil
+	p.preview = ""
+}
+func (p *Principal) bound(now time.Time) bool {
+	if p.binding != nil && !now.Before(p.binding.Expires) {
+		p.erase()
+	}
+	return p.binding != nil
+}
+func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
+	defer clear(b)
+	var in struct{ Provider, Value, Operation, Handle, Confirm string }
+	if library.Decode(b, &in) != nil || len(in.Operation) < 8 || len(in.Operation) > 100 {
+		fail(w, 422, "invalid_operation")
+		return
+	}
+	if p.actions == nil {
+		p.actions = map[string]M{}
+	}
+	action := r.Method + " " + r.URL.Path + " " + in.Provider
+	if receipt := p.actions[in.Operation]; receipt != nil {
+		if receipt["action"] != action {
+			fail(w, 409, "operation_reused")
+			return
+		}
+		send(w, 200, receipt)
+		return
+	}
+	if len(p.actions) > 512 {
+		fail(w, 429, "session_limit")
+		return
+	}
+	now := s.Store.Now()
+	result := M{"action": action, "mode": "simulated"}
+	if r.URL.Path == "/v1/owner/provider-bindings" && r.Method == "POST" {
+		if in.Provider != "crossref_polite" && in.Provider != "openalex" || !strings.HasPrefix(in.Value, "fixture-") || len(in.Value) < 16 || len(in.Value) > 100 || strings.ContainsAny(in.Value, "\r\n") {
+			fail(w, 422, "synthetic_values_only")
+			return
+		}
+		if p.bound(now) && p.binding.Handle != in.Handle {
+			fail(w, 409, "generation_changed")
+			return
+		}
+		p.erase()
+		p.binding = &binding{in.Provider, library.ID("handle"), key, now.Add(15 * time.Minute), []byte(in.Value)}
+		result["configured"] = true
+		result["handle"] = p.binding.Handle
+		result["expires"] = p.binding.Expires
+	} else {
+		if !p.bound(now) || p.binding.Handle != in.Handle || p.binding.Provider != in.Provider || p.binding.Session != key {
+			fail(w, 403, "invalid_binding")
+			return
+		}
+		switch {
+		case r.Method == "DELETE" && r.URL.Path == "/v1/owner/provider-bindings":
+			p.erase()
+			result["configured"] = false
+		case r.Method == "POST" && r.URL.Path == "/v1/owner/provider-test":
+			query := provider.Query{Provider: in.Provider, Op: "resolve", ID: "W100"}
+			field := "synthetic bearer"
+			if in.Provider == "crossref_polite" {
+				query.ID = "10.0000/plot-a"
+				field = "synthetic contact"
+			}
+			t, e := provider.Translate(query)
+			if e != nil {
+				failure(w, e)
+				return
+			}
+			if in.Confirm == "" {
+				p.preview = library.ID("probe")
+				result["confirm"] = p.preview
+				result["destination"] = t.Host
+				result["operation"] = "resolve"
+				result["probe"] = query.ID
+				result["private_field"] = field
+				result["attempts"] = 1
+				result["bytes"] = 65536
+				result["payable_usd"] = 0
+				result["units"] = 0
+			} else {
+				if in.Confirm != p.preview {
+					fail(w, 409, "preview_expired")
+					return
+				}
+				p.preview = ""
+				g := provider.Grant{Actor: p.Actor, Library: p.Library, Project: s.Store.Library, Run: library.ID("probe"), Generation: in.Handle, Plan: library.Digest(t), Start: now, Expiry: p.binding.Expires, Limits: policy.Default(), Probe: true}
+				broker := provider.Broker{Ledger: s.Ledger, Now: s.Store.Now, Transport: provider.Fixture{}, Authorize: func(a provider.Grant, x provider.Template, req *http.Request) bool {
+					if !p.bound(s.Store.Now()) || p.binding.Session != key || a != g || p.binding.Handle != a.Generation || x.Host != t.Host || x.Query != query {
+						return false
+					}
+					if req != nil {
+						if in.Provider == "openalex" {
+							req.Header.Set("Authorization", "Bearer "+string(p.binding.value))
+						} else {
+							req.Header.Set("Agent", string(p.binding.value))
+						}
+					}
+					return true
+				}}
+				ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+				defer cancel()
+				reply := broker.Call(ctx, g, t)
+				result["status"] = reply.Coverage.Status
+				result["attempts"] = reply.Coverage.Attempts
+				result["authentication"] = "unverified · simulator only"
+			}
+		default:
+			fail(w, 404, "unsupported")
+			return
+		}
+	}
+	p.actions[in.Operation] = result
+	send(w, 200, result)
+}
+
+type simulation struct {
+	Scenario provider.Scenario `json:"scenario,omitempty"`
+	Confirm  string            `json:"confirm,omitempty"`
+}
+
+func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
+	if p.Role != "owner" || p.CSRF == "" {
+		return errResult(library.Denied)
+	}
+	var in simulation
+	if library.Decode(b, &in) != nil {
+		return errResult(library.Invalid)
+	}
+	plan, e := in.Scenario.Preview()
+	if e != nil {
+		return errResult(e)
+	}
+	digest := library.Digest([]any{p.Library, p.Actor, in.Scenario, plan})
+	if in.Confirm == "" {
+		p.plan = digest
+		p.planTTL = s.Store.Now().Add(5 * time.Minute)
+		return 200, M{"digest": digest, "templates": plan, "external_requests": 0, "simulation": true, "payable_usd": 0}
+	}
+	if in.Confirm != digest || in.Confirm != p.plan || s.Store.Now().After(p.planTTL) {
+		return errResult(library.Conflict)
+	}
+	p.plan = ""
+	var q library.Question
+	if in.Scenario.Base != "" {
+		prev, e := s.Store.Run(in.Scenario.Base)
+		if e != nil || prev.Mode != "simulation" {
+			return errResult(library.Invalid)
+		}
+		q, e = s.Store.Question(prev.Question)
+		if e != nil {
+			return errResult(e)
+		}
+	} else {
+		q, e = s.Store.Save(library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: in.Scenario.Sources, Protocol: map[string]string{"basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources"}})
+		if e != nil {
+			return errResult(e)
+		}
+	}
+	out, e := in.Scenario.Discover(r.Context(), s.Store, s.Ledger, q, s.Store.Now, nil)
+	if e != nil {
+		return errResult(e)
+	}
+	return 201, M{"run": out.ID, "question": q.ID, "status": out.Status}
+}

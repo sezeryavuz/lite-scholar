@@ -3,14 +3,21 @@ package server
 import (
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
+	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"net/http"
 	"time"
 )
 
-func (s *Server) providers() any { return M{"network": "off", "payable_usd": 0} }
+func (s *Server) providers() any {
+	return M{"network": "off", "sources": provider.Profiles(), "payable_usd": 0}
+}
 func (s *Server) settings(p *Principal) M {
 	v, e := s.Ledger.Status()
-	return M{"profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
+	binding := M{"configured": false}
+	if p.bound(s.Store.Now()) {
+		binding = M{"configured": true, "handle": p.binding.Handle, "expires": p.binding.Expires, "provider": p.binding.Provider}
+	}
+	return M{"binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
 }
 func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
 	if s.Store.Now().Sub(p.Auth) > 15*time.Minute {
@@ -18,6 +25,20 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		return
 	}
 	switch r.URL.Path {
+	case "/v1/owner/provider-bindings", "/v1/owner/provider-test":
+		s.binding(w, r, p, key, b)
+	case "/v1/owner/revoke-client":
+		var x struct{ Actor string }
+		if library.Decode(b, &x) != nil {
+			fail(w, 422, "actor")
+			return
+		}
+		for k, v := range s.sessions {
+			if v.Role == "reader" && v.Actor == x.Actor {
+				delete(s.sessions, k)
+			}
+		}
+		send(w, 200, M{"revoked": true})
 	case "/v1/owner/limits":
 		var x struct {
 			Limits  policy.Limits

@@ -288,11 +288,15 @@ $('add').onclick=act(()=>{
     },true))
 })
 $('settings').onclick=act(async()=>{
+  await providers()
+})
+async function providers(){
   const x=await request('owner/providers')
   panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. A self-hosted operator can inspect server memory.'),
     el('p','Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
-    el('pre',JSON.stringify(x.ledger.limits,null,2)),el('p',x.backup))
-})
+    el('p',x.backup))
+  providerControls(x)
+}
 $('locale').onclick=act(async()=>{
   language=language==='en'?'tr':'en'
   document.documentElement.lang=language
@@ -300,3 +304,81 @@ $('locale').onclick=act(async()=>{
   if(question)await openQuestion(question,run?.id)
 })
 start().catch(()=>{ $('code').focus() })
+function providerControls(x){
+  const wrap=$('panel')
+  const edits=[]
+  const fields=el('div',undefined,'fields')
+  for(const [key,value] of Object.entries(x.ledger.limits)){
+    const f=field(key.replaceAll('_',' '))
+    f.input.type='number';f.input.min=0;f.input.value=value
+    fields.append(f.label);edits.push([key,f])
+  }
+  const limits=async values=>{
+    const plan=await request('owner/limits',{limits:values})
+    panel('Review limits',el('pre',JSON.stringify(plan,null,2)),button('Confirm limits',async()=>{
+      await request('owner/limits',{limits:values,confirm:plan.digest})
+      await providers()
+    },true))
+  }
+  wrap.append(detail('Installation limits · bytes and counts',fields,
+    row(button('Preview preferences',()=>limits(Object.fromEntries(edits.map(([k,f])=>[k,Number(f.value)])))),
+      button('Preview defaults',()=>limits({attempts:48,bytes:12582912,daily:144,daily_bytes:37748736,downloads:2,file_bytes:26214400,credits:500})))))
+  const access=field('Synthetic profile',['openalex','crossref_polite']),secret=field('Test value · fixture- followed by at least 8 characters')
+  secret.input.type='password';secret.input.autocomplete='off'
+  const bound=x.binding
+  const controls=row(button(bound.configured?'Replace':'Add test value',async()=>{
+    const body=JSON.stringify({provider:access.value,operation:crypto.randomUUID(),handle:bound.handle,value:secret.value})
+    secret.input.value=''
+    const res=await fetch('/v1/owner/provider-bindings',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body,redirect:'error'})
+    if(!res.ok)throw Error('Rejected. Use synthetic values only. Reopen settings if your session changed.')
+    await providers()
+  }))
+  if(bound.configured){
+    access.input.value=bound.provider
+    const args={provider:bound.provider,handle:bound.handle}
+    controls.append(button('Preview test',async()=>{
+      const plan=await request('owner/provider-test',{...args,operation:crypto.randomUUID()})
+      panel('Confirm one simulated request',el('p',plan.destination+' · '+plan.probe+' · '+plan.private_field+' · '+plan.bytes+' bytes maximum · zero payable spend'),
+      button('Confirm test',async()=>{
+        const result=await request('owner/provider-test',{...args,confirm:plan.confirm,operation:crypto.randomUUID()})
+        panel('Simulated result',el('p',result.status+' · '+result.attempts+' attempts · '+result.authentication))
+      },true))
+    }),button('Disconnect',async()=>{
+      await request('owner/provider-bindings',{...args,operation:crypto.randomUUID()},'DELETE')
+      await providers()
+    }))
+  }
+  wrap.append(detail('Session test · '+(bound.configured?'configured until '+bound.expires:'none configured'),
+    el('p','Never enter real credentials. This simulator accepts test values only. Disconnect erases the local value. Revoke any real key separately in your provider account. A sent request cannot be recalled.'),access.label,secret.label,controls))
+  wrap.append(el('h3','Source policies'),el('p','Provider balances and reset times are unknown. No provider response cache. Choose a source to inspect its limits.'))
+  for(const p of x.profiles.sources)wrap.append(detail(p.id+' · '+p.access+' · off',
+    el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
+    el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
+    el('p',p.reviewer+' · '+p.review+' to '+p.expires),el('code',p.evidence)))
+}
+$('simulate').onclick=act(()=>{
+  const ids=['openalex','crossref','hn_search','hn_official','mit','trt','nasa','datacite','pmc_cloud','pmc']
+  const toggle=id=>{
+    const f=field(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id)
+    f.input.type='checkbox';f.input.checked=id!=='pmc'
+    return [id,f]
+  }
+  const sources=ids.map(toggle)
+  const outage=field('Simulate an outage',['none',...ids])
+  const resume=run?.mode==='simulation'
+  const preview=async retry=>{
+    const scenario={sources:sources.filter(([,f])=>f.input.checked).map(([id])=>id),outages:outage.value==='none'?[]:[outage.value],copy:sources.at(-1)[1].input.checked,base:resume?run.id:'',resume:retry}
+    const plan=await request('simulations',{scenario})
+    panel('Disclosure preview',el('h2','Fixture transport only'),el('p','Uses the shared installation ledger. No external calls or payable charges. Each metadata response is limited to 1 MiB. The separately confirmed copy is limited to 25 MiB.'),
+      button('Run simulation',async()=>{
+        $('error').textContent='Reading authored responses within the shared limits…'
+        const x=await request('simulations',{scenario,confirm:plan.digest})
+        $('modal').close()
+        await openQuestion(await request('searches/'+x.question),x.run)
+      },true))
+    for(const t of plan.templates)$('panel').append(el('p',t.host+' · '+t.query.operation+' · '+t.credits+' credits'),el('code',t.path+' '+JSON.stringify(t.parameters)),el('p',t.loss||''))
+  }
+  const buttons=row(button('Preview selected routes',()=>preview(false),true))
+  if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
+  panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),...sources.map(([,f])=>f.label),outage.label,buttons)
+})

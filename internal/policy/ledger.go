@@ -233,7 +233,10 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 		}
 		duration := 5000
 		if a.File {
-			duration = 60000
+			duration = int(r.Start + 60000 - now)
+			if duration <= 0 {
+				return deny("deadline")
+			}
 		}
 		deadline := now + int64(duration)
 		if deadline > r.Start+60000 || deadline > t.Truncate(24*time.Hour).Add(24*time.Hour).UnixMilli() {

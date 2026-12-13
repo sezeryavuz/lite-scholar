@@ -26,6 +26,10 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	binding                              *binding
+	actions                              map[string]M
+	preview, plan                        string
+	planTTL                              time.Time
 	Actor, Library, Role, CSRF, Audience string
 	Scopes                               []string
 	Expiry, Auth, Window                 time.Time
@@ -76,6 +80,14 @@ func (s *Server) auth(r *http.Request) (*Principal, string) {
 		raw = c.Value
 	}
 	key := library.Hash([]byte(raw))
+	for k, v := range s.sessions {
+		if !v.Expiry.After(s.Store.Now()) {
+			v.erase()
+			delete(s.sessions, k)
+		} else {
+			v.bound(s.Store.Now())
+		}
+	}
 	p := s.sessions[key]
 	if p == nil || p.Library != s.Store.Library || !p.Expiry.After(s.Store.Now()) || bearer != (p.CSRF == "") {
 		return nil, ""
@@ -214,6 +226,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == "DELETE" {
+			p.erase()
 			delete(s.sessions, key)
 			c := s.cookie("")
 			c.MaxAge = -1

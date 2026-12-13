@@ -270,6 +270,9 @@ func errResult(e error) (int, M) {
 func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
+	if k == "simulations" && id == "" {
+		return s.simulate(r, p, b)
+	}
 	scope := map[string]string{"example": "import:write", "imports": "import:write", "editions": "import:write", "searches": "search:local", "exports": "export:create", "decisions": "review:write", "relations": "review:write", "claims": "review:write", "notices": "review:write", "evidence": "review:write", "alerts": "review:write"}[k]
 	if scope == "" || !p.allows(scope) {
 		return errResult(library.Denied)

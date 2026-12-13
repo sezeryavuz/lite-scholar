@@ -123,7 +123,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			}
 			duration := 5 * time.Second
 			if t.File {
-				duration = 60 * time.Second
+				duration = time.Millisecond
 			}
 			if b.Now().Add(duration).After(expiry) {
 				c.Status = "partial"
