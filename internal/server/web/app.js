@@ -327,8 +327,16 @@ function savedPassageLabel(v) {
   const l=v.locator
   return ['Page '+l.page,l.table,l.row,l.column,'bytes '+l.utf8_bytes.join('–')].filter(Boolean).join(' · ')
 }
+function citationMatches(v,p,m){
+  if(v.kind!=='evidence'||!v.confirmed||v.edition!==p.edition||m.id!==p.edition||
+     v.sha256!==p.sha256||p.sha256!==m.sha256||v.original_sha256!==m.original||
+     v.quote!==p.quote||v.quote_sha256!==p.quote_sha256||!p.locator||!v.locator)return false
+  const fields=['section','paragraph','page','printed','utf8_bytes','box','glyphs']
+  if(v.locator.boxes)fields.push('boxes')
+  return fields.every(k=>JSON.stringify(v.locator[k])===JSON.stringify(p.locator[k]))
+}
 async function inspect(h,jump,evidenceID,target){
-  const ticket=++inspection
+  const ticket=++inspection,snapshot=events
   selected=h.edition
   markSelection()
   if(!$('queue').hidden)renderQueue()
@@ -343,6 +351,14 @@ async function inspect(h,jump,evidenceID,target){
   }
   if(ticket!==inspection)return
   const {edition:m,warning}=result
+  const stopCitation=text=>{
+    const message=el('p',text,'warning')
+    message.setAttribute('role','alert')
+    ++inspection
+    out.replaceChildren(message,button('Reopen snapshot',()=>openRun(run.id)))
+    if(jump)out.focus()
+  }
+  if(m.id!==h.edition)return stopCitation('The edition response changed. Reopen the snapshot and check its identity.')
   const prior=new Set(events.map(v=>v.prior).filter(Boolean))
   const related=events.filter(v=>v.edition===m.id&&!prior.has(v.id))
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
@@ -379,7 +395,7 @@ async function inspect(h,jump,evidenceID,target){
       })
       out.append(detail('Saved passages · '+citations.length,...jumpTo))
     }
-    if(evidenceID&&!saved)throw Error('This citation has changed. Reopen the snapshot and check its history.')
+    if(evidenceID&&!saved)return stopCitation('This citation has changed. Reopen the snapshot and check its history.')
     const path='editions/'+m.id+'/passages?'
     let latestRead=0
     const read=async (params,sequence=++latestRead)=>{
@@ -388,12 +404,25 @@ async function inspect(h,jump,evidenceID,target){
       if(target&&sequence===1&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
       const quote=el('blockquote')
       quote.append(el('mark','[ '+p.quote+' ]'))
-      const verified=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID)&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
-      if(evidenceID&&!verified&&sequence===1)throw Error('Citation no longer matches. Check the edition and current rights.')
+      const verified=related.find(v=>(!evidenceID||v.id===evidenceID)&&citationMatches(v,p,m))
+      if(evidenceID&&!verified&&sequence===1)return stopCitation('Citation no longer matches. Check the edition and current rights.')
       if(verified?.related_regions?.length){
         const checked=await request('evidence/'+encodeURIComponent(verified.id))
         if(ticket!==inspection||sequence!==latestRead)return
-        if(checked.edition!==m.id||checked.quote_sha256!==verified.quote_sha256||JSON.stringify(checked.related_regions)!==JSON.stringify(verified.related_regions))throw Error('The related table regions changed. Reopen the snapshot.')
+        if(checked.edition!==m.id||checked.quote_sha256!==verified.quote_sha256||JSON.stringify(checked.related_regions)!==JSON.stringify(verified.related_regions))return stopCitation('The related table regions changed. Reopen the snapshot.')
+      }
+      if(evidenceID&&sequence===1){
+        // Check the saved review after fetching the passage. The same edition
+        // can have several valid citations, and another tab may have edited one.
+        let view
+        try{view=await request('runs/'+run.id+'/review-state')}catch{}
+        if(ticket!==inspection||sequence!==latestRead)return
+        const current=view?.find(v=>v.id===evidenceID)
+        if(!current||view.revision!==snapshot.revision||view.revision!==events.revision||
+           view.some(v=>v.prior===evidenceID)||JSON.stringify(current)!==JSON.stringify(verified)){
+          stopCitation(view?'The review changed. Reopen the snapshot and check the citation.':'The current review is unavailable. Check access before reopening.')
+          return
+        }
       }
       const label=verified?'Verified quotation · '+verified.reviewer:'Passage candidate'
       const loc=p.locator
@@ -503,8 +532,13 @@ async function inspect(h,jump,evidenceID,target){
         span.replaceChildren(el('p',error.message,'warning'))
       }
     })))
-    try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
+    try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){
+      if(ticket!==inspection)return
+      if(evidenceID)return stopCitation('The cited passage is unavailable. '+e.message)
+      span.append(el('p','Choose a shorter byte range. '+e.message))
+    }
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
+  if(ticket!==inspection)return
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
   if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
   attachmentDetails(out,m)
@@ -611,7 +645,7 @@ function claim(h,related){
   const ref=field('Verified evidence',['',...related.filter(v=>v.kind==='evidence'&&v.run===run.id).map(v=>v.id)])
   panel('Finding',el('h2',h.title),form.label,words.label,stance.label,ref.label,reason.label,button('Save interpretation',async()=>{
     await request('claims',{run:run.id,edition:h.edition,form:form.value,stance:stance.value,claim:words.value,reason:reason.value,evidence:ref.value?[ref.value]:[]})
-    await edited(h)
+    await edited(h,ref.value||undefined)
   },true))
 }
 let queueFilter='All records'
@@ -1363,8 +1397,10 @@ function recordLink(h,target='') {
 function inspectLink(id,label,evidenceID) {
   const h=hits.find(x=>x.edition===id)
   if(!h)return el('p','Edition unavailable')
+  const ticket=navigation
   return button(label||h.title,async()=>{
-    $('modal').close()
+    await dismissPanel()
+    if(ticket!==navigation||$('modal').open)return
     filterLane('all')
     await inspect(h,true,evidenceID)
     $('reader').focus()
@@ -1453,9 +1489,11 @@ async function findings(){
         if(!ev)continue
         const quote=el('p')
         quote.append(el('mark',ev.quote))
-        article.append(quote,el('p','Verified quotation · '+(ev.locator.section||'text')+' ¶'+ev.locator.paragraph+' · page '+ev.locator.page))
+        const loc=ev.locator
+        article.append(quote,el('p','Verified quotation · '+(loc.section||'text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
+          inspectLink(v.edition,f.verified.length===1?h.title:h.title+' · '+savedPassageLabel(ev),id))
       }
-      article.append(inspectLink(v.edition,h.title))
+      if(!f.verified?.length)article.append(inspectLink(v.edition,h.title))
     }else article.append(el('p','No supporting edition linked.'))
     $('panel').append(article)
   }

@@ -47,6 +47,13 @@ async function main(){
       finally{release()}
     }
     await page.locator('#workspace').waitFor()
+    if(process.argv.includes('--finding-links')){
+      await require('./finding-links.cjs')(page,click)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(announcements){
       await require('./announcements.cjs')(page,click)
       assert.equal(limited,0)

@@ -1,6 +1,6 @@
 {
   "name": "lite-scholar-browser-tests",
   "private": true,
-  "scripts": {"test": "node scripts/browser.cjs && node scripts/browser.cjs --catalog && node scripts/browser.cjs --data && node scripts/browser.cjs --community && node scripts/browser.cjs --hn && node scripts/browser.cjs --academic && node scripts/browser.cjs --pmc && node scripts/browser.cjs --pmc-fallback && node scripts/browser.cjs --attachments && node scripts/browser.cjs --announcements && node scripts/browser.cjs --repository && node scripts/browser.cjs --cache && node scripts/browser.cjs --briefs && node scripts/browser.cjs --compare && node scripts/browser.cjs --options && node scripts/browser.cjs --windows"},
+  "scripts": {"test": "node scripts/browser.cjs && node scripts/browser.cjs --catalog && node scripts/browser.cjs --data && node scripts/browser.cjs --community && node scripts/browser.cjs --hn && node scripts/browser.cjs --academic && node scripts/browser.cjs --pmc && node scripts/browser.cjs --pmc-fallback && node scripts/browser.cjs --attachments && node scripts/browser.cjs --announcements && node scripts/browser.cjs --finding-links && node scripts/browser.cjs --repository && node scripts/browser.cjs --cache && node scripts/browser.cjs --briefs && node scripts/browser.cjs --compare && node scripts/browser.cjs --options && node scripts/browser.cjs --windows"},
   "devDependencies": {"playwright": "1.66.0"}
 }
