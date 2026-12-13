@@ -25,12 +25,18 @@ func (s *Server) settings(p *Principal) M {
 	if p.bound(s.Store.Now()) {
 		binding = M{"configured": true, "handle": p.binding.Handle, "expires": p.binding.Expires, "provider": p.binding.Provider}
 	}
+	spacing := map[string]int64{}
+	for _, src := range provider.Profiles() {
+		contact := src.ID == "crossref_polite" && p.binding != nil && p.binding.Provider == src.ID
+		a := policy.Request{Host: src.Host, Route: src.ID, Interval: time.Duration(provider.IntervalMS(src.ID)) * time.Millisecond, ReviewedContact: contact}
+		spacing[src.ID] = policy.Spacing(a, v.Operator.Routes[src.ID], v.Preferences[src.ID]).Milliseconds()
+	}
 	usage, spaceErr := s.Store.Space()
 	health, err := s.Store.Operations()
-	return M{"operations": health, "operations_available": err == nil && spaceErr == nil, "pending_requests": len(s.pending), "storage": usage, "lab": s.Lab, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
+	return M{"effective_spacing_ms": spacing, "operations": health, "operations_available": err == nil && spaceErr == nil, "pending_requests": len(s.pending), "storage": usage, "lab": s.Lab, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
 }
 func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
-	if s.Store.Now().Sub(p.Auth) > 15*time.Minute {
+	if age := s.Store.Now().Sub(p.Auth); (age < 0 || age > 15*time.Minute) && !(r.Method == "DELETE" && r.URL.Path == "/v1/owner/provider-bindings") {
 		fail(w, 403, "recent_authentication_required")
 		return
 	}
@@ -111,15 +117,35 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			ms = int(math.Ceil(1000 / x.Rate))
 		}
 		rule := v.Operator.Routes[profile.ID]
-		effective := max(ms, rule.SpacingMS, provider.IntervalMS(profile.ID))
-		digest := library.Digest([]any{p.Library, x.Provider, x.Rate, x.Disabled, rule, v.Preferences[profile.ID]})
+		contact := p.bound(s.Store.Now()) && p.binding.Provider == profile.ID && profile.ID == "crossref_polite" && p.binding.Session == key
+		generation := ""
+		if contact {
+			generation = p.binding.Handle
+		}
+		a := policy.Request{Host: profile.Host, Route: profile.ID, Interval: time.Duration(provider.IntervalMS(profile.ID)) * time.Millisecond, ReviewedContact: contact}
+		effective := policy.Spacing(a, rule, policy.Rule{SpacingMS: ms}).Milliseconds()
+		reason := "Product, source, operator and user limits all apply. Cooldowns can add further delay."
+		if profile.ID == "crossref" {
+			reason = "Public Crossref queries allow one start per second. The simulator shares one host slot across both access modes."
+		}
+		if profile.ID == "crossref_polite" {
+			if contact {
+				reason = "A session contact and explicit preference allow up to three simulated starts per second. The simulator still uses one host slot."
+			} else {
+				reason = "No bound synthetic contact. One start per second is the default. A faster rate requires a contact and a reviewed preference."
+			}
+		}
+		digest := library.Digest([]any{p.Library, p.Actor, x.Provider, x.Rate, x.Disabled, rule, v.Preferences[profile.ID], generation})
 		if x.Confirm == "" {
 			if x.Provider == "notice_csv" {
 				send(w, 200, M{"digest": digest, "disabled": rule.Disabled || x.Disabled, "live": false, "local": true, "reason": "Local CSV input only. No request rate applies."})
 				return
 			}
-			send(w, 200, M{"digest": digest, "requested_per_second": x.Rate, "effective_per_second": 1000.0 / float64(effective), "minimum_spacing_ms": effective, "disabled": rule.Disabled || x.Disabled, "live": false, "reason": "strictest of product, source, operator and user limits. Cooldowns can add further delay."})
+			send(w, 200, M{"digest": digest, "requested_per_second": x.Rate, "effective_per_second": 1000.0 / float64(effective), "minimum_spacing_ms": effective, "disabled": rule.Disabled || x.Disabled, "live": false, "reason": reason})
 			return
+		}
+		if profile.ID == "crossref_polite" && !contact && ms > 0 {
+			ms = max(1000, ms)
 		}
 		if x.Confirm != digest || s.Ledger.SetRoute(profile.ID, x.Disabled, ms) != nil {
 			failure(w, library.Conflict)
@@ -181,7 +207,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 				s.generation++
 				for _, session := range s.sessions {
 					session.plan = ""
-					session.preview = ""
+					session.stopProbes()
 					session.thread = provider.ThreadPreview{}
 				}
 				if e = s.Ledger.ResetPreferences(); e != nil {

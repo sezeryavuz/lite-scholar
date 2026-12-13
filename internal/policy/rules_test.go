@@ -103,3 +103,60 @@ func TestCombinedRunPools(t *testing.T) {
 		}
 	}
 }
+
+func TestBoundContactRate(t *testing.T) {
+	for _, tc := range []struct {
+		name, route             string
+		contact                 bool
+		requested, operator, ms int
+	}{
+		{"public", "crossref", false, 334, 0, 1000},
+		{"default", "crossref_polite", true, 0, 0, 1000},
+		{"unbound", "crossref_polite", false, 500, 0, 1000},
+		{"opt-in", "crossref_polite", true, 500, 0, 500},
+		{"cap", "crossref_polite", true, 40, 0, 334},
+		{"operator", "crossref_polite", true, 500, 750, 750},
+		{"owner", "crossref_polite", true, 3000, 750, 3000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, c, a := testLedger(t)
+			a.Route, a.Host, a.ReviewedContact = tc.route, "api.crossref.org", tc.contact
+			if l.SetOperator(Bound{Routes: map[string]Rule{a.Route: {SpacingMS: tc.operator}}}) != nil || l.SetRoute(a.Route, false, tc.requested) != nil {
+				t.Fatal("preferences")
+			}
+			_, q, e := l.Quote([]Request{a})
+			if e != nil || len(q) != 1 || q[0].Spacing != tc.ms {
+				t.Fatal(q, e)
+			}
+			first, e := l.Reserve(a)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = l.Reserve(a); e == nil {
+				t.Fatal("parallel contact")
+			}
+			if e = l.Settle(first.ID, Result{Status: "ok"}); e != nil {
+				t.Fatal(e)
+			}
+			c.t = c.t.Add(time.Duration(tc.ms-1) * time.Millisecond)
+			if _, e = l.Reserve(a); e == nil {
+				t.Fatal("early dispatch")
+			}
+			c.t = c.t.Add(time.Millisecond)
+			second, e := l.Reserve(a)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = l.Settle(second.ID, Result{Status: "ok"}); e != nil {
+				t.Fatal(e)
+			}
+			if tc.ms < 1000 {
+				a.Route, a.ReviewedContact = "crossref", false
+				c.t = c.t.Add(999 * time.Millisecond)
+				if _, e = l.Reserve(a); e == nil {
+					t.Fatal("pool switch advanced public start")
+				}
+			}
+		})
+	}
+}

@@ -23,7 +23,7 @@ var operations = []operation{
 	{"POST", "/owner/provider-bindings", "bind", "owner", "binding", "object", "200", "Add or replace a session-only synthetic value. A new operation ID is required for rotation."},
 	{"DELETE", "/owner/provider-bindings", "disconnect", "owner", "binding", "object", "200", "Erase the current binding and invalidate its handle."},
 	{"POST", "/owner/provider-test", "testBinding", "owner", "binding", "object", "200", "Preview or confirm a one-request synthetic probe."},
-	{"POST", "/owner/source-limits", "sourceLimits", "owner", "sourceLimits", "object", "200", "Preview or confirm a source stop or slower spacing."},
+	{"POST", "/owner/source-limits", "sourceLimits", "owner", "sourceLimits", "object", "200", "Preview or confirm a source stop or a bounded request rate."},
 	{"POST", "/owner/limits", "limits", "owner", "limits", "object", "200", "Preview or confirm ceilings without resetting usage."},
 	{"POST", "/owner/cleanup", "cleanup", "owner", "confirmation", "object", "200", "Preview and confirm eligible disposable files only."},
 	{"POST", "/owner/withdraw", "withdraw", "owner", "withdrawal", "object", "200", "Preview and apply a rights withdrawal."},

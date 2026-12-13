@@ -84,6 +84,17 @@ func Allocation(route string, feed bool) (string, int) {
 	return route, 48
 }
 
+// Spacing is the operation's effective cadence before host cooldowns.
+// Polite queries allow up to three starts per second after a separate
+// choice. Round up to whole milliseconds. A plain request cannot opt in.
+func Spacing(a Request, operator, preference Rule) time.Duration {
+	base := a.Interval
+	if a.ReviewedContact && a.Route == "crossref_polite" && a.Host == "api.crossref.org" && a.Interval == time.Second && preference.SpacingMS > 0 {
+		base = 334 * time.Millisecond
+	}
+	return max(base, time.Duration(max(operator.SpacingMS, preference.SpacingMS))*time.Millisecond)
+}
+
 func apply(a *Request, rule Rule, usage Usage) error {
 	if rule.Disabled {
 		return deny("source disabled")
@@ -97,6 +108,5 @@ func apply(a *Request, rule Rule, usage Usage) error {
 	if rule.Bytes > 0 {
 		a.Bytes = min(a.Bytes, rule.Bytes)
 	}
-	a.Interval = max(a.Interval, time.Duration(rule.SpacingMS)*time.Millisecond)
 	return nil
 }

@@ -23,19 +23,33 @@ type bindingReceipt struct {
 
 type binding struct {
 	Provider, Handle, Session string
+	Owner, Library, Project   string
+	PreviewPolicy             string
+	probes                    map[string]context.CancelFunc
+	PreviewUntil              time.Time
 	Expires                   time.Time
 	value                     []byte
 }
 
+func (p *Principal) stopProbes() {
+	if b := p.binding; b != nil {
+		for _, cancel := range b.probes {
+			cancel()
+		}
+		b.PreviewPolicy = ""
+		b.PreviewUntil = time.Time{}
+	}
+	p.preview = ""
+}
 func (p *Principal) erase() {
+	p.stopProbes()
 	if p.binding != nil {
 		clear(p.binding.value)
 	}
 	p.binding = nil
-	p.preview = ""
 }
 func (p *Principal) bound(now time.Time) bool {
-	if p.binding != nil && !now.Before(p.binding.Expires) {
+	if p.binding != nil && (!now.Before(p.binding.Expires) || p.Actor != p.binding.Owner || p.Library != p.binding.Library) {
 		p.erase()
 	}
 	return p.binding != nil
@@ -71,7 +85,7 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 			case <-r.Context().Done():
 			}
 			s.mu.Lock()
-			if current, _ := s.auth(r); current != p || p.Role != "owner" || r.Context().Err() != nil {
+			if current, _ := s.auth(r); !s.mounted() || current != p || p.Role != "owner" || r.Context().Err() != nil {
 				fail(w, 401, "authentication_required")
 				return
 			}
@@ -80,6 +94,10 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 				fail(w, 409, "outcome_uncertain")
 				return
 			}
+		}
+		if h, ok := receipt.reply["handle"].(string); ok && (!p.bound(s.Store.Now()) || p.binding.Handle != h) {
+			fail(w, 409, "generation_changed")
+			return
 		}
 		send(w, 200, receipt.reply)
 		return
@@ -91,7 +109,7 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 	now := s.Store.Now()
 	result := M{"action": action, "mode": "simulated"}
 	if r.URL.Path == "/v1/owner/provider-bindings" && r.Method == "POST" {
-		if in.Provider != "crossref_polite" && in.Provider != "openalex" || !strings.HasPrefix(in.Value, "fixture-") || len(in.Value) < 16 || len(in.Value) > 100 || strings.ContainsAny(in.Value, "\r\n") {
+		if in.Confirm != "" || in.Provider != "crossref_polite" && in.Provider != "openalex" || !strings.HasPrefix(in.Value, "fixture-") || len(in.Value) < 16 || len(in.Value) > 100 || strings.IndexFunc(in.Value, func(c rune) bool { return c < 33 || c > 126 }) != -1 {
 			fail(w, 422, "synthetic_values_only")
 			return
 		}
@@ -100,12 +118,12 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 			return
 		}
 		p.erase()
-		p.binding = &binding{in.Provider, library.ID("handle"), key, now.Add(15 * time.Minute), []byte(in.Value)}
+		p.binding = &binding{Provider: in.Provider, Handle: library.ID("handle"), Session: key, Owner: p.Actor, Library: p.Library, Project: s.Store.Library, Expires: now.Add(15 * time.Minute), value: []byte(in.Value)}
 		result["configured"] = true
 		result["handle"] = p.binding.Handle
 		result["expires"] = p.binding.Expires
 	} else {
-		if !p.bound(now) || p.binding.Handle != in.Handle || p.binding.Provider != in.Provider || p.binding.Session != key {
+		if in.Value != "" || !p.bound(now) || p.binding.Project != s.Store.Library || p.binding.Handle != in.Handle || p.binding.Provider != in.Provider || p.binding.Session != key {
 			fail(w, 403, "invalid_binding")
 			return
 		}
@@ -125,36 +143,59 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 				failure(w, e)
 				return
 			}
+			session := p.binding
+			g := provider.Grant{Actor: p.Actor, Library: p.Library, Project: s.Store.Library, Run: library.ID("probe"), Generation: in.Handle, Plan: library.Digest(t), Start: now, Expiry: session.Expires, Limits: policy.Default(), Probe: true, ReviewedContact: in.Provider == "crossref_polite"}
+			limits, forecast, err := s.Ledger.Quote([]policy.Request{t.Admission(g)})
+			if err != nil || len(forecast) != 1 {
+				fail(w, 503, "ledger_unavailable")
+				return
+			}
+			state := provider.ScopeDigest([]string{in.Provider}, now)
+			if state == "" {
+				fail(w, 403, "policy_unavailable")
+				return
+			}
+			// The client only gets an opaque token. Bind the reviewed limits,
+			// history and exact scope on the server, including the generation.
+			digest := library.Digest([]any{session.Handle, session.Owner, session.Library, session.Project, g.Plan, state, limits, s.generation})
 			if in.Confirm == "" {
-				limits, err := s.Ledger.Status()
-				if err != nil {
-					fail(w, 503, "ledger_unavailable")
-					return
-				}
 				p.preview = library.ID("probe")
+				session.PreviewPolicy = digest
+				session.PreviewUntil = now.Add(5 * time.Minute)
+				if session.Expires.Before(session.PreviewUntil) {
+					session.PreviewUntil = session.Expires
+				}
+				result["expires"] = session.PreviewUntil
 				result["automatic_attempts_left"] = limits.Automatic
 				result["automatic_bytes_left"] = limits.AutomaticBytes
 				result["reset"] = limits.Reset
 				result["limits"] = limits.Limits
+				result["forecast"] = forecast[0]
 				result["external_requests"] = 0
 				result["confirm"] = p.preview
 				result["destination"] = t.Host
-				result["operation"] = "resolve"
+				result["operation"] = query.Op
 				result["probe"] = query.ID
 				result["private_field"] = field
-				result["attempts"] = 1
-				result["bytes"] = 65536
+				result["attempts"] = forecast[0].Starts
+				result["bytes"] = forecast[0].Bytes
 				result["payable_usd"] = 0
-				result["units"] = 0
+				result["units"] = t.Credits
 			} else {
-				if in.Confirm != p.preview {
+				if in.Confirm != p.preview || session.PreviewPolicy != digest || !now.Before(session.PreviewUntil) {
 					fail(w, 409, "preview_expired")
 					return
 				}
 				p.preview = ""
-				g := provider.Grant{Actor: p.Actor, Library: p.Library, Project: s.Store.Library, Run: library.ID("probe"), Generation: in.Handle, Plan: library.Digest(t), Start: now, Expiry: p.binding.Expires, Limits: policy.Default(), Probe: true}
+				session.PreviewPolicy = ""
+				if forecast[0].Starts != 1 {
+					fail(w, 409, "no_capacity")
+					return
+				}
+				g.Limits = limits.Limits
+				g.Expiry = session.PreviewUntil
 				broker := provider.Broker{Ledger: s.Ledger, Now: s.Store.Now, Transport: provider.Fixture{}, Authorize: func(a provider.Grant, x provider.Template, req *http.Request) bool {
-					if !p.bound(s.Store.Now()) || p.binding.Session != key || a != g || p.binding.Handle != a.Generation || x.Host != t.Host || x.Query != query {
+					if !p.bound(s.Store.Now()) || p.binding != session || session.Session != key || session.Owner != a.Actor || session.Library != a.Library || session.Project != a.Project || session.Provider != x.Query.Provider || a != g || session.Handle != a.Generation || x.Host != t.Host || x.Query != query || !s.Store.Now().Before(g.Expiry) {
 						return false
 					}
 					if req != nil {
@@ -168,12 +209,19 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 				}}
 				broker.Wait = s.pace(r, p)
 				ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
-				defer cancel()
+				if session.probes == nil {
+					session.probes = map[string]context.CancelFunc{}
+				}
+				session.probes[scope] = cancel
+				defer func() { delete(session.probes, scope); cancel() }()
 				ready := make(chan struct{})
 				p.actions[scope] = bindingReceipt{proof: proof, ready: ready}
 				defer close(ready)
 				reply := broker.Call(ctx, g, t)
 				result["status"] = reply.Coverage.Status
+				if ctx.Err() != nil || !p.bound(s.Store.Now()) || p.binding != session || !s.Store.Now().Before(g.Expiry) {
+					result["status"] = "cancelled"
+				}
 				result["attempts"] = reply.Coverage.Attempts
 				result["authentication"] = "unverified · simulator only"
 			}
@@ -183,7 +231,7 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 		}
 	}
 	p.actions[scope] = bindingReceipt{proof: proof, reply: result}
-	if current, _ := s.auth(r); current != p || p.Role != "owner" {
+	if current, _ := s.auth(r); !s.mounted() || current != p || p.Role != "owner" || r.Context().Err() != nil {
 		fail(w, 401, "authentication_required")
 		return
 	}

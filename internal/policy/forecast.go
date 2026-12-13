@@ -50,10 +50,9 @@ func (s *state) forecast(t time.Time, a Request) (v Forecast) {
 	if a.File {
 		v.Pool, v.Cap = "confirmed file", 1
 	}
-	v.Spacing = int(a.Interval.Milliseconds())
+	v.Spacing = int(Spacing(a, s.Operator.Routes[a.Route], s.Preferences[a.Route]).Milliseconds())
 	v.Bytes = a.Bytes
 	for _, rule := range []Rule{s.Operator.Routes[a.Route], s.Preferences[a.Route]} {
-		v.Spacing = max(v.Spacing, rule.SpacingMS)
 		if rule.Bytes > 0 {
 			v.Bytes = min(v.Bytes, rule.Bytes)
 		}

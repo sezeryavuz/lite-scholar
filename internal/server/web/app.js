@@ -57,14 +57,19 @@ async function request(path,body,method,signal) {
   }
   return r.json()
 }
+function eraseInputs(root) {
+  for(const input of root.querySelectorAll('input[type="password"]'))input.value=''
+}
+window.addEventListener('pagehide',()=>eraseInputs(document))
 function panel(name,...nodes) {
+  eraseInputs($('panel'))
   $('panelTitle').textContent=name
   $('panel').replaceChildren(...nodes)
   $('error').textContent=''
   if(!$('modal').open) $('modal').showModal()
 }
 $('close').onclick=()=>$('modal').close()
-$('modal').onclose=()=>$('panel').replaceChildren()
+$('modal').onclose=()=>{eraseInputs($('panel'));$('panel').replaceChildren()}
 async function start(){
   const session=await request('session')
   csrf=session.csrf
@@ -663,12 +668,17 @@ function providerControls(x){
     row(button('Preview preferences',()=>limits(Object.fromEntries(edits.map(([k,f])=>[k,Number(f.value)])))),
       button('Preview defaults',()=>limits({attempts:48,bytes:12582912,daily:144,daily_bytes:37748736,downloads:2,file_bytes:26214400,credits:500},true)))))
   const access=field('Synthetic profile',['openalex','crossref_polite']),secret=field('Test value · fixture- followed by at least 8 characters')
-  secret.input.type='password';secret.input.autocomplete='off'
+  secret.input.type='password';secret.input.autocomplete='off';secret.input.maxLength=100;secret.input.spellcheck=false
+  access.input.onchange=()=>{secret.input.value=''}
   const bound=x.binding
   const controls=row(button(bound.configured?'Replace':'Add test value',async()=>{
-    const body=JSON.stringify({provider:access.value,operation:crypto.randomUUID(),handle:bound.handle,value:secret.value})
-    secret.input.value=''
-    const res=await fetch('/v1/owner/provider-bindings',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},body,redirect:'error'})
+    let pending
+    try{
+      pending=fetch('/v1/owner/provider-bindings',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':csrf},
+        body:JSON.stringify({provider:access.value,operation:crypto.randomUUID(),handle:bound.handle,value:secret.value}),
+        cache:'no-store',redirect:'error'})
+    }finally{secret.input.value=''}
+    const res=await pending
     if(!res.ok)throw Error('Rejected. Use synthetic values only. Reopen settings if your session changed.')
     await providers()
   }))
@@ -677,9 +687,15 @@ function providerControls(x){
     const args={provider:bound.provider,handle:bound.handle}
     controls.append(button('Preview test',async()=>{
       const plan=await request('owner/provider-test',{...args,operation:crypto.randomUUID()})
+      if(!plan.attempts){
+        panel('Simulated test blocked',el('h2',plan.destination),el('p','No request permitted · '+plan.forecast.stop+'. No external requests.'),
+          button('Return to settings',providers))
+        return
+      }
       panel('Confirm one simulated request',el('h2',plan.operation+' · '+plan.probe),
         el('p',plan.destination+' · '+plan.private_field+' · 1 attempt · '+plan.bytes+' bytes maximum · '+plan.units+' units · zero payable spend'),
         el('p',plan.automatic_attempts_left+' test or background attempts and '+plan.automatic_bytes_left+' bytes remaining. Resets '+plan.reset+'. No external requests.'),
+        el('p',plan.forecast.spacing_ms+' ms between starts · earliest '+plan.forecast.earliest+' · preview expires '+plan.expires+'.'),
         detail('Installation limits',el('pre',JSON.stringify(plan.limits,null,2))),
       button('Confirm test',async()=>{
         const result=await request('owner/provider-test',{...args,confirm:plan.confirm,operation:crypto.randomUUID()})
@@ -690,8 +706,10 @@ function providerControls(x){
       await providers()
     }))
   }
-  wrap.append(detail('Session test · '+(bound.configured?'configured until '+bound.expires:'none configured'),
-    el('p','Never enter real credentials. This simulator accepts test values only. Disconnect erases the local value. Revoke any real key separately in your provider account. A sent request cannot be recalled.'),access.label,secret.label,controls))
+  const testPanel=detail('Session test · '+(bound.configured?'configured until '+bound.expires:'none configured'),
+    el('p','Never enter real credentials. This simulator accepts test values only. OpenAlex uses a simulated bearer header. The Crossref polite pool uses a contact header. Values expire after 15 minutes or on sign-out. A privileged operator can read runtime memory.'),el('p','Disconnect erases the local value. Revoke or rotate any exposed key in OpenAlex account settings. For Crossref, stop sending the address and contact the provider about earlier records. A sent request cannot be recalled.'),access.label,secret.label,controls)
+  testPanel.ontoggle=()=>{if(!testPanel.open)secret.input.value=''}
+  wrap.append(testPanel)
   wrap.append(el('h3','Source policies'),el('p','All live routes are off. Only authored responses can be enabled here. Provider balances, shared IP capacity and undocumented resets are unknown. No response cache.'),
     el('p','Remaining for tests and scheduled simulations · '+x.ledger.automatic_attempts_left+' attempts · '+x.ledger.automatic_bytes_left+' bytes. Confirmed file slots left · '+x.ledger.remaining.downloads+' · '+x.ledger.file_bytes_left+' bytes.'))
   for(const p of x.profiles.sources){
@@ -707,7 +725,7 @@ function providerControls(x){
       const v=o.limits
       const name=o.name+' · '+(o.fixture&&!local?'synthetic only':o.state)
       if(!v)return el('p',name+' · '+o.reason)
-      const ms=Math.max(v.spacing_ms,operator.spacing_ms||0,choice.spacing_ms||0)
+      const ms=p.id==='crossref_polite'?x.effective_spacing_ms[p.id]:Math.max(v.spacing_ms,x.effective_spacing_ms[p.id])
       const cap=Math.min(v.route_cap,v.pool_cap,operator.per_run||Infinity)
       const daily=Math.max(0,(operator.daily||Infinity)-(usage.Attempts||0)-(usage.Files||0))
       const left=x.ledger.remaining

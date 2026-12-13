@@ -19,7 +19,7 @@ type Grant struct {
 	Actor, Project, Library, Run, Generation, Plan string
 	Start, Expiry                                  time.Time
 	Limits                                         policy.Limits
-	Manual, Probe, File                            bool
+	Manual, Probe, File, ReviewedContact           bool
 }
 type Response struct {
 	Original []byte
@@ -85,7 +85,7 @@ func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
 		return fail
 	}
 	canonical, e := Translate(t.Query)
-	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || g.Probe && g.File || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
+	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || g.Probe && g.File || g.ReviewedContact && t.Query.Provider != "crossref_polite" || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
 		return fail
 	}
 	k := library.Digest(g)
@@ -208,7 +208,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 		duration := min(time.UnixMilli(v.Deadline).Sub(b.Now()), expiry.Sub(b.Now()))
 		one, cancel := context.WithTimeout(ctx, duration)
 		req, createErr := http.NewRequestWithContext(one, http.MethodGet, t.URL(), nil)
-		if createErr != nil || !b.authorized(ctx, g, t, req) || one.Err() != nil {
+		if createErr != nil || !b.authorized(ctx, g, t, req) || g.ReviewedContact && req.Header.Get("Agent") == "" || one.Err() != nil {
 			cancel()
 			b.Ledger.Settle(v.ID, policy.Result{Status: "cancelled"})
 			c.Status = "denied"

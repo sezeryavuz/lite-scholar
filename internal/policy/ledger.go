@@ -233,6 +233,7 @@ type Request struct {
 	RouteCap, Bytes, Credits                   int
 	Interval                                   time.Duration
 	Manual, File, Confirmed, Probe, Free, Feed bool
+	ReviewedContact                            bool
 }
 type Ticket struct {
 	ID, Host, Run, Day, Route string
@@ -258,6 +259,9 @@ func (s *state) reserve(a Request, t time.Time, v *Ticket) error {
 	now := t.UnixMilli()
 	h := s.Hosts[a.Host]
 	provider := s.Providers[a.Route]
+	// Only a bound contact and an explicit owner choice can select the
+	// faster synthetic pool. Both pools still share the same host lease.
+	a.Interval = Spacing(a, s.Operator.Routes[a.Route], s.Preferences[a.Route])
 	if err := apply(&a, s.Operator.Routes[a.Route], provider); err != nil {
 		return err
 	}
