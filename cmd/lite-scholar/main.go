@@ -135,6 +135,9 @@ func run() error {
 		l.Close()
 		id, e := st.Backup(*dest)
 		if e == nil {
+			if err := st.NoteBackup(); err != nil {
+				fmt.Fprintln(os.Stderr, "Backup complete. Local age record unavailable.")
+			}
 			fmt.Println(id)
 		}
 		return e

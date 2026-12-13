@@ -22,8 +22,9 @@ func (s *Server) settings(p *Principal) M {
 	if p.bound(s.Store.Now()) {
 		binding = M{"configured": true, "handle": p.binding.Handle, "expires": p.binding.Expires, "provider": p.binding.Provider}
 	}
-	usage, _ := s.Store.Space()
-	return M{"storage": usage, "lab": s.Lab, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
+	usage, spaceErr := s.Store.Space()
+	health, err := s.Store.Operations()
+	return M{"operations": health, "operations_available": err == nil && spaceErr == nil, "pending_requests": len(s.pending), "storage": usage, "lab": s.Lab, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
 }
 func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
 	if s.Store.Now().Sub(p.Auth) > 15*time.Minute {

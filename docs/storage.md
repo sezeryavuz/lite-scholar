@@ -105,3 +105,21 @@ cannot substitute for receipts, budget history or backup records.
 ```sh
 GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -count=1 -run 'TestDiagnosticRedaction|TestRotatingDiagnostics' ./internal/server ./internal/library
 ```
+
+## Reading operator status
+
+In **Settings → Providers**, expand **Operator status**. The owner sees
+pending work, interrupted jobs, steps and outstanding gaps, the age of the
+last completed offline copy, and summary counts for each source. The newest
+100 snapshots are the reporting window. A notice identifies a truncated
+history. An older gap may fall outside the window. Open the relevant saved
+run to inspect a precise route and any omission. A completed check measures
+elapsed time since the local snapshot, without asserting a publication date
+or complete upstream coverage. Replayed pages add no new attempt.
+
+Warnings cover failed checks, repeated throttling, a missing or overdue
+backup, interrupted operations, disk pressure and threatened reserve.
+`backup` records the UTC completion time after the new inventory is installed.
+It stores no backup location. If a quota prevents the local reminder update,
+the command warns separately while returning the completed inventory digest.
+A successful copy and an independent encrypted backup are distinct checks.

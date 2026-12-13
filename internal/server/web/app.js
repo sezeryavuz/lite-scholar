@@ -386,6 +386,8 @@ async function providers(){
   panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
     el('p',!x.history_available?'Ledger unavailable · simulations blocked.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
+  if(!x.operations_available)$('panel').append(el('p','Operator status unavailable. Check integrity before scheduling work.','warning'))
+  else showOperations(x)
   if(!x.history_available)return
   if(run)$('panel').append(button('Snapshot access',()=>manageReaders(x.lab)))
   providerControls(x)
@@ -397,6 +399,26 @@ $('locale').onclick=act(async()=>{
   if(question)await openQuestion(question,run?.id)
 })
 start().catch(()=>{ $('code').focus() })
+function showOperations(x){
+  const v=x.operations,u=x.storage,wrap=$('panel')
+  const notices=[]
+  if(v.BackupDue)notices.push(v.LastCopy?'The last recorded offline copy is at least 24 hours old.':'No completed offline copy is recorded.')
+  if(u.DiskCapacity>0&&u.Free/u.DiskCapacity<0.2)notices.push('Less than 20% of the data filesystem is free.')
+  if(u.Free-u.Pending<u.Floor)notices.push('The disk reserve is at risk. Growth is blocked.')
+  if(v.Interrupted||v.Unsettled>x.pending_requests)notices.push('Interrupted work needs review before retrying.')
+  const lines=[]
+  for(const [id,a] of Object.entries(v.Sources||{})){
+    if(a.Throttles>=2)notices.push(id+' returned repeated rate limits.')
+    const age=a.LastSuccess?Math.floor(a.SinceSuccessSeconds/60)+' min since a completed check':'no completed check'
+    lines.push(el('p',id+' · '+age+' · '+a.Starts+' starts · '+a.OpenGaps+' open gaps · '+a.Throttles+' throttles · '+a.ParserFailures+' parse or import failures · '+a.StaleChecks+' stale checks · '+a.Omitted+' omitted rows'))
+  }
+  if(notices.length)wrap.append(el('p',notices.join(' '),'warning'))
+  wrap.append(detail('Operator status',
+    el('p',v.LastCopy?'Last offline copy · '+v.LastCopy+' · '+v.BackupAgeHours+' h ago. Verify protection and restore separately.':'Make a separate, encrypted offline backup before an upgrade.'),
+    el('p',v.Jobs+' queued or running jobs · '+x.pending_requests+' requests in progress · '+v.Interrupted+' interrupted · '+v.Scheduled+' active simulated schedules · '+v.RunningSteps+' active steps'),
+    el('p',(v.Truncated?'Only the newest ':'Reviewed ')+v.RunsReviewed+' snapshots. Times refer to saved checks. '+(v.OldestGap?'Oldest open gap in view · '+v.OldestGap:'No open gaps recorded in this view.')),
+    ...lines))
+}
 function providerControls(x){
   const wrap=$('panel')
   const usage=x.storage
