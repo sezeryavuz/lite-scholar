@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiteScholar · Research library</title>
+<link rel="stylesheet" href="/app.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<a href="#results" class="skip">Skip to findings</a>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" d="M3 5h11l4 4 4-4h11v22H22l-4 4-4-4H3z"/><path fill="none" stroke="var(--bg)" stroke-width="2" d="M8 12h5m-5 5h5m10-5h5m-5 5h5m-10-6v14"/></svg> LiteScholar</div>
+<nav hidden><button id="library">Library</button><button id="add">Import</button><button id="settings">Settings</button><button id="locale">Türkçe</button><button id="logout">Sign out</button></nav>
+</header>
+<main>
+<div id="message" role="status" aria-live="polite"></div>
+<section id="welcome" class="paper">
+<small>Private workspace</small>
+<h1>Open your library</h1>
+<p>Enter the one-time code from your terminal. The library works offline.</p>
+<form id="login"><label>One-time code<input type="password" required autocomplete="off" id="code"></label><button class="primary">Sign in</button></form>
+</section>
+<div id="workspace" hidden>
+<div class="row between"><small id="mode">Local library</small><div class="row"><button id="sample">Open synthetic study</button><button id="new">New question</button></div></div>
+<h1 id="heading">What are you investigating?</h1>
+<form id="search">
+<div class="searchbar"><input id="query" aria-label="Search question" placeholder="shade canopy temperature" required maxlength="1024"><select id="method" aria-label="Search method"><option value="ranked">BM25</option><option value="any">Any term</option><option value="literal">Literal</option><option value="identifier">Identifier</option></select><button class="primary" id="submit">Search locally</button></div>
+<details id="protocol"><summary>Question, languages and screening rules</summary>
+<div class="fields"><label>Full question<input id="original"></label><label>Turkish question<input id="turkish" lang="tr"></label>
+<label>Search language<select id="language"><option value="en">English</option><option value="tr">Türkçe</option></select></label><label>Search field<select id="field"><option value="">All fields</option><option>title</option><option>abstract</option><option>body</option></select></label>
+<label>Include<input id="include"></label><label>Exclude<input id="exclude"></label><label>Published from<input type="date" id="from"></label><label>Through<input type="date" id="to"></label></div>
+<label>Reviewed concepts for BM25 · separate synonyms with | and groups with a new line<textarea id="concepts"></textarea></label>
+<p>For example, shade | shading | shade net and, on the next line, canopy temperature | leaf temperature. All groups must match. Literal mode preserves case and punctuation.</p>
+</details>
+</form>
+<div id="tools" class="row" hidden>
+<label>Snapshot <select id="runs"></select></label>
+<button id="refresh">Refresh locally</button>
+<button id="changes">Changes</button>
+<button id="review">Screening</button>
+<button id="export">Export</button></div>
+<div id="coverage"></div>
+<section id="results" tabindex="-1">
+<div><div id="lanes"></div><div id="list"></div></div>
+<article id="reader" tabindex="-1"></article>
+</section>
+</div>
+</main>
+<dialog id="modal"><div class="row between"><small id="panelTitle"></small><button id="close">Close</button></div><div id="panel"></div><p id="error" role="alert"></p></dialog>
+<footer>LiteScholar · Local only · No provider connections</footer>
+</body></html>

@@ -1,0 +1,277 @@
+'use strict'
+const $ = id => document.getElementById(id)
+const el = (tag, text, cls) => {
+  const e = document.createElement(tag)
+  if (text !== undefined) e.textContent = text
+  if (cls) e.className = cls
+  return e
+}
+const showError = error => { $( $('modal').open ? 'error' : 'message').textContent = error.message || 'Operation interrupted. Reopen the saved snapshot.' }
+const act = fn => async e => {
+  e?.preventDefault()
+  $('message').textContent = $('error').textContent = ''
+  try { await fn(e) } catch (error) { showError(error) }
+}
+function button(label, fn, primary) {
+  const b = el('button', label, primary ? 'primary' : '')
+  b.type = 'button'
+  b.onclick = act(fn)
+  return b
+}
+const row = (...nodes) => { const e = el('div', undefined, 'row'); e.append(...nodes); return e }
+const detail = (title, ...nodes) => { const e = el('details'); e.append(el('summary',title), ...nodes); return e }
+const field = (name, type='input') => {
+  const label = el('label',name)
+  const input = Array.isArray(type) ? el('select') : el(type)
+  if (Array.isArray(type)) for (const x of type) input.add(new Option(x,x))
+  label.append(input)
+  return {label, input, get value(){return input.value}}
+}
+let csrf='', run, question, hits=[], events=[], selected, language='en'
+async function request(path,body,method) {
+  const headers={'X-CSRF':csrf}
+  if (body!==undefined) {
+    headers['Idempotency-Key']=crypto.randomUUID()
+    if (!(body instanceof FormData)) {headers['Content-Type']='application/json';body=JSON.stringify(body)}
+  }
+  const r=await fetch('/v1/'+path,{headers,body,method:method || (body===undefined?'GET':'POST'),cache:'no-store',redirect:'error'})
+  if(!r.ok) {
+    const v=await r.json()
+    throw Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
+  }
+  return r.json()
+}
+function panel(name,...nodes) {
+  $('panelTitle').textContent=name
+  $('panel').replaceChildren(...nodes)
+  $('error').textContent=''
+  if(!$('modal').open) $('modal').showModal()
+}
+$('close').onclick=()=>$('modal').close()
+$('modal').onclose=()=>$('panel').replaceChildren()
+async function start(){
+  const session=await request('session')
+  csrf=session.csrf
+  $('welcome').hidden=true
+  $('workspace').hidden=document.querySelector('nav').hidden=false
+  const qs=await request('searches')
+  if(qs.length) await openQuestion(qs[0])
+}
+$('login').onsubmit=act(async()=>{
+  const code=$('code').value.trim()
+  $('code').value=''
+  const r=await fetch('/v1/session',{method:'POST',body:code,redirect:'error'})
+  if(!r.ok) throw Error('Sign-in failed. Check the one-time code or restart the local service.')
+  await start()
+})
+$('logout').onclick=act(async()=>{await request('session',{},'DELETE');location.reload()})
+$('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
+$('new').onclick=()=>{
+  $('search').reset();$('heading').textContent='What are you investigating?'
+  $('mode').textContent='New local question'
+  $('tools').hidden=true
+  for(const id of ['list','reader','lanes','coverage']) $(id).replaceChildren()
+  question=run=undefined
+  $('query').focus()
+}
+$('library').onclick=act(async()=>{
+  const qs=await request('searches')
+  panel('Saved questions',el('h2',qs.length?'Select a question':'Your library is empty'))
+  for(const q of qs) $('panel').append(el('p',q.created),button(q.original,async()=>{$('modal').close();await openQuestion(q)}))
+})
+$('search').onsubmit=act(async()=>{
+  const query=$('query').value
+  const q={original:$('original').value||query,query,turkish:$('turkish').value,mode:$('method').value,language:$('language').value,
+    from:$('from').value,to:$('to').value,protocol:{include:$('include').value,exclude:$('exclude').value},sources:['local']}
+  if (question) q.previous=question.id
+  const groups=$('concepts').value.trim()
+  if(q.mode==='ranked') q.variants=[{language:q.language,query,field:$('field').value,concepts:groups?groups.split('\n').map(line=>line.split('|').map(t=>t.trim())):[]}]
+  const saved=await request('searches',q)
+  const result=await request('searches/'+saved.question+'/runs',{mode:'local'})
+  await openQuestion(await request('searches/'+saved.question),result.run)
+})
+async function openQuestion(q,id){
+  question=q
+  for(const f of ['original','turkish','query','language','from','to']) $(f).value=q[f]||''
+  $('method').value=q.mode
+  $('field').value=q.variants?.[0]?.field||''
+  $('concepts').value=(q.variants?.[0]?.concepts||[]).map(x=>x.join(' | ')).join('\n')
+  for(const k of ['include','exclude']) $(k).value=q.protocol?.[k]||''
+  $('heading').textContent=language==='tr'&&q.turkish?q.turkish:q.original
+  const runs=await request('searches/'+q.id+'/runs')
+  $('runs').replaceChildren()
+  runs.forEach((r,i)=>$('runs').add(new Option(r.length<10?r:'Run '+(runs.length-i)+' · '+r.slice(-6),r)))
+  if(runs.length) await openRun(id||runs[0])
+}
+$('runs').onchange=act(()=>openRun($('runs').value))
+$('refresh').onclick=act(async()=>{
+  const x=await request('searches/'+question.id+'/runs',{base:run.id,mode:'local'})
+  await openQuestion(question,x.run)
+  await changes()
+})
+async function openRun(id){
+  $('message').textContent='Reading snapshot…'
+  $('runs').value=id
+  $('tools').hidden=false
+  run=await request('runs/'+id+'/hits?limit=100')
+  hits=run.hits||[]
+  let cursor=run.next_cursor
+  while(cursor){const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor));hits.push(...page.hits);cursor=page.next_cursor}
+  events=await request('runs/'+id+'/reviews')
+  $('mode').textContent=(run.mode==='example'?'Synthetic study':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('message').textContent=''
+  $('changes').disabled=!run.base
+  const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
+  const coverage=gaps.length?'Partial coverage · '+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
+  const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
+  const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
+  $('coverage').replaceChildren(detail(coverage+' · '+count+' linked trial(s) · '+threads+' thread(s)',
+    ...run.sources.map(c=>el('p',[c.source,c.status,(c.observed||0)+' observations',c.reason,c.checkpoint,c.request].filter(Boolean).join(' · '))),
+    el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
+  $('reader').replaceChildren()
+  filterLane('all')
+  if(hits.length) await inspect(hits[0],false)
+}
+function filterLane(lane) {
+  $('lanes').replaceChildren()
+  $('list').replaceChildren()
+  for(const k of ['all','research','data','discussion','news']) {
+    const n=hits.filter(h=>k==='all'||h.lane===k).length
+    if(!n)continue
+    const b=button(k[0].toUpperCase()+k.slice(1)+' '+n,()=>filterLane(k))
+    b.setAttribute('aria-pressed',String(k===lane))
+    $('lanes').append(b)
+  }
+  if(!hits.length)$('list').append(el('h2','No local matches'),el('p','Check the coverage details. Try fewer terms or import a permitted source.'))
+  for(const h of hits.filter(h=>lane==='all'||h.lane===lane)){
+    const b=button('',()=>inspect(h,true))
+    b.dataset.edition=h.edition
+    b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.source,h.status,h.study].filter(Boolean).join(' · ')))
+    $('list').append(b)
+  }
+  markSelection()
+}
+function markSelection(){
+  for(const b of $('list').children) if(b.dataset.edition)b.setAttribute('aria-pressed',String(b.dataset.edition===selected))
+}
+async function inspect(h,jump){
+  selected=h.edition
+  markSelection()
+  const out=$('reader')
+  const {edition:m,warning}=await request('editions/'+h.edition)
+  if(selected!==h.edition)return
+  const related=events.filter(v=>v.edition===m.id)
+  out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
+  out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
+  if(m.note)out.append(el('p',m.note))
+  if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
+  if(m.sha256) {
+    const saved=related.find(v=>v.kind==='evidence')
+    const path='editions/'+m.id+'/passages?'
+    const read=async params=>{
+      const p=await request(path+params)
+      if(selected!==m.id)return
+      const quote=el('blockquote')
+      quote.append(el('mark','[ '+p.quote+' ]'))
+      const verified=related.find(v=>v.kind==='evidence'&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
+      const label=verified?'Verified quotation · '+verified.reviewer:'Passage candidate'
+      const loc=p.locator
+      span.replaceChildren(el('small',label),quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
+        detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),el('pre',(p.before||'')+p.quote+(p.after||'')))
+      if(!verified)span.append(button('I compared these words in context',async()=>{
+        await request('evidence',{kind:'evidence',run:run.id,edition:m.id,sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
+        events=await request('runs/'+run.id+'/reviews');await inspect(h,false)
+      }))
+    }
+    const span=el('div')
+    const section=field('Section heading'),a=field('Start byte'),z=field('End byte')
+    out.append(span,detail('Locate another passage',section.label,row(a.label,z.label),button('Inspect bytes',()=>{
+      const params=new URLSearchParams({section:section.value})
+      if(a.value)params.set('start',a.value)
+      if(z.value)params.set('end',z.value)
+      return read(params)
+    })))
+    try {await read(saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:m.source==='fixture'?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
+  } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
+  out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
+  for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
+  out.append(detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')),el('code',JSON.stringify(h.votes||{}))))
+  if(jump&&innerWidth<760)out.focus()
+}
+function decision(h) {
+  const stage=field('Stage',['title','full text']),choice=field('Decision',['uncertain','include','exclude','awaiting text'])
+  const reason=field('Reason',['','wrong setting','wrong outcome','simulation only','other']),note=field('Details','textarea')
+  const prior=events.filter(v=>v.kind==='decision'&&v.edition===h.edition).at(-1)
+  panel('Screening',el('h2',h.title),stage.label,choice.label,reason.label,note.label,button('Save decision',async()=>{
+    await request('decisions',{run:run.id,edition:h.edition,stage:stage.value,action:choice.value,reason:reason.value,note:note.value,rule:String(question.revision),prior:prior?.id})
+    await edited(h)
+  },true))
+}
+async function edited(h) {
+  $('modal').close()
+  events=await request('runs/'+run.id+'/reviews')
+  await inspect(h,false)
+}
+function claim(h,related){
+  const stance=field('Stance',['unresolved','supports','challenges','mixed','unsupported','abstract only','discussion'])
+  const words=field('Your interpretation','textarea'),reason=field('Rationale and limitations','textarea')
+  const ref=field('Verified evidence',['',...related.filter(v=>v.kind==='evidence').map(v=>v.id)])
+  panel('Finding',el('h2',h.title),words.label,stance.label,ref.label,reason.label,button('Save interpretation',async()=>{
+    await request('claims',{run:run.id,edition:h.edition,stance:stance.value,claim:words.value,reason:reason.value,evidence:ref.value?[ref.value]:[]})
+    await edited(h)
+  },true))
+}
+$('review').onclick=act(()=>{
+  panel('Screening queue',el('h2','Findings and decisions'))
+  for(const v of events.filter(v=>v.kind==='claim'||v.kind==='decision')) $('panel').append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
+  for(const h of hits)$('panel').append(el('hr'),button(h.title,()=>decision(h)))
+})
+async function changes(){
+  const diff=await request('runs/'+run.id+'/diff')
+  panel('Change inbox',el('h2','Since the previous snapshot'))
+  if(!diff.length)$('panel').append(el('p','No observed differences in these saved results.'))
+  for(const v of diff)$('panel').append(el('h3',v.kind),el('p',[v.family,hits.find(h=>h.edition===v.edition)?.title,v.from,v.to].filter(Boolean).join(' · ')))
+}
+$('changes').onclick=act(changes)
+$('export').onclick=act(async()=>{
+  const {revision}=await request('session')
+  const preview=async audience=>{
+    const x=await request('exports',{run:run.id,revision,audience})
+    panel('Export preview',el('h2',audience==='share'?'Redacted handoff':'Private local bundle'),el('p','Snapshot '+run.id+' · review revision '+revision),el('code',x.digest),el('p',x.omissions?.join(' · ')||'This includes private strategy and review notes.'),
+      button('Confirm and download',async()=>{
+        await request('exports/'+x.id+'/confirm',{digest:x.digest})
+        const a=el('a');a.href='/v1/exports/'+x.id;a.download='evidence.json';a.click()
+      },true),button('Change audience',choose))
+  }
+  function choose(){panel('Export',el('h2','Choose an audience'),row(button('Local bundle',()=>preview('local')),button('Redacted handoff',()=>preview('share'))))}
+  choose()
+})
+$('add').onclick=act(()=>{
+  const file=field('Local file'),format=field('Format',['text','csl']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
+  file.input.type='file'
+  const check=field('I may retain, display and index this file locally.');check.input.type='checkbox'
+  const quote=field('I may export excerpts locally.');quote.input.type='checkbox'
+  panel('Import',el('h2','Attach a permitted source'),file.label,format.label,title.label,version.label,language.label,basis.label,check.label,quote.label,
+    button('Import to library',async()=>{
+      if(!check.input.checked||!file.input.files.length||!basis.value)throw Error('Choose a file and confirm your permission.')
+      const body=new FormData()
+      body.set('metadata',JSON.stringify({title:title.value,format:format.value,version:version.value,language:language.value,rights:{basis:basis.value,display:true,retain:true,index:true,quote:quote.input.checked}}))
+      body.set('file',file.input.files[0])
+      const x=await request('imports',body)
+      $('modal').close()
+      $('message').textContent=x.count+' imported. Search or refresh to see the new source.'
+    },true))
+})
+$('settings').onclick=act(async()=>{
+  const x=await request('owner/providers')
+  panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. A self-hosted operator can inspect server memory.'),
+    el('p','Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
+    el('pre',JSON.stringify(x.ledger.limits,null,2)),el('p',x.backup))
+})
+$('locale').onclick=act(async()=>{
+  language=language==='en'?'tr':'en'
+  document.documentElement.lang=language
+  for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
+  if(question)await openQuestion(question,run?.id)
+})
+start().catch(()=>{ $('code').focus() })

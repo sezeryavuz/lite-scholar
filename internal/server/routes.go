@@ -1,0 +1,466 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func parts(path string) (string, string, string) {
+	v := strings.Split(strings.TrimPrefix(path, "/v1/"), "/")
+	if len(v) > 3 {
+		return "", "", ""
+	}
+	v = append(v, "", "")
+	return v[0], v[1], v[2]
+}
+func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
+	st := s.Store
+	k, id, op := parts(r.URL.Path)
+	q := r.URL.Query()
+	var v any
+	var e error
+	if !p.allows("records:read") {
+		fail(w, 403, "scope")
+		return
+	}
+	switch k {
+	case "collections":
+		v = M{"library": p.Library, "profile": st.Profile}
+	case "providers":
+		v = s.providers()
+	case "owner":
+		if id != "providers" {
+			fail(w, 404, "unknown")
+			return
+		}
+		v = s.settings(p)
+	case "searches":
+		if !p.allows("search:local") {
+			fail(w, 403, "scope")
+			return
+		}
+		if id == "" {
+			v, e = st.Questions()
+		} else if op == "runs" {
+			v, e = st.Runs(id)
+		} else {
+			v, e = st.Question(id)
+		}
+	case "jobs":
+		var state, run string
+		e = st.DB.QueryRow("select state,run from jobs where id=?", id).Scan(&state, &run)
+		v = M{"state": state, "run": run}
+	case "runs":
+		var run library.Run
+		run, e = st.Run(id)
+		if e != nil {
+			break
+		}
+		if p.Audience != "" && id != p.Audience {
+			fail(w, 404, "not_found")
+			return
+		}
+		if !p.allows("search:local") {
+			for i := range run.Sources {
+				run.Sources[i].Request = ""
+				run.Sources[i].Next = ""
+			}
+			for i := range run.Hits {
+				run.Hits[i].Why = "local match"
+			}
+			run.Observations = nil
+		}
+		if run.Status == "failed" && op == "hits" {
+			send(w, 503, run)
+			return
+		}
+		switch op {
+		case "coverage":
+			v = run.Sources
+		case "diff":
+			base := q.Get("base")
+			if base == "" {
+				base = run.Base
+			}
+			if !p.allows("search:local") {
+				fail(w, 403, "scope")
+				return
+			}
+			a, err := st.Run(base)
+			e = err
+			v = library.Diff(a, run)
+		case "reviews":
+			if p.Audience != "" {
+				fail(w, 403, "scope")
+				return
+			}
+			if !p.allows("passages:read") {
+				fail(w, 403, "scope")
+				return
+			}
+			v, e = st.Events(id, st.Revision())
+		case "hits", "":
+			limit := 25
+			if q.Has("limit") {
+				limit, _ = strconv.Atoi(q.Get("limit"))
+			}
+			if limit < 1 || limit > 100 {
+				fail(w, 422, "page_size")
+				return
+			}
+			offset := 0
+			filter := id + "|" + q.Get("lane")
+			if lane := q.Get("lane"); lane != "" {
+				hits := []library.Hit{}
+				for _, h := range run.Hits {
+					if h.Lane == lane {
+						hits = append(hits, h)
+					}
+				}
+				run.Hits = hits
+			}
+			if token := q.Get("cursor"); token != "" {
+				n, _, _ := strings.Cut(token, ".")
+				offset, _ = strconv.Atoi(n)
+				if offset < 0 || offset > len(run.Hits) || s.cursor(filter, offset) != token {
+					fail(w, 422, "cursor")
+					return
+				}
+			}
+			end := min(offset+limit, len(run.Hits))
+			next := ""
+			if end < len(run.Hits) {
+				next = s.cursor(filter, end)
+			}
+			total := len(run.Hits)
+			run.Hits = run.Hits[offset:end]
+			v = struct {
+				library.Run
+				Next  string `json:"next_cursor,omitempty"`
+				Total int    `json:"total"`
+			}{run, next, total}
+		default:
+			fail(w, 404, "not_found")
+			return
+		}
+	case "editions":
+		if !s.visible(p, id) {
+			fail(w, 404, "not_found")
+			return
+		}
+		if op == "passages" {
+			if !p.allows("passages:read") {
+				fail(w, 403, "scope")
+				return
+			}
+			a, z := -1, 0
+			if q.Has("start") {
+				a, e = strconv.Atoi(q.Get("start"))
+				if e != nil || a < 0 {
+					fail(w, 422, "offset")
+					return
+				}
+			}
+			if q.Has("end") {
+				z, e = strconv.Atoi(q.Get("end"))
+				if e != nil || z <= a {
+					fail(w, 422, "offset")
+					return
+				}
+			}
+			v, e = st.Passage(id, q.Get("section"), a, z)
+		} else if op == "" {
+			m, err := st.Edition(id)
+			e = err
+			m.CSL = nil
+			if !p.allows("passages:read") {
+				m.Abstract = ""
+				m.Note = ""
+			}
+			if p.Role != "owner" {
+				m.Rights = library.Rights{Basis: m.Rights.Basis}
+			}
+			v = M{"edition": m, "warning": m.Warning(st.Now())}
+		} else {
+			fail(w, 404, "unsupported")
+			return
+		}
+	case "evidence":
+		if !p.allows("passages:read") {
+			fail(w, 403, "scope")
+			return
+		}
+		ev, err := st.Event(id)
+		e = err
+		if e == nil && (ev.Kind != "evidence" || !s.visible(p, ev.Edition)) {
+			e = library.Missing
+		}
+		v = ev
+	case "exports":
+		if !p.allows("export:create") {
+			fail(w, 403, "scope")
+			return
+		}
+		s.exportReply(w, p, id)
+		return
+	case "alerts":
+		if p.Audience != "" {
+			fail(w, 403, "scope")
+			return
+		}
+		v, e = st.Alerts()
+	default:
+		fail(w, 404, "unsupported")
+		return
+	}
+	if e != nil {
+		failure(w, e)
+		return
+	}
+	tag := strconv.Quote(library.Digest(v))
+	w.Header().Set("ETag", tag)
+	if r.Header.Get("If-None-Match") == tag {
+		w.WriteHeader(304)
+		return
+	}
+	send(w, 200, v)
+}
+func (s *Server) visible(p *Principal, id string) bool {
+	if p.Audience == "" {
+		return true
+	}
+	r, e := s.Store.Run(p.Audience)
+	if e != nil {
+		return false
+	}
+	for _, h := range r.Hits {
+		if h.Edition == id {
+			return true
+		}
+	}
+	return false
+}
+func errResult(e error) (int, M) {
+	status, code := 422, "invalid_input"
+	switch e {
+	case library.Denied:
+		status, code = 403, "denied"
+	case library.Conflict:
+		status, code = 409, "edition_mismatch"
+	case library.Missing:
+		status, code = 404, "not_found"
+	case library.Capacity:
+		status, code = 507, "capacity"
+	}
+	return status, M{"error": M{"code": code, "retryable": false}, "request_id": library.ID("req")}
+}
+func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
+	st := s.Store
+	k, id, op := parts(r.URL.Path)
+	scope := map[string]string{"example": "import:write", "imports": "import:write", "editions": "import:write", "searches": "search:local", "exports": "export:create", "decisions": "review:write", "relations": "review:write", "claims": "review:write", "notices": "review:write", "evidence": "review:write", "alerts": "review:write"}[k]
+	if scope == "" || !p.allows(scope) {
+		return errResult(library.Denied)
+	}
+	switch k {
+	case "example":
+		run, e := st.Example()
+		if e != nil {
+			return errResult(e)
+		}
+		return 201, M{"run": run.ID, "question": run.Question}
+	case "imports":
+		return s.importFile(r, b)
+	case "editions":
+		if op == "locations" {
+			m, e := st.Edition(id)
+			if e != nil {
+				return errResult(e)
+			}
+			return 200, M{"edition": id, "available": m.Hash != "", "lookup": "local only"}
+		}
+		if op == "artifacts" {
+			return s.importFile(r, b)
+		}
+	case "searches":
+		if id == "" {
+			var q library.Question
+			if library.Decode(b, &q) != nil || q.ID != "" || q.Created != "" {
+				return errResult(library.Invalid)
+			}
+			q, e := st.Save(q)
+			if e != nil {
+				return errResult(e)
+			}
+			return 201, M{"question": q.ID, "revision": q.Revision}
+		}
+		q, e := st.Question(id)
+		if e != nil {
+			return errResult(e)
+		}
+		if op == "preview" {
+			return 200, M{"plan": library.Digest(q), "mode": "local", "external_attempts": 0, "recipe": library.Recipe}
+		}
+		if op != "runs" {
+			return errResult(library.Invalid)
+		}
+		var a struct {
+			Mode, Base, Plan string
+			Revision         int
+		}
+		if library.Decode(b, &a) != nil || a.Revision != 0 && a.Revision != q.Revision || a.Plan != "" && a.Plan != library.Digest(q) {
+			return errResult(library.Invalid)
+		}
+		if a.Mode != "" && a.Mode != "local" {
+			return errResult(library.Denied)
+		}
+		job := library.ID("job")
+		if _, e = st.DB.Exec("insert into jobs values(?,'running','')", job); e != nil {
+			return errResult(e)
+		}
+		run, e := st.Local(id, a.Base)
+		if e != nil {
+			st.DB.Exec("update jobs set state='failed' where id=?", job)
+			return errResult(e)
+		}
+		if _, e = st.DB.Exec("update jobs set state='complete',run=? where id=?", run.ID, job); e != nil {
+			return errResult(e)
+		}
+		return 202, M{"job": job, "status_url": "/v1/jobs/" + job, "run": run.ID, "state": "complete"}
+	case "decisions", "evidence", "relations", "claims", "notices":
+		var ev library.Event
+		if library.Decode(b, &ev) != nil || ev.ID != "" || ev.At != "" {
+			return errResult(library.Invalid)
+		}
+		ev.Kind = strings.TrimSuffix(k, "s")
+		ev.Reviewer = p.Actor
+		ev, e := st.Record(ev)
+		if e != nil {
+			return errResult(e)
+		}
+		return 201, M{"id": ev.ID, "revision": st.Revision()}
+	case "exports":
+		if id == "" {
+			var x library.Export
+			if library.Decode(b, &x) != nil || x.Cutoff != "" {
+				return errResult(library.Invalid)
+			}
+			out, e := st.Bundle(x)
+			if e != nil {
+				return errResult(e)
+			}
+			id = library.ID("export")
+			if _, e = st.DB.Exec("insert into exports values(?,?,?,?,?,0)", id, p.Actor, library.JSON(out.Request), library.Digest(out), st.Now().Add(6*time.Hour).Unix()); e != nil {
+				return errResult(e)
+			}
+			return 200, M{"export": id}
+		}
+		if op == "confirm" {
+			var a struct{ Digest string }
+			if library.Decode(b, &a) != nil {
+				return errResult(library.Invalid)
+			}
+			res, e := st.DB.Exec("update exports set confirmed=1 where id=? and owner=? and digest=? and expires>?", id, p.Actor, a.Digest, st.Now().Unix())
+			if e != nil {
+				return errResult(e)
+			}
+			if n, _ := res.RowsAffected(); n != 1 {
+				return errResult(library.Conflict)
+			}
+			return 200, M{"export": id}
+		}
+	}
+	return errResult(library.Invalid)
+}
+func (s *Server) exportReply(w http.ResponseWriter, p *Principal, id string) {
+	st := s.Store
+	var data []byte
+	var hash string
+	var expiry int64
+	var confirmed bool
+	if st.DB.QueryRow("select params,digest,expires,confirmed from exports where id=? and owner=?", id, p.Actor).Scan(&data, &hash, &expiry, &confirmed) != nil {
+		fail(w, 404, "not_found")
+		return
+	}
+	if expiry <= st.Now().Unix() {
+		send(w, 410, M{"id": id, "state": "expired_artifact"})
+		return
+	}
+	var x library.Export
+	if json.Unmarshal(data, &x) != nil {
+		fail(w, 503, "integrity")
+		return
+	}
+	out, e := st.Bundle(x)
+	if e != nil || library.Digest(out) != hash {
+		fail(w, 409, "rights_or_warning_change")
+		return
+	}
+	if !confirmed {
+		send(w, 200, M{"id": id, "digest": hash, "omissions": out.Omissions, "hashes": out.Hashes, "request": x})
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="evidence.json"`)
+	send(w, 200, out)
+}
+func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
+	_, params, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if e != nil || params["boundary"] == "" {
+		return errResult(library.Invalid)
+	}
+	reader := multipart.NewReader(bytes.NewReader(b), params["boundary"])
+	var body []byte
+	var info struct {
+		Title, Format, Version, Language, Identifier string
+		Rights                                       library.Rights
+	}
+	for i := 0; i < 2; i++ {
+		part, e := reader.NextRawPart()
+		if e != nil {
+			return errResult(library.Invalid)
+		}
+		switch part.FormName() {
+		case "file":
+			body, e = io.ReadAll(io.LimitReader(part, 64<<20+1))
+			if e != nil || len(body) > 64<<20 {
+				return errResult(library.Invalid)
+			}
+		case "metadata":
+			v, e := io.ReadAll(io.LimitReader(part, 8192))
+			if e != nil || library.Decode(v, &info) != nil {
+				return errResult(library.Invalid)
+			}
+		default:
+			return errResult(library.Invalid)
+		}
+	}
+	if len(body) == 0 {
+		return errResult(library.Invalid)
+	}
+	info.Rights.Reviewer = "owner"
+	info.Rights.Reviewed = s.Store.Time()
+	m := library.Edition{Title: info.Title, Language: info.Language, Version: info.Version, Native: info.Identifier, Source: "local", Rights: info.Rights}
+	if m.Native == "" {
+		m.Native = library.Hash(body)
+	}
+	var out []library.Edition
+	switch info.Format {
+	case "text":
+		out, e = s.Store.Import([]library.Input{{Meta: m, Text: body}})
+	case "csl":
+		out, e = s.Store.CSL(body, m.Rights)
+	default:
+		return errResult(library.Invalid)
+	}
+	if e != nil {
+		return errResult(e)
+	}
+	return 201, M{"count": len(out), "edition": out[0].ID}
+}

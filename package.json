@@ -1,0 +1,6 @@
+{
+  "name": "lite-scholar-browser-tests",
+  "private": true,
+  "scripts": {"test": "node scripts/browser.cjs"},
+  "devDependencies": {"playwright": "1.66.0"}
+}

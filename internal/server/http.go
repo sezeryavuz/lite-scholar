@@ -1,0 +1,322 @@
+// Package server serves the same /v1 contract to first-party and scoped clients.
+package server
+
+import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"database/sql"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed web/*
+var assets embed.FS
+
+type M = map[string]any
+type Principal struct {
+	Actor, Library, Role, CSRF, Audience string
+	Scopes                               []string
+	Expiry, Auth, Window                 time.Time
+	Used                                 int
+}
+
+func (p *Principal) allows(scope string) bool {
+	if p.Role == "owner" {
+		return true
+	}
+	for _, v := range p.Scopes {
+		if v == scope {
+			return true
+		}
+	}
+	return false
+}
+
+type Server struct {
+	Store     *library.Store
+	Ledger    *policy.Ledger
+	Origin    string
+	Bootstrap string
+	signing   []byte
+	sessions  map[string]*Principal
+	mu        sync.Mutex
+	clients   chan struct{}
+}
+
+func New(st *library.Store, l *policy.Ledger, origin string) *Server {
+	return &Server{Store: st, Ledger: l, Origin: origin, Bootstrap: library.ID("login"), signing: []byte(library.ID("key")), sessions: map[string]*Principal{}, clients: make(chan struct{}, 32)}
+}
+func (s *Server) issue(p Principal) string {
+	tok := library.ID("access")
+	s.sessions[library.Hash([]byte(tok))] = &p
+	return tok
+}
+func (s *Server) cookie(raw string) *http.Cookie {
+	return &http.Cookie{Name: "lite", Value: raw, Path: "/", SameSite: http.SameSiteStrictMode, HttpOnly: true, Secure: strings.HasPrefix(s.Origin, "https://")}
+}
+func (s *Server) auth(r *http.Request) (*Principal, string) {
+	raw, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !bearer {
+		c, e := r.Cookie("lite")
+		if e != nil {
+			return nil, ""
+		}
+		raw = c.Value
+	}
+	key := library.Hash([]byte(raw))
+	p := s.sessions[key]
+	if p == nil || p.Library != s.Store.Library || !p.Expiry.After(s.Store.Now()) || bearer != (p.CSRF == "") {
+		return nil, ""
+	}
+	return p, key
+}
+func send(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	w.Write(library.Canonical(v))
+}
+func fail(w http.ResponseWriter, status int, code string) {
+	send(w, status, M{"error": M{"code": code, "retryable": status == 429}, "request_id": library.ID("req")})
+}
+func failure(w http.ResponseWriter, e error) {
+	switch e {
+	case library.Missing, sql.ErrNoRows:
+		fail(w, 404, "not_found")
+	case library.Denied:
+		fail(w, 403, "rights_denied")
+	case library.Conflict:
+		fail(w, 409, "edition_mismatch")
+	case library.Damaged:
+		fail(w, 503, "integrity_failure")
+	case library.Capacity:
+		fail(w, 507, "capacity")
+	default:
+		fail(w, 422, "invalid_input")
+	}
+}
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-DNS-Prefetch-Control", "off")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	host := strings.SplitN(s.Origin, "://", 2)[1]
+	path := r.URL.Path
+	if r.Host != host && !(r.Host == "healthcheck.railway.app" && path == "/readyz" && strings.HasPrefix(s.Origin, "https://")) {
+		fail(w, 403, "host")
+		return
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && origin != s.Origin {
+		fail(w, 403, "origin")
+		return
+	}
+	if r.Method == "GET" {
+		switch path {
+		case "/healthz", "/readyz":
+			var n int
+			if path == "/readyz" && s.Store.DB.QueryRow("select count(*) from config").Scan(&n) != nil {
+				fail(w, 503, "unready")
+				return
+			}
+			send(w, 200, M{"ok": true})
+			return
+		case "/", "/app.js", "/app.css":
+			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/app.css": "text/css"}[path]
+			if path == "/" {
+				path = "/index.html"
+			}
+			b, e := assets.ReadFile("web" + path)
+			if e != nil {
+				fail(w, 404, "missing")
+				return
+			}
+			h.Set("Content-Type", typ+"; charset=utf-8")
+			w.Write(b)
+			return
+		}
+	}
+	if !strings.HasPrefix(path, "/v1/") || strings.Contains(path, "..") || strings.Contains(path, "//") || r.URL.RawPath != "" {
+		fail(w, 404, "unsupported_version_or_route")
+		return
+	}
+	write := r.Method != "GET"
+	if write && r.Method != "POST" && r.Method != "DELETE" {
+		fail(w, 405, "method")
+		return
+	}
+	select {
+	case s.clients <- struct{}{}:
+		defer func() { <-s.clients }()
+	default:
+		fail(w, 429, "busy")
+		return
+	}
+	if path == "/v1/session" && r.Method == "POST" {
+		if r.Header.Get("Origin") != s.Origin {
+			fail(w, 403, "origin")
+			return
+		}
+		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 256))
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if e != nil || s.Bootstrap == "" || subtle.ConstantTimeCompare([]byte(s.Bootstrap), b) != 1 {
+			fail(w, 401, "login")
+			return
+		}
+		s.Bootstrap = ""
+		now := s.Store.Now()
+		p := Principal{Actor: "owner", Role: "owner", Library: s.Store.Library, CSRF: library.ID("csrf"), Auth: now, Expiry: now.Add(8 * time.Hour)}
+		http.SetCookie(w, s.cookie(s.issue(p)))
+		send(w, 200, M{"csrf": p.CSRF, "library": p.Library})
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, key := s.auth(r)
+	if p == nil {
+		fail(w, 401, "authentication_required")
+		return
+	}
+	now := s.Store.Now()
+	if now.Sub(p.Window) >= time.Minute {
+		p.Window = now
+		p.Used = 0
+	}
+	p.Used++
+	if p.Used > 240 {
+		fail(w, 429, "rate")
+		return
+	}
+	if lib := r.Header.Get("X-Library"); lib != "" && lib != p.Library {
+		fail(w, 403, "scope")
+		return
+	}
+	if write && p.CSRF != "" && (r.Header.Get("Origin") != s.Origin || r.Header.Get("X-CSRF") != p.CSRF) {
+		fail(w, 403, "csrf")
+		return
+	}
+	if path == "/v1/session" {
+		if !write {
+			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "library": p.Library, "revision": s.Store.Revision()})
+			return
+		}
+		if r.Method == "DELETE" {
+			delete(s.sessions, key)
+			c := s.cookie("")
+			c.MaxAge = -1
+			http.SetCookie(w, c)
+			send(w, 200, M{"ended": true})
+			return
+		}
+	}
+	if strings.HasPrefix(path, "/v1/owner/") && (p.Role != "owner" || p.CSRF == "") {
+		fail(w, 403, "owner_only")
+		return
+	}
+	if !write {
+		s.get(w, r, p)
+		return
+	}
+	limit := int64(128 << 10)
+	if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
+		limit = 65 << 20
+	}
+	b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if e != nil {
+		fail(w, 413, "body_limit")
+		return
+	}
+	if len(b) == 0 {
+		b = []byte("{}")
+	}
+	if strings.HasPrefix(path, "/v1/owner/") {
+		s.owner(w, r, p, key, b)
+		return
+	}
+	idem := r.Header.Get("Idempotency-Key")
+	if len(idem) < 8 || len(idem) > 128 {
+		fail(w, 422, "idempotency_key_required")
+		return
+	}
+	digest := library.Hash(b)
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		var body any
+		d := json.NewDecoder(bytes.NewReader(b))
+		d.UseNumber()
+		if d.Decode(&body) != nil || d.Decode(new(any)) != io.EOF {
+			fail(w, 422, "invalid_json")
+			return
+		}
+		digest = library.Digest(body)
+	}
+	op := r.Method + " " + path
+	args := []any{p.Actor, p.Library, op, library.Hash([]byte(idem))}
+	var old string
+	var status int
+	var result []byte
+	var expiry int64
+	db := s.Store.DB
+	e = db.QueryRow("select digest,status,result,expires from receipt where actor=? and library=? and action=? and key=?", args...).Scan(&old, &status, &result, &expiry)
+	if e == nil && expiry > now.Unix() {
+		if digest != old {
+			fail(w, 409, "key_reused")
+			return
+		}
+		if status == 0 {
+			fail(w, 409, "outcome_uncertain")
+			return
+		}
+		var v M
+		if json.Unmarshal(result, &v) != nil {
+			fail(w, 503, "receipt")
+			return
+		}
+		if id, ok := v["export"].(string); ok {
+			s.exportReply(w, p, id)
+			return
+		}
+		send(w, status, v)
+		return
+	} else if e != nil && !errors.Is(e, sql.ErrNoRows) {
+		fail(w, 503, "receipt")
+		return
+	}
+	if match := r.Header.Get("If-Match"); match != "" && match != strconv.Quote(strconv.Itoa(s.Store.Revision())) {
+		fail(w, 412, "stale_revision")
+		return
+	}
+	if _, e = db.Exec("insert or replace into receipt values(?,?,?,?,?,?,0,null)", append(args, digest, now.Add(24*time.Hour).Unix())...); e != nil {
+		fail(w, 503, "receipt")
+		return
+	}
+	status, res := s.post(r, p, b)
+	// Only opaque result identifiers and safe status codes survive a retry.
+	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(res)}, args...)...); e != nil {
+		fail(w, 503, "receipt")
+		return
+	}
+	if id, ok := res["export"].(string); ok {
+		s.exportReply(w, p, id)
+		return
+	}
+	send(w, status, res)
+}
+func (s *Server) cursor(id string, offset int) string {
+	v := strconv.Itoa(offset)
+	mac := hmac.New(sha256.New, s.signing)
+	mac.Write([]byte(s.Store.Library + "|" + id + "|" + v))
+	return v + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}

@@ -390,8 +390,7 @@ func (s *Store) Freeze(q Question, r Run) (Run, error) {
 		r.Status = "failed"
 		r.Complete = false
 	}
-	_, e := s.DB.Exec("insert into run values(?,?,?)", r.ID, q.ID, JSON(r))
-	return r, e
+	return r, s.commitRun(r)
 }
 func (s *Store) Run(id string) (Run, error) {
 	var r Run
