@@ -20,7 +20,7 @@ for source in v["sources"]:
 '
 ```
 
-The [registry](../internal/provider/profiles.tsv) lists 42 profiles, including separate access modes. [Review notes](../internal/provider/evidence.go) supply the public reading list and context. [Descriptions](../internal/provider/contract.go) and [operation limits](../internal/provider/budget.go) feed the CLI, `GET /v1/providers`, settings and tests. A review date records a reference check. The independent reviewer remains pending. The first review window ends at the start of 2027-03-13 UTC. After expiry a fixture route stops until reassessed. A failing regression at that boundary needs an explicit policy update. Never change the clock to clear it.
+The [registry](../internal/provider/profiles.tsv) lists 43 profiles, including separate access modes. [Review notes](../internal/provider/evidence.go) supply the public reading list and context. [Descriptions](../internal/provider/contract.go) and [operation limits](../internal/provider/budget.go) feed the CLI, `GET /v1/providers`, settings and tests. A review date records a reference check. The independent reviewer remains pending. The first review window ends at the start of 2027-03-13 UTC. After expiry a fixture route stops until reassessed. A failing regression at that boundary needs an explicit policy update. Never change the clock to clear it.
 
 | Path | What to inspect | Limits of this exercise |
 |---|---|---|
@@ -621,4 +621,51 @@ discussion grants quotation rights or adds independent study evidence.
 
 ```sh
 GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^TestForum' ./internal/provider
+```
+
+## Institutional collection example
+
+The [OAI-PMH 2.0 protocol](https://www.openarchives.org/OAI/openarchivesprotocol.html)
+defines repository messages and date selection. It supplies no blanket
+permission to harvest, reuse or download material. The `oai` profile stays
+unavailable. A real operator needs the institution's base URL, collection,
+format, rights, deletion rules, limits, granularity and independent review.
+
+The `oai_demo` profile models one fictional Example Field Institute
+collection. In **Simulate discovery**, select only this profile under
+**Additional source fixtures**. Choose **Canopy observations**, then
+**Follow a second page of results** under **Simulation options**. Review
+three initial routes. No topic terms leave the local matcher.
+
+1. `Identify` checks the name, endpoint, version, earliest date, daily
+   precision and persistent deletion notices. `ListSets` must then confirm
+   the exact `field:canopy` collection. A failed check prevents dependent
+   reads. Both checks consume attempts.
+2. Choose inclusive `ListRecords` dates or `GetRecord` for the example ID
+   ending in 701. The approved sample accepts at most 50 records per page,
+   one MiB per response and four starts at five-second intervals. A
+   continuation sends only the verb and returned opaque token.
+3. Inspect record 701 for an English title match and 702 for a Turkish
+   subject match. The unmatched entry still counts toward coverage.
+   The interface generates labels from public IDs. Names, titles, subjects,
+   abstracts and arbitrary links stay out of the stored projection. A DOI
+   reported by this repository needs separate verification.
+4. Compare `2024-03`, an unspecified Dublin Core date, with the December
+   2026 record datestamps. A refresh removes listing 702. This updates the
+   catalog history only. No paper correction or retraction follows from it.
+5. To see a gap, interrupt page two. Before expiry, retry just the remaining
+   page after the displayed pause. After expiry, inspect the preview for
+   a full restart of the date window. The two successful control checks
+   stay in the same approved snapshot. The local token lifetime is at most
+   five minutes. A changed count, repeated ID or missing page leaves a gap.
+   A calendar step checks the previous two days again and stops at the last
+   closed UTC day. No calendar runs in the background.
+
+Use [the API](api.md#check-a-repository-collection) to inspect record
+headers. All these retention rules apply to authored examples. For a
+missing institution, select an approved OpenAIRE search or save a manual
+reference separately.
+
+```sh
+GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^TestInstitute' ./internal/provider
 ```

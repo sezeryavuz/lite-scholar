@@ -19,6 +19,9 @@ func emptyCollection(tm Template) string {
 	case "recent", "releases", "since":
 		return "[]"
 	case "pages":
+		if tm.Query.Provider == "oai_demo" {
+			return instituteEnvelope(tm.Parameters, `<error code="noRecordsMatch"/>`)
+		}
 		return `<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><error code="noRecordsMatch"/></OAI-PMH>`
 	case "incoming", "outgoing":
 		if tm.Query.Provider == "opencitations" {

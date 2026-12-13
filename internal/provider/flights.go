@@ -155,6 +155,7 @@ func (r Response) clone() Response {
 	r.Coverage.Selection = slices.Clone(r.Coverage.Selection)
 	r.Coverage.Feed = copyValue(r.Coverage.Feed)
 	r.Coverage.FeedKeys = slices.Clone(r.Coverage.FeedKeys)
+	r.Coverage.CatalogRecords = slices.Clone(r.Coverage.CatalogRecords)
 	r.Coverage.Total = copyValue(r.Coverage.Total)
 	r.Page.Total = copyValue(r.Page.Total)
 	r.Page.Locations = copyValue(r.Page.Locations)
@@ -170,6 +171,7 @@ func (r Response) clone() Response {
 			x.Dataset.Tags = slices.Clone(x.Dataset.Tags)
 		}
 		x.Feed = copyValue(x.Feed)
+		x.Repository = copyValue(x.Repository)
 		x.Post = copyValue(x.Post)
 		x.Project = copyValue(x.Project)
 		x.Product = x.Product.clone()

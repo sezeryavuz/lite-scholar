@@ -327,11 +327,26 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 		}
 	}
 	current := losses(b.Sources)
+	removed := map[[2]string]string{}
+	for _, source := range b.Sources {
+		if source.Status != "ok" {
+			continue
+		}
+		for _, header := range source.CatalogRecords {
+			if header.Deleted {
+				removed[[2]string{source.Source, header.Identifier}] = header.Datestamp
+			}
+		}
+	}
 	for _, h := range a.Hits {
 		if c, ok := current[h.Source]; ok && !one(c.Status, "ok", "empty") {
 			continue
 		}
 		if !seen[h.Edition] {
+			if day := removed[[2]string{h.Source, h.Native}]; day != "" {
+				out = append(out, Change{h.Family, h.Edition, "catalog entry removed", "listed", "deleted record · " + day})
+				continue
+			}
 			out = append(out, Change{h.Family, h.Edition, "not observed this run", h.Status, ""})
 		}
 	}

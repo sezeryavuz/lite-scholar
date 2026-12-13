@@ -519,3 +519,18 @@ observation has an `instance` and `topic_id`. A post has an instance-wide
 `post_id` and a separate `post_number` for its place in the thread.
 The [forum example](sources.md#public-forum-example) gives the exact
 interpretation and limits.
+
+## Check a repository collection
+
+Use `{"sources":["oai_demo"],"two_pages":true}` in a simulation preview.
+Set `"page_gap":"oai_demo"` to interrupt the second page. Alternatively,
+preview `{"sources":["oai_demo"],"collection":"record"}` to resolve one
+named entry. An approved collection cannot be changed on a retry.
+
+The management receipts for `identify` and `sets` are counted separately.
+They add no results. Inspect `catalog_records` for every valid record header
+including entries filtered locally and deleted listings. Each header has
+`identifier`, `datestamp` and `deleted`. Compare `local_match`, `date`,
+`datestamp` and any `reported_doi` in the retained observations. Avoid
+treating an unmatched record or a missing listing as a scientific claim.
+See [repository limits and examples](sources.md#institutional-collection-example).

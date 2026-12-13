@@ -15,19 +15,20 @@ import (
 )
 
 type Record struct {
-	Feed                                                                                            *FeedEntry       `json:"feed,omitempty"`
-	Post                                                                                            *StackPost       `json:"post,omitempty"`
-	Project                                                                                         *ProjectChange   `json:"project,omitempty"`
-	Product                                                                                         *ResearchProduct `json:"product,omitempty"`
-	Dataset                                                                                         *Dataset         `json:"dataset,omitempty"`
-	Deposit                                                                                         *Deposit         `json:"deposit,omitempty"`
-	Life                                                                                            *LifeIndex       `json:"life_index,omitempty"`
-	Index                                                                                           *NationalIndex   `json:"national_index,omitempty"`
-	Citation                                                                                        *Citation        `json:"citation,omitempty"`
-	Preprint                                                                                        *Preprint        `json:"Preprint,omitempty"`
-	Journal                                                                                         string           `json:"Journal,omitempty"`
-	Serials                                                                                         []string         `json:"Serials,omitempty"`
-	OtherTitles                                                                                     []string         `json:"OtherTitles,omitempty"`
+	Repository                                                                                      *RepositoryRecord `json:"repository,omitempty"`
+	Feed                                                                                            *FeedEntry        `json:"feed,omitempty"`
+	Post                                                                                            *StackPost        `json:"post,omitempty"`
+	Project                                                                                         *ProjectChange    `json:"project,omitempty"`
+	Product                                                                                         *ResearchProduct  `json:"product,omitempty"`
+	Dataset                                                                                         *Dataset          `json:"dataset,omitempty"`
+	Deposit                                                                                         *Deposit          `json:"deposit,omitempty"`
+	Life                                                                                            *LifeIndex        `json:"life_index,omitempty"`
+	Index                                                                                           *NationalIndex    `json:"national_index,omitempty"`
+	Citation                                                                                        *Citation         `json:"citation,omitempty"`
+	Preprint                                                                                        *Preprint         `json:"Preprint,omitempty"`
+	Journal                                                                                         string            `json:"Journal,omitempty"`
+	Serials                                                                                         []string          `json:"Serials,omitempty"`
+	OtherTitles                                                                                     []string          `json:"OtherTitles,omitempty"`
 	ID, Title, Type, Language, Date, Updated, Link, DOI, Version, Status, Parent, External, License string
 	Kids, References, Related                                                                       []string
 	Manuscript                                                                                      bool
@@ -103,7 +104,7 @@ func Parse(t Template, b []byte) (Page, error) {
 	}
 	var p Page
 	var e error
-	if t.Query.Op == "feed" || t.Query.Op == "jats" || t.Query.Provider == "arxiv" || t.Query.Provider == "doaj" {
+	if t.Query.Op == "feed" || t.Query.Op == "jats" || t.Query.Provider == "arxiv" || t.Query.Provider == "doaj" || t.Query.Provider == "oai_demo" {
 		p, e = parseXML(t, b)
 	} else {
 		p, e = parseJSON(t, b)
@@ -144,7 +145,7 @@ func Parse(t Template, b []byte) (Page, error) {
 	}
 	// An empty page can be a legitimate end. A positive count, continuation
 	// or failed single-edition lookup is different and must keep a gap.
-	if p.Total != nil {
+	if p.Total != nil && t.Query.Provider != "oai_demo" {
 		offset := t.Query.Page * pageSize(t.Query)
 		if *p.Total < 0 || len(p.Items) > 0 && *p.Total < offset+len(p.Items) {
 			return Page{}, library.Invalid
@@ -513,6 +514,9 @@ func parseXML(t Template, b []byte) (Page, error) {
 	}
 	if t.Query.Provider == "arxiv" {
 		return parsePreprints(t.Query, b)
+	}
+	if t.Query.Provider == "oai_demo" {
+		return institutePage(t, b)
 	}
 	if t.Query.Provider == "doaj" {
 		return doajPage(t, b)

@@ -341,6 +341,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 					c.Next = p.Next
 					c.Observed = len(p.Items) + p.Omitted
 					c.Skipped = p.Omitted
+					if t.Query.Provider == "oai_demo" {
+						instituteReceipt(t, c, p.Items)
+					}
 					if t.Query.Op == "feed" {
 						feedReceipt(c, t, p.Items)
 					}

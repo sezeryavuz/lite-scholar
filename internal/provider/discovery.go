@@ -17,6 +17,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	Collection    string `json:"collection,omitempty"`
 	Forum         string `json:"forum,omitempty"`
 	Stack         string `json:"stack,omitempty"`
 	Project       string `json:"project,omitempty"`
@@ -53,7 +54,7 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
-	if sc.Forum != "" && !slices.Contains(sc.Sources, "discourse_demo") || sc.Project != "" && !slices.Contains(sc.Sources, "github") || sc.Stack != "" && !slices.Contains(sc.Sources, "stack") {
+	if sc.Collection != "" && !slices.Contains(sc.Sources, "oai_demo") || sc.Forum != "" && !slices.Contains(sc.Sources, "discourse_demo") || sc.Project != "" && !slices.Contains(sc.Sources, "github") || sc.Stack != "" && !slices.Contains(sc.Sources, "stack") {
 		return nil, library.Invalid
 	}
 	if sc.Extended && (!slices.Contains(sc.Sources, "crossref") || sc.Scheduled) || sc.Action != "" && (!sc.Resume || sc.Scheduled || sc.depth == 0 || sc.Action != "continue" && sc.Action != "older") {
@@ -66,7 +67,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 		sc.ChangedPDF && !sc.CloudCopy || sc.Scheduled && (sc.CloudCopy || sc.Copy) || sc.Resume && sc.Base == "" {
 		return nil, library.Invalid
 	}
-	if sc.PageGap != "" && (!sc.TwoPages || !slices.Contains(sc.Sources, sc.PageGap) || sc.PageGap != "crossref" && sc.PageGap != "hn_search" && sc.PageGap != "doaj") {
+	if sc.PageGap != "" && (!sc.TwoPages || !slices.Contains(sc.Sources, sc.PageGap) || sc.PageGap != "crossref" && sc.PageGap != "hn_search" && sc.PageGap != "doaj" && sc.PageGap != "oai_demo") {
 		return nil, library.Invalid
 	}
 	for _, off := range sc.Offline {
@@ -163,6 +164,13 @@ func (sc Scenario) Preview() ([]Template, error) {
 			q = Query{Provider: id, Op: "locate", ID: "10.0000/plot-a"}
 		case "opencitations":
 			q = Query{Provider: id, Op: "incoming", ID: "10.0000/plot-a"}
+		case "oai_demo":
+			templates, e := instituteTemplates(sc)
+			if e != nil {
+				return nil, e
+			}
+			out = append(out, templates...)
+			continue
 		case "doaj":
 			q = Query{Provider: id, Op: "pages", Clock: "datestamp", From: "2026-11-01", To: "2026-11-11", Terms: "shade OR gölge"}
 		case "github":
@@ -281,6 +289,9 @@ func (x *simulationState) restore(previous library.Run, prior map[string]library
 }
 func (x *simulationState) keep(t Template, reply Response) error {
 	q, id := t.Query, t.Query.Provider
+	if id == "oai_demo" && instituteControl(q.Op) {
+		return nil
+	}
 	if id == "github" && q.Op == "tag" {
 		return x.bindTag(t, reply.Page)
 	}
@@ -338,6 +349,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		if q.Op == "feed" && (item.Feed == nil || item.Feed.Match == "") {
 			continue
 		}
+		if id == "oai_demo" && (item.Repository == nil || item.Repository.Match == "") {
+			continue
+		}
 		if id == "doaj" && !strings.Contains(titles, "shade") && !strings.Contains(titles, "gölge") {
 			continue
 		}
@@ -347,6 +361,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
 		if item.Feed != nil {
 			keepFeed(&meta, t, item)
+		}
+		if item.Repository != nil {
+			keepInstitution(&meta, item)
 		}
 		if item.Post != nil {
 			keepStack(&meta, item)
@@ -467,6 +484,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 				return err
 			}
 			feedFields(&obs, t, item, m, first)
+		}
+		if item.Repository != nil {
+			institutionFields(&obs, t, m, item)
 		}
 		if parent, ok := x.pubmed[q.Language]; id == "pubmed" && ok && parent.search != "" && q.Op == "resolve" {
 			obs.Rank = parent.offset + rank + 1

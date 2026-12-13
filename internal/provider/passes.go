@@ -74,6 +74,9 @@ func (x *simulationState) passes(ctx context.Context, sc Scenario, b *Broker, g 
 		c.Source, c.Operation, c.Page = q.Provider, q.Op, q.Page+1
 		key := library.Digest(t)
 		c.Fingerprint = key
+		if q.Provider == "oai_demo" && instituteControl(q.Op) && c.Status == "ok" && c.HTTP == 200 && c.Observed == 1 {
+			x.checked["oai_demo/"+q.Op] = true
+		}
 		if q.Provider == "pubmed" && q.Op == "search" {
 			x.selectPMIDs(t, c)
 		}
@@ -149,6 +152,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	id := t.Query.Provider
 	now := x.now
 	key := library.Digest(t)
+	if id == "oai_demo" && !instituteReady(x.checked, t.Query.Op) {
+		return library.Coverage{Status: "denied", Reason: "repository identity, policy or collection unconfirmed"}
+	}
 	if id == "pubmed" && t.Query.Op == "resolve" {
 		approved, stop := x.summaryAllowed(t)
 		if stop.Status != "" {
@@ -222,6 +228,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	}
 	if id == "github" && t.Query.Op == "releases" && c.HTTP == 304 {
 		return x.reuseRelease(t, c)
+	}
+	if id == "oai_demo" && t.Query.Op == "pages" {
+		instituteSequence(p.coverage, &c, reply.Page.Items)
 	}
 	if id == "unpaywall" {
 		c.Validator = ""

@@ -19,6 +19,7 @@ function suggestion(id){
     unpaywall:'Look up available locations without downloading',
     opencitations:'Citation links for an identified work',
     doaj:'Article directory · catalogue changes may lag by 30 days',
+    oai_demo:'Example Field Institute · one fictional OAI-PMH collection',
     openaire:'Repository research outputs',
     github:'Public project leads',
     openml:'Machine learning datasets',
@@ -76,6 +77,15 @@ function discoveryPreview(profiles,scenario,plan,local){
     if(q.operation==='feed'){
       route.append(el('p','One fixed URL. No search terms sent. Filter titles and categories here. At most 100 entries, six hours between checks.'))
       if(scenario.base)route.append(el('p','Revalidate a matching authorized sample. The check counts even when nothing changed.'))
+    }
+    if(q.provider==='oai_demo'){
+      const note={
+        identify:'Verify the institute, daily granularity and deletion policy first.',
+        sets:'Only the Canopy observations set is eligible.',
+        resolve:'Check the named entry in the selected set. No article request.',
+        pages:'Match titles and subjects locally. A datestamp refers to a catalog change. It cannot establish publication.'
+      }
+      route.append(el('p',note[q.operation]))
     }
     if(q.provider==='discourse_demo'){
       route.append(el('p','Public RSS example. Only the instance, public IDs, posting dates, language and links are kept. A missing feed leaves a gap.'))
@@ -207,6 +217,10 @@ async function discoveryPicker(profiles,draft){
     return f
   }
   const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
+  const collection=field('Repository collection',[])
+  for(const [value,label] of Object.entries({'':'Canopy observations · record updates',record:'Record 701 in Canopy observations'}))
+    collection.input.add(new Option(label,value))
+  collection.input.value=draft?.collection||(resume&&question.protocol.collection)||''
   const forum=field('Discourse example',[])
   for(const [value,label] of Object.entries({'':'Latest topics',category:'Instruments category',tag:'Temperature tag',topic:'Posts in topic 71'}))
     forum.input.add(new Option(label,value))
@@ -224,7 +238,7 @@ async function discoveryPicker(profiles,draft){
   const reuse=toggle('Allow temporary reuse of complete OpenAlex and Crossref fixture metadata',draft?.cache)
   const extended=toggle('Try 201 Crossref deposits and a four-page limit',draft?.extended??(resume&&question.protocol.extended==='true'))
   const pages=toggle('Follow a second page of results',draft?.two_pages??(resume&&question.protocol.two_pages==='true'))
-  const gap=field('Interrupt page two',['none','crossref','hn_search','doaj'])
+  const gap=field('Interrupt page two',['none','crossref','hn_search','doaj','oai_demo'])
   const cloud=toggle('Confirm one CC0 synthetic Cloud PDF · PMC100.2',draft?.cloud_copy)
   const changed=toggle('Simulate changed PDF bytes at the same location',draft?.changed_pdf)
   if(draft){outage.input.value=draft.outages[0]||'none';gap.input.value=draft.page_gap||'none'}
@@ -233,6 +247,7 @@ async function discoveryPicker(profiles,draft){
     const chosen=sources.filter(([,f])=>f.input.checked).map(([id])=>id)
     for(const id of chosen)if(!order.includes(id))order.push(id)
     for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
+    collection.label.hidden=!order.includes('oai_demo')
     forum.label.hidden=!order.includes('discourse_demo')
     stack.label.hidden=!order.includes('stack')
     project.label.hidden=!order.includes('github')
@@ -253,10 +268,13 @@ async function discoveryPicker(profiles,draft){
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
     if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
-    const scenario={forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    const scenario={collection:order.includes('oai_demo')?collection.value:'',forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
+    if(scenario.page_gap&&!scenario.two_pages)throw Error('Select Follow a second page of results to simulate this interruption.')
+    if(scenario.page_gap&&!order.includes(scenario.page_gap))throw Error('Choose a selected source for the page interruption.')
+    if(scenario.page_gap==='oai_demo'&&scenario.collection==='record')throw Error('Choose a collection window to interrupt page two. Record 701 is a single lookup.')
     if(scenario.outages.some(id=>!order.includes(id)))throw Error('Choose a selected source for the simulated outage.')
     const plan=await request('simulations',{scenario})
     const local=await request('owner/discovery')
@@ -267,7 +285,7 @@ async function discoveryPicker(profiles,draft){
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
     row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
-    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label,forum.label),
+    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label,forum.label,collection.label),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
     detail('Simulation options',bilingual.label,pages.label,extended.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
@@ -287,7 +305,7 @@ function windowActions(snapshot,q,out){
   async function preview(action){
     if(busy||ticket!==navigation)return
     busy=true
-    const scenario={forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+    const scenario={collection:q.protocol.collection||'',forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
       bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
       extended:q.protocol.extended==='true'}
     try{
@@ -467,5 +485,27 @@ function feedDetails(out,h){
   if(f.specification)section.append(el('p','Announced document · '+f.reported_stage+' · '+f.specification_date),
     el('code',f.specification),el('p','Current status and effective dates remain unverified.'))
   section.append(el('p','Latest sample only. This discovery step did not fetch the article, attachments or related links.'))
+  out.append(section)
+}
+
+function removedListings(receipt){
+  return (receipt.catalog_records||[]).filter(x=>x.deleted).map(x=>'Record removed · '+x.identifier+' · '+x.datestamp).join(', ')
+}
+
+function instituteDetails(out,h){
+  if(h.source!=='oai_demo')return
+  const o=(run?.observations||[]).find(v=>v.edition===h.edition&&v.provider===h.source)
+  if(!o?.fields?.oai_id)return
+  const f=o.fields
+  const section=detail('Catalog entry',
+    el('p',f.institution+' · '+f.set),
+    el('code',f.oai_id),
+    el('p','Record datestamp · '+f.datestamp+' · '+f.granularity),
+    el('p','Reported date · '+(f.date||'unknown')+' · publication date unverified'),
+    el('p','Language · '+(f.language||'unreported')+' · local '+f.local_match+' match'),
+    el('p','Deletion policy · '+f.deleted_record+' headers'),
+    el('p','A removed listing gives no evidence of a paper retraction.'))
+  if(f.reported_doi)section.append(el('p','Reported DOI · '+f.reported_doi+' · verify separately'))
+  section.append(el('p','The title and subject were checked locally. No abstract or paper saved.'))
   out.append(section)
 }

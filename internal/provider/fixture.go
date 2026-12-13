@@ -25,7 +25,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 	h := http.Header{}
 	path := r.URL.Path
 	host := r.URL.Hostname()
-	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued" || r.URL.Query().Get("cursor") == "result-2" || r.URL.Query().Get("resumptionToken") == "catalogue+2/") {
+	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued" || r.URL.Query().Get("cursor") == "result-2" || r.URL.Query().Get("resumptionToken") == "catalogue+2/" || r.URL.Query().Get("resumptionToken") == instituteCursor) {
 		code = 429
 		h.Set("Retry-After", "120")
 	} else if bad := f.Failures[host]; bad > 0 {
@@ -209,6 +209,8 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			body = stackExample(path, r.URL.Query(), f.Refresh)
 		case "www.openml.org":
 			body = datasetFixture(path, f.Refresh)
+		case instituteHost:
+			body = instituteExample(r.URL.Query(), f)
 		case "doaj.org":
 			body = directoryFixture(r, f)
 		case "api.openaire.eu":

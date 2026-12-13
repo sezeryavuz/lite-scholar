@@ -43,16 +43,18 @@ func (sc Scenario) rolling(templates []Template) ([]Template, error) {
 	upper := sc.due.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
 	for _, t := range templates {
 		q := t.Query
-		if q.Op != "search" && !(q.Provider == "stack" && q.Op == "title") {
+		if q.Op != "search" && !(q.Provider == "stack" && q.Op == "title") && !(q.Provider == "oai_demo" && q.Op == "pages") {
 			out = append(out, t)
 			continue
 		}
 		q.To = upper.Format(time.DateOnly)
 		q.From = upper.AddDate(0, 0, -29).Format(time.DateOnly)
 		switch q.Provider {
-		case "crossref", "datacite", "zenodo", "stack":
+		case "crossref", "datacite", "zenodo", "stack", "oai_demo":
 			if q.Provider == "crossref" {
 				q.Clock = "index"
+			} else if q.Provider == "oai_demo" {
+				q.Clock = "datestamp"
 			} else if q.Clock == "publication" && q.Provider == "zenodo" {
 				q.From = upper.AddDate(0, 0, -6).Format(time.DateOnly)
 				break

@@ -67,12 +67,32 @@ func (s *Store) intervals(r *Run) error {
 		if r.Tick != nil {
 			p.Checked = r.Tick.At.UTC().Format(time.RFC3339)
 		}
+		// Record the high water mark even for a filtered catalog entry or
+		// a tombstone that can never become an evidence observation.
+		mark := func(id, high string) {
+			if !slices.Contains(p.IDs, id) {
+				p.IDs = append(p.IDs, id)
+			}
+			if high == "" || high < p.Hi {
+				return
+			}
+			if high > p.Hi {
+				p.Hi = high
+				p.Ties = nil
+			}
+			if !slices.Contains(p.Ties, id) {
+				p.Ties = append(p.Ties, id)
+			}
+		}
 		preserved := true
 		included := map[string]bool{}
 		for _, i := range list {
 			c := r.Sources[i]
 			preserved = preserved && c.Preserved
 			included[c.Fingerprint] = true
+			for _, h := range c.CatalogRecords {
+				mark(h.Identifier, h.Datestamp)
+			}
 			if c.Next != "" {
 				p.Cursor = c.Next
 				p.CursorExpiry = c.NextExpiry
@@ -88,9 +108,6 @@ func (s *Store) intervals(r *Run) error {
 			if !included[obs.Route] || obs.Native == "" {
 				continue
 			}
-			if !slices.Contains(p.IDs, obs.Native) {
-				p.IDs = append(p.IDs, obs.Native)
-			}
 			high := obs.Updated
 			if obs.Provider == "stack" && p.Basis == "creation" {
 				high = obs.Fields["date"]
@@ -101,16 +118,7 @@ func (s *Store) intervals(r *Run) error {
 			} else if (obs.Provider == "datacite" || obs.Provider == "zenodo") && p.Basis == "publication" || high == "" && p.Basis != "index" && p.Basis != "updated" {
 				high = obs.Fields["date"]
 			}
-			if high == "" || high < p.Hi {
-				continue
-			}
-			if high > p.Hi {
-				p.Hi = high
-				p.Ties = nil
-			}
-			if !slices.Contains(p.Ties, obs.Native) {
-				p.Ties = append(p.Ties, obs.Native)
-			}
+			mark(obs.Native, high)
 		}
 		if p.Basis == "latest" && len(last.FeedKeys) > 0 {
 			p.IDs = slices.Clone(last.FeedKeys)
@@ -131,7 +139,7 @@ func (s *Store) intervals(r *Run) error {
 				last.Status = "partial"
 			}
 		}
-		if !preserved && old.Through != "" && p.Through != "" && p.Through < old.Through && (p.Basis == "index" || p.Basis == "updated") {
+		if !preserved && old.Through != "" && p.Through != "" && p.Through < old.Through && (p.Basis == "index" || p.Basis == "updated" || p.Basis == "datestamp") {
 			p.Gap = "older interval · newer checkpoint retained"
 		}
 		if preserved {
@@ -149,7 +157,7 @@ func (s *Store) intervals(r *Run) error {
 			p.CursorExpiry = ""
 			p.Run = r.ID
 			last.Checkpoint = "sample only"
-			if p.Basis == "index" || p.Basis == "updated" || p.Basis == "first_index" || p.Basis == "publication" || p.Basis == "creation" || p.Basis == "older" {
+			if p.Basis == "index" || p.Basis == "updated" || p.Basis == "datestamp" || p.Basis == "first_index" || p.Basis == "publication" || p.Basis == "creation" || p.Basis == "older" {
 				last.Checkpoint = p.Basis + " through " + p.Through
 			}
 		}

@@ -127,7 +127,7 @@ func supportsClock(q Query) bool {
 		return (q.Op == "search" || q.Op == "title") && (q.Clock == "creation" || q.Clock == "updated")
 	case "github":
 		return q.Op == "since" && q.Clock == "updated"
-	case "doaj":
+	case "oai_demo", "doaj":
 		return q.Op == "pages" && q.Clock == "datestamp"
 	}
 	return false
@@ -158,7 +158,7 @@ func Translate(q Query) (Template, error) {
 	if p.feed() && (q.Tag != "" || q.Language != "" || q.From != "" || q.To != "" || (q.ID != "" && p.ID != "discourse_demo") || q.Terms != "") {
 		return t, library.Denied
 	}
-	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || p.ID == "doaj" && q.Op == "pages"
+	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || (p.ID == "doaj" || p.ID == "oai_demo") && q.Op == "pages"
 	if q.Cursor != "" && (!cursorRoute && p.ID != "datacite" && p.ID != "openaire" || !safeToken(q.Cursor)) || q.Page > 0 && cursorRoute && q.Cursor == "" {
 		return t, library.Invalid
 	}
@@ -351,6 +351,10 @@ func Translate(q Query) (Template, error) {
 		if e := productRequest(&t); e != nil {
 			return t, e
 		}
+	case "oai_demo":
+		if err := instituteRequest(&t); err != nil {
+			return t, err
+		}
 	case "doaj":
 		if q.Clock != "datestamp" || q.ID != "" || q.Tag != "" || q.Page == 0 && q.Cursor != "" {
 			return t, library.Invalid
@@ -392,7 +396,7 @@ func IntervalMS(id string) int {
 		return 21600000
 	}
 	switch id {
-	case "hn_official", "pmc_id", "pmc", "pmc_cloud", "trdizin", "unpaywall", "openml", "doaj", "europepmc":
+	case "hn_official", "pmc_id", "pmc", "pmc_cloud", "trdizin", "unpaywall", "openml", "doaj", "oai_demo", "europepmc":
 		return 5000
 	case "arxiv":
 		return 3000

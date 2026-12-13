@@ -56,28 +56,38 @@ type Hit struct {
 	Study       string         `json:"study,omitempty"`
 	Votes       map[string]int `json:"votes,omitempty"`
 }
+
+// CatalogHeader is metadata about a repository record. A removed
+// listing alone makes no statement about the paper or its findings.
+type CatalogHeader struct {
+	Identifier string `json:"identifier"`
+	Datestamp  string `json:"datestamp"`
+	Deleted    bool   `json:"deleted"`
+}
+
 type Coverage struct {
-	Feed        *FeedStamp `json:"feed_stamp,omitempty"`
-	FeedKeys    []string   `json:"feed_key_hashes,omitempty"`
-	Selection   []string   `json:"selected_ids,omitempty"`
-	Translated  string     `json:"provider_translation,omitempty"`
-	Preserved   bool       `json:"preserved,omitempty"`
-	Shared      bool       `json:"shared_receipt,omitempty"`
-	Route       string     `json:"route,omitempty"`
-	Clock       string     `json:"clock,omitempty"`
-	Operation   string     `json:"operation,omitempty"`
-	Connector   string     `json:"connector,omitempty"`
-	Fingerprint string     `json:"request_fingerprint,omitempty"`
-	Started     string     `json:"started,omitempty"`
-	Finished    string     `json:"finished,omitempty"`
-	Cache       string     `json:"cache,omitempty"`
-	Page        int        `json:"page,omitempty"`
-	HTTP        int        `json:"http,omitempty"`
-	Receipts    []string   `json:"receipts,omitempty"`
-	Loss        string     `json:"translation_loss,omitempty"`
-	Skipped     int        `json:"omitted,omitempty"`
-	Validator   string     `json:"validator,omitempty"`
-	NextExpiry  string     `json:"cursor_expires,omitempty"`
+	CatalogRecords []CatalogHeader `json:"catalog_records,omitempty"`
+	Feed           *FeedStamp      `json:"feed_stamp,omitempty"`
+	FeedKeys       []string        `json:"feed_key_hashes,omitempty"`
+	Selection      []string        `json:"selected_ids,omitempty"`
+	Translated     string          `json:"provider_translation,omitempty"`
+	Preserved      bool            `json:"preserved,omitempty"`
+	Shared         bool            `json:"shared_receipt,omitempty"`
+	Route          string          `json:"route,omitempty"`
+	Clock          string          `json:"clock,omitempty"`
+	Operation      string          `json:"operation,omitempty"`
+	Connector      string          `json:"connector,omitempty"`
+	Fingerprint    string          `json:"request_fingerprint,omitempty"`
+	Started        string          `json:"started,omitempty"`
+	Finished       string          `json:"finished,omitempty"`
+	Cache          string          `json:"cache,omitempty"`
+	Page           int             `json:"page,omitempty"`
+	HTTP           int             `json:"http,omitempty"`
+	Receipts       []string        `json:"receipts,omitempty"`
+	Loss           string          `json:"translation_loss,omitempty"`
+	Skipped        int             `json:"omitted,omitempty"`
+	Validator      string          `json:"validator,omitempty"`
+	NextExpiry     string          `json:"cursor_expires,omitempty"`
 
 	Source     string   `json:"source,omitempty"`
 	Status     string   `json:"status,omitempty"`

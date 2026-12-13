@@ -15,12 +15,14 @@ import (
 // about whether the article itself was corrected or retracted.
 type oaRecord struct {
 	Headers []struct {
+		Sets   []string `xml:"http://www.openarchives.org/OAI/2.0/ setSpec"`
 		Keys   []string `xml:"http://www.openarchives.org/OAI/2.0/ identifier"`
 		Dates  []string `xml:"http://www.openarchives.org/OAI/2.0/ datestamp"`
 		Status string   `xml:"status,attr"`
 	} `xml:"http://www.openarchives.org/OAI/2.0/ header"`
 	Metadata []struct {
 		DC []struct {
+			Subjects []string `xml:"http://purl.org/dc/elements/1.1/ subject"`
 			Titles   []string `xml:"http://purl.org/dc/elements/1.1/ title"`
 			Language []string `xml:"http://purl.org/dc/elements/1.1/ language"`
 			Date     []string `xml:"http://purl.org/dc/elements/1.1/ date"`

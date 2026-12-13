@@ -78,7 +78,7 @@ func Allocation(route string, feed bool) (string, int) {
 		return "context", 16
 	case "discourse_demo", "nasa", "mit", "trt", "tubitak", "w3c":
 		return "feeds", 3
-	case "pmc_id", "pmc_cloud", "arxiv", "pubmed", "trdizin", "datacite", "zenodo", "europepmc", "unpaywall", "opencitations", "github", "stack", "openml", "doaj", "openaire":
+	case "pmc_id", "pmc_cloud", "arxiv", "pubmed", "trdizin", "datacite", "zenodo", "europepmc", "unpaywall", "opencitations", "github", "stack", "openml", "doaj", "oai_demo", "openaire":
 		return "flexible", 9
 	}
 	return route, 48

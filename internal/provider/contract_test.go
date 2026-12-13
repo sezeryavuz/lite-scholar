@@ -19,6 +19,14 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 	t.Helper()
 	q := Query{Provider: provider, Op: op, Terms: "shade"}
 	switch provider {
+	case "oai_demo":
+		q.Terms = ""
+		if op == "resolve" {
+			q.ID = instituteRecord
+		}
+		if op == "pages" {
+			q.Clock, q.From, q.To, q.Terms = "datestamp", "2026-12-01", "2026-12-10", instituteFilter
+		}
 	case "doaj":
 		q.Clock, q.From, q.To = "datestamp", "2026-11-01", "2026-11-11"
 	case "openalex":

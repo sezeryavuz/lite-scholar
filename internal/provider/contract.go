@@ -86,7 +86,7 @@ func Follow(t Template, next string) (Template, error) {
 	}
 	q.Page++
 	switch q.Provider {
-	case "crossref", "crossref_polite", "europepmc", "doaj":
+	case "crossref", "crossref_polite", "europepmc", "doaj", "oai_demo":
 		q.Cursor = next
 	case "datacite", "openaire":
 		if q.Cursor != "" {

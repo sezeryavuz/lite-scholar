@@ -134,6 +134,10 @@ func review(p Profile) ReviewNotes {
 	case "openaire":
 		source("research products", "multilingual", "Graph v4 · type, publication years or exact DOI · numbered pages or bounded cursor", "https://graph.openaire.eu/docs/apis/graph-api-v4/quickstart/", "https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/sorting-and-paging/", "https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/select/", "https://graph.openaire.eu/docs/data-model/entities/research-product/")
 		n.Attribution = "OpenAIRE Graph, source repository and applicable CC BY credit"
+	case "oai_demo":
+		source("fictional institutional repository", "English and Turkish", "Named collection · check Identify and ListSets before GetRecord or inclusive ListRecords. Filter titles and subjects locally.", "https://www.openarchives.org/OAI/2.0/oai_dc.xsd")
+		n.Allowance = "fictional fixtures only · four starts across one repository"
+		n.Attribution = "institution, selected set, OAI identifier, persistent link and datestamp · no article or abstract reuse"
 	case "oai":
 		source("repository records", "institution specific", "no institution or set authorized")
 	case "ntrs":
