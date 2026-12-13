@@ -483,18 +483,32 @@ func validDestination(r *http.Request, t Template, g Grant) bool {
 	if !g.Probe || t.Query.Op != "resolve" || len(r.Header) != 1 {
 		return false
 	}
-	var name, prefix string
+	var name string
 	switch t.Query.Provider {
 	case "crossref_polite":
 		if !g.ReviewedContact {
 			return false
 		}
-		name, prefix = "Agent", "fixture-"
+		name = "Agent"
 	case "openalex":
-		name, prefix = "Authorization", "Bearer fixture-"
+		name = "Authorization"
 	default:
 		return false
 	}
 	vals := r.Header.Values(name)
-	return len(vals) == 1 && strings.HasPrefix(vals[0], prefix) && len(vals[0]) >= len(prefix)+8 && len(vals[0]) <= len(prefix)+92 && strings.IndexFunc(vals[0][len(prefix):], func(c rune) bool { return c < 33 || c > 126 }) == -1
+	if len(vals) != 1 {
+		return false
+	}
+	value := vals[0]
+	// Parse the single authentication scheme separately. Both fixture
+	// headers then have the same marker and payload constraints.
+	if name == "Authorization" {
+		scheme, body, ok := strings.Cut(value, " ")
+		if !ok || scheme != "Bearer" {
+			return false
+		}
+		value = body
+	}
+	payload, ok := strings.CutPrefix(value, "fixture-")
+	return ok && len(payload) >= 8 && len(payload) <= 92 && strings.IndexFunc(payload, func(c rune) bool { return c < 33 || c > 126 }) == -1
 }

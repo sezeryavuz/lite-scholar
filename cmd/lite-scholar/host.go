@@ -4,6 +4,7 @@ import (
 	"errors"
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -32,7 +33,7 @@ func hosted(root, identity, origin string, init bool) (string, error) {
 	if e != nil || port < 1024 || port > 65535 {
 		return "", errors.New("invalid injected port")
 	}
-	return "0.0.0.0:" + strconv.Itoa(port), nil
+	return net.JoinHostPort("0.0.0.0", strconv.Itoa(port)), nil
 }
 func loginCode() (string, error) {
 	return readCode(os.Stdin)

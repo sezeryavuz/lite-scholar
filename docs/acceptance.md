@@ -288,3 +288,6 @@ release.
 | Source contract | 7d0c962 | passed | OpenAPI 3.1, 64 paths and 152 schemas. 65 responses passed a separate JSON Schema validator. Four negative controls in the Go suite |
 | Timed discovery | 7d0c962 | passed | 30 separate libraries, 600 starts, 6,449,850 decoded metadata bytes and 30 confirmed files. Virtual p95 first page 200 ms and snapshot 19.4 s. Native macOS harness p95 202.99 ms and peak RSS 120,635,392 bytes |
 | Live academic response | 7d0c962 | blocked | Live field support, scope, account allowance, update completeness and content rights require separate verification |
+| Local checks through browser | 6cf5034 | passed | 15 groups, including all eight packages with race detection and three byte-identical study replays |
+| Native archive | 6cf5034 | failed | The application scanner stopped on a 75-byte match. Reconstructed exactly from a synthetic header prefix and four bibliographic field names. No archive published |
+| PMC adverse inputs | 6cf5034 | failed | Separate tests found 16 ignored selectors, ten ID ambiguities, 13 unsupported article shapes, one dropped inline negation and nine unverified Cloud records. These are outside the passing local groups |

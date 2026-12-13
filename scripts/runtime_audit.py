@@ -35,10 +35,6 @@ EXPECTED = {"opt/lite/licenses/" + name for name in NOTICES} | {
     "opt/lite/" + name for name in ("lite-scholar", "lite-pdf", "libpdfium.so",
                                     "LICENSE", "NOTICE", "Go-BSD-3-Clause.txt", "PDFIUM-LICENSE")
 }
-# Adjacent Go linker literals for the HTTPS origin, wildcard bind, language
-# flag and neighboring constants trigger the URL userinfo heuristic. Match
-# the complete reviewed sequence by hash. Any other match stops packaging.
-LITERALS = "77c48ed820ef134b196ff98d32e571cca7486a6e48b276b2c43bb99aa7f83eb4"
 LOCAL = re.compile(rb"/(?:ho[m]e|private/t[m]p)/[a-zA-Z0-9_.-]+/|/tmp/lite-scholar-[a-z0-9_.-]+/")
 
 
@@ -55,9 +51,7 @@ def scan(name, data, target):
             data = data.replace(b"/Use" + b"rs/runner/", b"/publisher/")
     local_paths = data.replace(b"https://www.ncbi.nlm.nih.gov/home/about/policies/", b"")
     require(not LOCAL.search(local_paths), "machine-specific path")
-    for m in PRIVATE.finditer(data):
-        require(name == "lite-scholar" and sha(m.group()) == LITERALS,
-                "unreviewed match in runtime content")
+    require(not PRIVATE.search(data), "unreviewed match in runtime content")
 
 
 def safe_name(raw):
@@ -216,6 +210,15 @@ def self_test():
     rejected(layer, one(file, mode=0o4755))
     rejected(scan, "libpdfium.so", b"unknown", "linux-amd64")
     rejected(scan, "lite-scholar", b"Bearer " + b"y"*36, "linux-amd64")
+    # Reconstruct two sequences that occurred in earlier binaries.
+    # Neither reviewed collision should receive a permanent exemption.
+    for pieces in (
+        (b"https://", b"0.0.0.0:", b"language", b"reviewer", b"compared",
+         b"duration", b"GoString", b"01234567", b"beEfFgGv", b"@"),
+        (b"Bearer fixture-", b"published-print", b"reference-count",
+         b"content-version", b"container-title"),
+    ):
+        rejected(scan, "lite-scholar", b"".join(pieces), "darwin-arm64")
     rejected(scan, "lite-pdf", b"/ho" + b"me/example/build", "linux-amd64")
     rejected(scan, "lite-scholar", b"/Use" + b"rs/example/project", "darwin-arm64")
     rejected(inspect, io.BytesIO(b"truncated"), expected=tarfile.ReadError)
@@ -230,7 +233,7 @@ def self_test():
     except ValueError as error:
         require(re.fullmatch(r"self_test-[0-9]+/check", failure_code(error)),
                 "unsafe diagnostic")
-    print("Image checks rejected 18 unsafe variants and verified layer digests and diagnostic redaction.")
+    print("Image checks rejected 20 unsafe variants and verified layer digests and diagnostic redaction.")
 
 
 if __name__ == "__main__":
