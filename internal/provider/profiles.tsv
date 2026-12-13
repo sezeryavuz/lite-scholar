@@ -1,0 +1,42 @@
+id	host	path	ops	access	retention	fields	clock	ceiling	fallback	evidence	condition
+openalex	api.openalex.org	/works	search resolve locate incoming outgoing related	anonymous	open	title DOI date locations references	publication	10/s shared, 500 local credits/day, 100/page, 10000 depth	crossref	https://help.openalex.org/api/authentication/	Unknown included balance stops metered calls
+openalex_key	api.openalex.org	/works	search resolve	key	blocked	none	publication	30/s, new account 1000 credits/5min	openalex	https://help.openalex.org/access/pricing/	Prepaid overflow cannot be excluded
+openalex_content	api.openalex.org	/content	file	key	blocked	none	version	100 credits per file	pmc	https://help.openalex.org/access/fulltext/	Content and remote models excluded
+crossref	api.crossref.org	/works	search resolve notices	anonymous	facts	title DOI dates changes	index	1 query/s, 5 lookups/s, serial, rows 1000	openalex	https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/	No abstracts or Plus
+crossref_polite	api.crossref.org	/works	search resolve notices	contact	facts	title DOI dates changes	index	3 queries/s, 10 lookups/s, concurrency 3	crossref	https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/	Contact in agent header only
+pmc_id	pmc.ncbi.nlm.nih.gov	/tools/idconv/api/v1/articles/	resolve	contact	facts	DOI PMID PMCID version	version	200 same-type IDs, rate unknown	manual	https://pmc.ncbi.nlm.nih.gov/tools/id-converter-api/	Protected contact required
+pmc	pmc.ncbi.nlm.nih.gov	/api/oai/v1/mh/	jats	anonymous	facts	PMCID license article by grant	datestamp	3/s serial, 10 records or 50 IDs, off peak beyond 100	pmc_cloud	https://pmc.ncbi.nlm.nih.gov/tools/oai/	Only one reviewed JATS edition
+pmc_cloud	pmc-oa-opendata.s3.amazonaws.com	/	locate pdf	anonymous	facts	version manuscript license PDF by grant	version	one object, rate unknown	pmc	https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/	Recheck object digest even within version
+pmc_legacy	pmc.ncbi.nlm.nih.gov	/	file	unknown	blocked	none	unknown	removed	pmc	https://pmc.ncbi.nlm.nih.gov/tools/cloud/	Legacy datasets removed
+publisher	manual	/	locate	unknown	link	landing link	observation	manual only	pmc	https://www.crossref.org/documentation/retrieve-metadata/text-and-data-mining/	Host and copy rights required
+hn_search	hn.algolia.com	/api/v1/search	search newest	anonymous	link	HN item story and external links	creation	10000/hour IP, 2 pages each of 25 stories and comments	hn_official	https://hn.algolia.com/api	Schema and completeness unconfirmed
+hn_official	hacker-news.firebaseio.com	/v0/	item recent	anonymous	link	item parent and thread pointers	creation	no stated rate, 16 reads depth 4, fresh minute 12	local	https://github.com/HackerNews/API	No historical search or retained body
+nasa	www.nasa.gov	/news-release/feed/	feed	anonymous	link	link and observed time	publication	6h minimum, 100 entries, 1 MiB	mit	https://www.nasa.gov/rss-feeds/	News releases only
+mit	news.mit.edu	/rss/research	feed	anonymous	link	link and observed time	publication	6h minimum, 100 entries, 1 MiB	nasa	https://news.mit.edu/rss	Institutional selection
+trt	www.trthaber.com	/bilim_teknoloji_articles.rss	feed	anonymous	link	link and observed time	publication	6h minimum, 100 entries, 1 MiB	tubitak	https://www.trthaber.com/sitene_ekle.html	Turkish news only
+arxiv	export.arxiv.org	/api/query	search resolve	anonymous	open	title abstract authors version	updated	one per 3s, 2000/slice, 30000 depth	manual	https://info.arxiv.org/help/api/tou.html	No paper redistribution
+pubmed	eutils.ncbi.nlm.nih.gov	/entrez/eutils/	search resolve	contact	facts	PMID DOI PMCID notices	entry	3/s IP, 10/s keyed, 10000 depth	europepmc	https://www.ncbi.nlm.nih.gov/home/about/policies/	Tool and contact required
+trdizin	search.trdizin.gov.tr	/api/defaultSearch/publication	search	anonymous	link	link and observed time	year	60/min outside Türkiye, 300/min inside, 100/page	tubitak	https://development.trdizin.gov.tr/	Metadata reuse unresolved
+tubitak	journals.tubitak.gov.tr	/	feed	anonymous	link	link and observed time	publication	6h minimum, 100 entries, 1 MiB	trdizin	https://journals.tubitak.gov.tr/announcements.html	Select and review journal URL
+w3c	www.w3.org	/news/feed/	feed	anonymous	link	link and observed time	publication	6h minimum, 100 entries, 1 MiB	manual	https://www.w3.org/news/	Specification status separate
+datacite	api.datacite.org	/dois	search resolve	anonymous	open	title version concept links	updated	500/5min IP, 1000/page, 10000 offset	manual	https://support.datacite.org/docs/rate-limit	No file license
+zenodo	zenodo.org	/api/records	search resolve	anonymous	open	public ID DOI version access	updated	guest 60/min 2000/hour search 30/min 25/page	datacite	https://developers.zenodo.org/	Guest eligibility and use restrictions pending
+europepmc	www.ebi.ac.uk	/europepmc/webservices/rest/search	search	unknown	facts	ID title date	first index	unknown	pubmed	https://europepmc.org/RestfulWebService	Current quotas and terms pending
+unpaywall	api.unpaywall.org	/v2/	locate	contact	transient	location version license	updated	100000/day	openalex	https://unpaywall.org/legal/terms-of-service	Contact in upstream URL and reuse review required
+opencitations	api.opencitations.net	/index/v2/	incoming outgoing	anonymous	open	OCI citing cited	creation	180/min IP, count first	openalex	https://api.opencitations.net/index/v2	Reject oversized adjacency
+notice_csv	local	/	notices	local	facts	DOI PMID relation date reporter	report	manual only	crossref	https://www.crossref.org/documentation/retrieve-metadata/retraction-watch/	Dated local digest required
+github	api.github.com	/search/	repositories issues releases	anonymous	link	public repository ID and URL	updated	search 10/min, REST 60/hour, 100/page, 1000 depth	datacite	https://docs.github.com/en/rest/search/search	Public only, exclude PRs and assets
+github_code	api.github.com	/search/code	code	key	blocked	none	index	10/min	github	https://docs.github.com/en/rest/search/search	Restricted repository selection and token review
+github_discussions	api.github.com	/graphql	discussions	key	blocked	none	updated	5000 points/hour typical, 25/page	github	https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api	Public read grant required
+stack	api.stackexchange.com	/2.3/search/advanced	search	anonymous	link	site and question link	activity	300/day conservative, backoff, one identical/min, depth 25	discourse	https://api.stackexchange.com/docs/throttle	Attribution and revision license required
+discourse	manual	/	feed	anonymous	link	topic link	activity	6h minimum, 100 entries, 1 MiB	github	https://meta.discourse.org/t/finding-discourse-rss-feeds/264134	Named public instance required
+openml	www.openml.org	/api/v1/json/data/list	search resolve	anonymous	facts	ID name status version	upload	unknown	datacite	https://www.openml.org/terms	CC BY attribution and per-record license
+doaj	doaj.org	/oai	pages	anonymous	open	ID journal metadata	datestamp	free lag up to 30 days	crossref	https://doaj.org/docs/oai-pmh/	REST unverified, exclude freshness claims
+openaire	api.openaire.eu	/graph/v4/researchProducts	search	anonymous	open	graph ID title type DOI	publication	60/hour, 10000 offset	datacite	https://graph.openaire.eu/docs/apis/terms/	CC BY attribution
+oai	manual	/	pages resolve	unknown	link	repository ID and link	datestamp	unknown	openaire	https://www.openarchives.org/OAI/openarchivesprotocol.html	Institution and set rights pending
+ntrs	ntrs.nasa.gov	/citations/search	search	unknown	blocked	none	publication	unknown	nasa	https://ntrs.nasa.gov/api/openapi/	Public distribution, parameters and cost unverified
+neurips	neurips.cc	/	link	unknown	link	manual link	publication	manual	crossref	https://neurips.cc/	Feed not verified
+research_blog	research.google	/blog/	link	unknown	link	manual link	publication	manual	crossref	https://research.google/blog/	Feed not verified
+gdelt	api.gdeltproject.org	/api/v2/doc/doc	search	unknown	blocked	none	seen	250 list, depth unknown	trt	https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/	Freshness, terms and schema unverified
+semantic_scholar	api.semanticscholar.org	/graph/v1/	search	unknown	blocked	none	publication	shared pool, no assigned capacity	openalex	https://api.semanticscholar.org/license/	Sharing terms and costs unresolved
+core	api.core.ac.uk	/v3/	search	unknown	blocked	none	unknown	unknown	oai	https://core.ac.uk/services/api	Current permissions and pricing unknown

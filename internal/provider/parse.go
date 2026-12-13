@@ -1,0 +1,598 @@
+package provider
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+type Record struct {
+	ID, Title, Type, Language, Date, Updated, Link, DOI, Version, Status, Parent, External, License string
+	Kids, References, Related                                                                       []string
+	Manuscript                                                                                      bool
+}
+type Page struct {
+	Items           []Record
+	Next            string
+	Total           *int
+	Status, Warning string
+	Text            []byte
+}
+type obj = map[string]any
+
+func str(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case json.Number:
+		return x.String()
+	}
+	return ""
+}
+func dict(v any) obj  { m, _ := v.(obj); return m }
+func arr(v any) []any { a, _ := v.([]any); return a }
+func first(v any) any {
+	if a := arr(v); len(a) > 0 {
+		return a[0]
+	}
+	return nil
+}
+func ids(v any) (out []string) {
+	for _, a := range arr(v) {
+		if s := str(a); s != "" {
+			out = append(out, s)
+		}
+	}
+	return
+}
+func unix(v any) string {
+	sec, e := strconv.ParseInt(str(v), 10, 64)
+	if e != nil || sec <= 0 {
+		return ""
+	}
+	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
+}
+func dateParts(v any) string {
+	var a []string
+	for i, n := range arr(first(dict(v)["date-parts"])) {
+		s := str(n)
+		if i > 0 && len(s) == 1 {
+			s = "0" + s
+		}
+		a = append(a, s)
+	}
+	return strings.Join(a, "-")
+}
+func Parse(t Template, b []byte) (Page, error) {
+	if len(b) == 0 || len(b) > t.MaxBytes {
+		return Page{}, library.Invalid
+	}
+	if t.Query.Op == "pdf" {
+		if !bytes.HasPrefix(b, []byte("%PDF-")) {
+			return Page{}, library.Invalid
+		}
+		return Page{Status: "ok"}, nil
+	}
+	if !utf8.Valid(b) {
+		return Page{}, library.Invalid
+	}
+	var p Page
+	var e error
+	if t.Query.Op == "feed" || t.Query.Op == "jats" || t.Query.Provider == "arxiv" || t.Query.Provider == "doaj" {
+		p, e = parseXML(t, b)
+	} else {
+		p, e = parseJSON(t, b)
+	}
+	if e != nil {
+		return Page{}, e
+	}
+	seen := map[string]bool{}
+	for i := range p.Items {
+		r := &p.Items[i]
+		if r.ID == "" || len(r.ID) > 512 || r.Date != "" && !library.Date(r.Date) || r.Updated != "" && !library.Date(r.Updated) {
+			return Page{}, library.Invalid
+		}
+		if r.Link != "" && !library.SafeLink(r.Link) && !strings.HasPrefix(r.Link, "https://news.ycombinator.com/item?id=") {
+			r.Link = ""
+		}
+		if seen[r.ID] {
+			p.Status = "partial"
+			p.Warning = "repeated source key"
+		}
+		seen[r.ID] = true
+	}
+	if p.Status == "" {
+		p.Status = "ok"
+		if len(p.Items) == 0 {
+			p.Status = "empty"
+		}
+	}
+	if p.Next != "" && p.Next == t.Query.Cursor {
+		p.Status = "partial"
+		p.Warning = "repeated cursor"
+	}
+	return p, nil
+}
+func parseJSON(t Template, b []byte) (Page, error) {
+	q := t.Query
+	var raw any
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	if d.Decode(&raw) != nil || d.Decode(new(any)) != io.EOF {
+		return Page{}, library.Invalid
+	}
+	m := dict(raw)
+	var p Page
+	var items any
+	bad := library.Invalid
+	switch q.Provider {
+	case "openalex":
+		if q.Op == "search" || q.Op == "incoming" {
+			items = m["results"]
+			if n, e := strconv.Atoi(str(dict(m["meta"])["count"])); e == nil {
+				p.Total = &n
+				if n > 50*(q.Page+1) {
+					p.Next = strconv.Itoa(q.Page + 1)
+				}
+			}
+		} else {
+			items = []any{m}
+		}
+	case "crossref", "crossref_polite":
+		if m["status"] != "ok" {
+			return p, bad
+		}
+		msg := dict(m["message"])
+		if q.Op == "search" {
+			items = msg["items"]
+			p.Next = str(msg["next-cursor"])
+			if n, e := strconv.Atoi(str(msg["total-results"])); e == nil {
+				p.Total = &n
+				if len(arr(items)) < 50 && n <= 50*(q.Page+1) {
+					p.Next = ""
+				}
+			}
+		} else {
+			items = []any{msg}
+		}
+	case "hn_search":
+		items = m["hits"]
+		n, e := strconv.Atoi(str(m["nbPages"]))
+		if e != nil || str(m["page"]) != strconv.Itoa(q.Page) {
+			return p, bad
+		}
+		if n > q.Page+1 {
+			p.Next = strconv.Itoa(q.Page + 1)
+		}
+	case "hn_official":
+		if q.Op == "recent" {
+			items = raw
+		} else if raw == nil {
+			return Page{Status: "partial", Warning: "absent item", Items: []Record{{ID: q.ID, Status: "absent"}}}, nil
+		} else {
+			items = []any{m}
+		}
+	case "pmc_id":
+		if m["status"] != "ok" {
+			return p, bad
+		}
+		items = m["records"]
+	case "pmc_cloud", "unpaywall":
+		items = []any{m}
+	case "datacite":
+		items = m["data"]
+		if q.Op == "resolve" {
+			items = []any{items}
+		}
+	case "zenodo":
+		items = dict(m["hits"])["hits"]
+		if q.Op == "resolve" {
+			items = []any{m}
+		}
+	case "trdizin":
+		items = m["items"]
+	case "pubmed":
+		if q.Op == "search" {
+			items = dict(m["esearchresult"])["idlist"]
+		} else {
+			items = []any{dict(m["result"])[q.ID]}
+		}
+	case "europepmc":
+		items = dict(m["resultList"])["result"]
+		p.Next = str(m["nextCursorMark"])
+	case "opencitations":
+		items = raw
+	case "github", "stack":
+		items = m["items"]
+		if q.Op == "releases" {
+			items = raw
+		}
+		if m["incomplete_results"] == true || m["has_more"] == true {
+			p.Status = "partial"
+			p.Warning = "more results"
+		}
+	case "openml":
+		items = dict(m["data"])["dataset"]
+	case "openaire":
+		items = m["results"]
+	default:
+		return p, library.Denied
+	}
+	if arr(items) == nil {
+		return p, bad
+	}
+	limit := 50
+	if q.Provider == "hn_search" || q.Provider == "zenodo" {
+		limit = 25
+	}
+	if q.Op == "recent" {
+		limit = 500
+	}
+	for i, v := range arr(items) {
+		if i >= limit {
+			p.Status = "truncated"
+			p.Warning = "page limit"
+			break
+		}
+		a := dict(v)
+		r := Record{ID: str(a["id"]), Title: str(a["title"]), Type: "article", Language: str(a["language"]), DOI: str(a["doi"]), Link: str(a["url"])}
+		switch q.Provider {
+		case "openalex":
+			r.ID = strings.TrimPrefix(r.ID, "https://openalex.org/")
+			if !work.MatchString(r.ID) {
+				return p, bad
+			}
+			r.Title = str(a["display_name"])
+			r.Date = str(a["publication_date"])
+			r.References = ids(a["referenced_works"])
+			r.Related = ids(a["related_works"])
+			loc := dict(a["primary_location"])
+			r.Version = str(loc["version"])
+			r.License = str(loc["license"])
+			r.Link = str(loc["landing_page_url"])
+		case "crossref", "crossref_polite":
+			r.DOI = str(a["DOI"])
+			r.ID = library.DOI(r.DOI)
+			r.Title = str(first(a["title"]))
+			r.Date = dateParts(a["published"])
+			r.Link = str(a["URL"])
+			for _, k := range []string{"updated-by", "update-to"} {
+				for _, u := range arr(a[k]) {
+					rel := dict(u)
+					r.References = append(r.References, k+":"+str(rel["DOI"]))
+					r.Status = str(rel["type"])
+				}
+			}
+		case "hn_search":
+			r.ID = str(a["objectID"])
+			if !number.MatchString(r.ID) {
+				return p, bad
+			}
+			r.Date = unix(a["created_at_i"])
+			if r.Date == "" {
+				return p, bad
+			}
+			r.Type = q.Tag
+			r.Status = "unconfirmed"
+			r.Parent = str(a["story_id"])
+			r.External = r.Link
+			r.Link = "https://news.ycombinator.com/item?id=" + r.ID
+			if r.Type == "comment" {
+				r.Title = "Comment " + r.ID
+			}
+		case "hn_official":
+			if q.Op == "recent" {
+				r.ID = str(v)
+			} else if r.ID != q.ID {
+				return p, bad
+			}
+			if !number.MatchString(r.ID) {
+				return p, bad
+			}
+			r.Type = str(a["type"])
+			r.Date = unix(a["time"])
+			r.External = r.Link
+			r.Link = "https://news.ycombinator.com/item?id=" + r.ID
+			r.Parent = str(a["parent"])
+			r.Kids = ids(a["kids"])
+			if a["dead"] == true || a["deleted"] == true {
+				r = Record{ID: r.ID, Status: "deleted", Link: r.Link}
+				p.Status = "partial"
+				p.Warning = "removed item"
+			} else if q.Op == "item" && (r.Type == "" || r.Date == "") {
+				return p, bad
+			}
+		case "pmc_id":
+			r.ID = str(a["pmcid"])
+			r.Version = str(dict(first(a["versions"]))["pmcid"])
+			if !pmcID.MatchString(r.Version) {
+				p.Status = "partial"
+				p.Warning = "edition unresolved"
+			}
+		case "pmc_cloud":
+			r.ID = str(a["pmcid"])
+			r.Version = str(a["version"])
+			r.License = str(a["license_code"])
+			manuscript, ok := a["is_manuscript"].(bool)
+			r.Manuscript = manuscript
+			if !ok || r.ID+"."+r.Version != q.ID || r.License == "" {
+				return p, library.Denied
+			}
+		case "datacite":
+			d := dict(a["attributes"])
+			r.DOI = str(d["doi"])
+			r.Title = str(dict(first(d["titles"]))["title"])
+			r.Date = str(d["publicationYear"])
+			r.Version = str(d["version"])
+			r.Type = "dataset"
+			r.Link = str(d["url"])
+			for _, x := range arr(d["relatedIdentifiers"]) {
+				r.Related = append(r.Related, str(dict(x)["relationType"])+":"+str(dict(x)["relatedIdentifier"]))
+			}
+		case "zenodo":
+			d := dict(a["metadata"])
+			r.Title = str(d["title"])
+			r.Version = str(d["version"])
+			r.Date = str(d["publication_date"])
+			r.Type = "dataset"
+			if d["access_right"] != "open" {
+				return p, library.Denied
+			}
+		case "trdizin":
+			r.Date = str(a["year"])
+		case "pubmed":
+			if q.Op == "search" {
+				r.ID = str(v)
+			} else {
+				r.ID = str(a["uid"])
+			}
+			if !number.MatchString(r.ID) {
+				return p, bad
+			}
+		case "europepmc":
+			r.Date = str(a["firstPublicationDate"])
+		case "opencitations":
+			r.ID = str(a["oci"])
+			r.Type = "citation"
+			r.Parent = str(a["citing"])
+			r.Related = []string{str(a["cited"])}
+			r.Date = str(a["creation"])
+		case "unpaywall":
+			r.ID = library.DOI(r.DOI)
+			loc := dict(a["best_oa_location"])
+			r.License = str(loc["license"])
+			r.Link = str(loc["url_for_pdf"])
+			r.Version = str(loc["version"])
+		case "github":
+			if a["private"] == true || a["pull_request"] != nil || a["draft"] == true {
+				return p, library.Denied
+			}
+			r.Type = q.Op
+			r.Link = str(a["html_url"])
+			r.Date = str(a["created_at"])
+			r.Updated = str(a["updated_at"])
+			if q.Op == "releases" {
+				r.Date = str(a["published_at"])
+				r.Version = str(a["tag_name"])
+			}
+		case "stack":
+			r.ID = str(a["question_id"])
+			r.Link = str(a["link"])
+			r.Type = "question"
+			r.Date = unix(a["creation_date"])
+			r.Updated = unix(a["last_activity_date"])
+		case "openml":
+			r.ID = str(a["did"])
+			r.Title = str(a["name"])
+			r.Version = str(a["version"])
+			r.Status = str(a["status"])
+			r.Type = "dataset"
+		case "openaire":
+			r.Title = str(a["mainTitle"])
+			r.Date = str(a["publicationDate"])
+		}
+		if r.External != "" && !library.SafeLink(r.External) {
+			r.External = ""
+		}
+		p.Items = append(p.Items, r)
+	}
+	return p, nil
+}
+func xmlSafe(b []byte) error {
+	d := xml.NewDecoder(bytes.NewReader(b))
+	depth := 0
+	for {
+		v, e := d.Token()
+		if e == io.EOF {
+			break
+		}
+		if e != nil {
+			return library.Invalid
+		}
+		switch x := v.(type) {
+		case xml.Directive:
+			return library.Denied
+		case xml.ProcInst:
+			if x.Target != "xml" {
+				return library.Denied
+			}
+		case xml.StartElement:
+			depth++
+			if depth > 16 || x.Name.Local == "script" || x.Name.Local == "iframe" {
+				return library.Invalid
+			}
+		case xml.EndElement:
+			depth--
+		}
+	}
+	return nil
+}
+
+type entry struct {
+	ID        string `xml:"id"`
+	GUID      string `xml:"guid"`
+	Title     string `xml:"title"`
+	Date      string `xml:"pubDate"`
+	Published string `xml:"published"`
+	Updated   string `xml:"updated"`
+	Link      struct {
+		Href string `xml:"href,attr"`
+		Text string `xml:",chardata"`
+	} `xml:"link"`
+}
+
+func parseXML(t Template, b []byte) (Page, error) {
+	var p Page
+	if e := xmlSafe(b); e != nil {
+		return p, e
+	}
+	if t.Query.Op == "jats" {
+		return jats(t, b)
+	}
+	var x struct {
+		XMLName xml.Name
+		Channel *struct {
+			Items []entry `xml:"item"`
+			Lang  string  `xml:"language"`
+		} `xml:"channel"`
+		Entries []entry `xml:"entry"`
+		List    *struct {
+			Records []struct {
+				ID   string `xml:"header>identifier"`
+				Date string `xml:"header>datestamp"`
+			} `xml:"record"`
+			Token string `xml:"resumptionToken"`
+		} `xml:"ListRecords"`
+	}
+	if xml.Unmarshal(b, &x) != nil {
+		return p, library.Invalid
+	}
+	if t.Query.Op == "pages" && x.List != nil {
+		for _, r := range x.List.Records {
+			p.Items = append(p.Items, Record{ID: r.ID, Updated: r.Date})
+		}
+		p.Next = x.List.Token
+		return p, nil
+	}
+	entries := x.Entries
+	lang := ""
+	if x.XMLName.Local == "rss" && x.Channel != nil {
+		entries = x.Channel.Items
+		lang = x.Channel.Lang
+	} else if x.XMLName.Local != "feed" {
+		return p, library.Invalid
+	}
+	for i, item := range entries {
+		if i >= 100 {
+			p.Status = "truncated"
+			p.Warning = "entry cap"
+			break
+		}
+		link := strings.TrimSpace(item.Link.Text)
+		if link == "" {
+			link = item.Link.Href
+		}
+		id := item.GUID
+		if id == "" {
+			id = item.ID
+		}
+		if id == "" {
+			id = link
+		}
+		if id == "" {
+			id = library.Hash([]byte(item.Title + item.Date))
+			p.Warning = "weak key · review collisions"
+			p.Status = "partial"
+		}
+		date := item.Published
+		if item.Date != "" {
+			date = item.Date
+			for _, layout := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z} {
+				if parsed, e := time.Parse(layout, item.Date); e == nil {
+					date = parsed.UTC().Format(time.RFC3339)
+					break
+				}
+			}
+		}
+		typ := "news"
+		if t.Query.Provider == "arxiv" {
+			typ = "preprint"
+		}
+		if item.Title == "" {
+			return p, library.Invalid
+		}
+		p.Items = append(p.Items, Record{ID: id, Link: link, Title: item.Title, Language: lang, Date: date, Updated: item.Updated, Type: typ})
+	}
+	return p, nil
+}
+func jats(t Template, b []byte) (Page, error) {
+	var p Page
+	var a struct {
+		XMLName xml.Name
+		IDs     []struct {
+			Type  string `xml:"pub-id-type,attr"`
+			Value string `xml:",chardata"`
+		} `xml:"front>article-meta>article-id"`
+		Version string `xml:"front>article-meta>article-version"`
+		Title   string `xml:"front>article-meta>title-group>article-title"`
+		License struct {
+			Href string `xml:"href,attr"`
+		} `xml:"front>article-meta>permissions>license"`
+		Sections []struct {
+			Title string   `xml:"title"`
+			Paras []string `xml:"p"`
+		} `xml:"body>sec"`
+	}
+	d := xml.NewDecoder(bytes.NewReader(b))
+	found := false
+	for {
+		v, e := d.Token()
+		if e == io.EOF {
+			break
+		}
+		if e != nil {
+			return p, library.Invalid
+		}
+		if tag, ok := v.(xml.StartElement); ok && tag.Name.Local == "article" {
+			if found || d.DecodeElement(&a, &tag) != nil {
+				return p, library.Invalid
+			}
+			found = true
+		}
+	}
+	r := Record{Version: a.Version, Title: a.Title, License: a.License.Href, Type: "article"}
+	for _, id := range a.IDs {
+		switch id.Type {
+		case "pmc", "pmcid":
+			r.ID = "PMC" + strings.TrimPrefix(id.Value, "PMC")
+		case "doi":
+			r.DOI = id.Value
+		}
+	}
+	if !found || r.ID+"."+r.Version != t.Query.ID || r.Title == "" || r.License != "https://creativecommons.org/publicdomain/zero/1.0/" {
+		return p, library.Denied
+	}
+	var text strings.Builder
+	for _, sect := range a.Sections {
+		if text.Len() > 0 {
+			text.WriteByte('\n')
+		}
+		fmt.Fprint(&text, sect.Title)
+		for _, para := range sect.Paras {
+			fmt.Fprint(&text, "\n", para)
+		}
+	}
+	if text.Len() == 0 || text.Len() > 8*library.MiB {
+		return p, library.Invalid
+	}
+	p.Items = []Record{r}
+	p.Text = []byte(text.String())
+	return p, nil
+}
