@@ -3,7 +3,6 @@ package library
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -37,6 +36,7 @@ type Question struct {
 	To       string            `json:"to,omitempty"`
 }
 type Hit struct {
+	Local       *LocalMatch    `json:"local_score,omitempty"`
 	DateReview  string         `json:"date_review,omitempty"`
 	MatchedDate string         `json:"matched_date,omitempty"`
 	DateBasis   string         `json:"matched_by,omitempty"`
@@ -385,56 +385,25 @@ func HitFor(m Edition, why, score string, t time.Time) Hit {
 
 // Fuse awards one vote per independent route and family. Preserve every edition.
 func Fuse(lists map[string][]Hit) []Hit {
-	byEdition := map[string]Hit{}
-	votes := map[string]map[string]int{}
-	routes := []string{}
-	for k := range lists {
-		routes = append(routes, k)
+	routes := make([]string, 0, len(lists))
+	for route := range lists {
+		routes = append(routes, route)
 	}
 	sort.Strings(routes)
+	var rows []RankedHit
 	for _, route := range routes {
-		ranks := map[string]int{}
+		next := map[string]int{}
+		ranks := map[[2]string]int{}
 		for _, h := range lists[route] {
-			k := h.Lane + "/" + h.Family
-			if votes[k] == nil {
-				votes[k] = map[string]int{}
+			k := [2]string{h.Lane, h.Family}
+			if ranks[k] == 0 {
+				next[h.Lane]++
+				ranks[k] = next[h.Lane]
 			}
-			if votes[k][route] == 0 {
-				ranks[h.Lane]++
-				votes[k][route] = ranks[h.Lane]
-			}
-			if _, ok := byEdition[h.Edition]; !ok {
-				byEdition[h.Edition] = h
-			}
+			rows = append(rows, RankedHit{Hit: h, Route: route, Rank: ranks[k]})
 		}
 	}
-	out := []Hit{}
-	for _, h := range byEdition {
-		h.Votes = votes[h.Lane+"/"+h.Family]
-		sum := 0.0
-		for _, route := range routes {
-			if r := h.Votes[route]; r > 0 {
-				sum += 1 / float64(60+r)
-			}
-		}
-		h.Score = fmt.Sprintf("%.12f", sum)
-		h.Why = "RRF 60 · " + h.Why
-		out = append(out, h)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if a.Lane != b.Lane {
-			return a.Lane < b.Lane
-		}
-		if a.Score != b.Score {
-			return a.Score > b.Score
-		}
-		if a.Family != b.Family {
-			return a.Family < b.Family
-		}
-		return a.Edition < b.Edition
-	})
-	return out
+	return FuseRanked(rows)
 }
 func (s *Store) Local(id, base string) (Run, error) {
 	q, e := s.Question(id)
@@ -473,7 +442,9 @@ func (s *Store) Freeze(q Question, r Run) (Run, error) {
 	if e := s.intervals(&r); e != nil {
 		return r, e
 	}
-	r.Recipe = Recipe
+	if r.Recipe == "" {
+		r.Recipe = Recipe
+	}
 	if r.Mode == "local" {
 		r.Recipe = q.Ranking()
 	}

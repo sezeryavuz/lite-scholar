@@ -558,22 +558,60 @@ func (f timedFixture) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func (x *simulationState) finish(q library.Question) (library.Run, error) {
-	candidates := map[string]bool{}
-	for _, list := range x.lists {
-		for _, h := range list {
-			candidates[h.Edition] = true
+	ids := []string{}
+	candidates := map[string]library.Hit{}
+	routes := make([]string, 0, len(x.lists))
+	for route := range x.lists {
+		routes = append(routes, route)
+	}
+	slices.Sort(routes)
+	for _, route := range routes {
+		for _, h := range x.lists[route] {
+			if _, ok := candidates[h.Edition]; ok {
+				continue
+			}
+			// A continuation can carry earlier results. Check rights and status
+			// again, and use the original provider ranks rather than fused order.
+			m, err := x.store.Edition(h.Edition)
+			if err == library.Denied || err == library.Missing {
+				x.run.Sources = append(x.run.Sources, library.Coverage{Source: h.Source, Status: "partial", Reason: "earlier edition no longer available"})
+				continue
+			}
+			if err != nil {
+				return x.run, err
+			}
+			ids = append(ids, h.Edition)
+			candidates[h.Edition] = library.HitFor(m, "simulated "+h.Source, "", x.now())
 		}
 	}
-	local, e := x.store.Search(library.Question{Query: "shade canopy temperature", Mode: "ranked", Language: "en"}, 600)
-	if e != nil {
+	local, e := x.store.CandidateMatches(q, ids)
+	if e == library.Capacity {
+		x.run.Sources = append(x.run.Sources, library.Coverage{Source: "local", Operation: "ranking", Status: "partial", Reason: "candidate text budget exceeded · provider ranks only"})
+	} else if e != nil {
 		return x.run, e
 	}
-	for _, h := range local {
-		if candidates[h.Edition] {
-			x.lists["local"] = append(x.lists["local"], h)
+	rows := make([]library.RankedHit, 0, len(ids)+len(x.run.Observations))
+	for id, h := range candidates {
+		h.Local = local[id]
+		rank := 0
+		if h.Local != nil {
+			rank = h.Local.Rank
 		}
+		candidates[id] = h
+		rows = append(rows, library.RankedHit{Hit: h, Route: "local", Rank: rank})
 	}
-	x.run.Hits = library.Fuse(x.lists)
+	retained := x.run.Observations[:0]
+	for _, o := range x.run.Observations {
+		h, ok := candidates[o.Edition]
+		if !ok {
+			continue
+		}
+		retained = append(retained, o)
+		rows = append(rows, library.RankedHit{Hit: h, Route: routeFor(o.Provider), Rank: o.Rank})
+	}
+	x.run.Observations = retained
+	x.run.Hits = library.FuseRanked(rows)
+	x.run.Recipe = library.CandidateRecipe
 	return x.store.Freeze(q, x.run)
 }
 

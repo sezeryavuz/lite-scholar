@@ -104,6 +104,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		warnings[m.ID] = m.Warning(at)
 		allowed[m.ID] = m
 		if !local {
+			h.Local = nil
 			h.Why = "match details omitted"
 			h.MatchedDate, h.DateReview, h.DateBasis = "", "", ""
 			h.Native = ""
