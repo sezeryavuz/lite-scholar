@@ -36,25 +36,26 @@ type Question struct {
 	To       string            `json:"to,omitempty"`
 }
 type Hit struct {
-	Local       *LocalMatch    `json:"local_score,omitempty"`
-	DateReview  string         `json:"date_review,omitempty"`
-	MatchedDate string         `json:"matched_date,omitempty"`
-	DateBasis   string         `json:"matched_by,omitempty"`
-	Edition     string         `json:"edition,omitempty"`
-	Family      string         `json:"family,omitempty"`
-	Lane        string         `json:"lane,omitempty"`
-	Title       string         `json:"title,omitempty"`
-	Date        string         `json:"date,omitempty"`
-	Language    string         `json:"language,omitempty"`
-	Score       string         `json:"score,omitempty"`
-	Why         string         `json:"why,omitempty"`
-	Status      string         `json:"status,omitempty"`
-	Source      string         `json:"source,omitempty"`
-	Native      string         `json:"native,omitempty"`
-	Link        string         `json:"link,omitempty"`
-	Hash        string         `json:"sha256,omitempty"`
-	Study       string         `json:"study,omitempty"`
-	Votes       map[string]int `json:"votes,omitempty"`
+	SelectedFile bool           `json:"selected_file,omitempty"`
+	Local        *LocalMatch    `json:"local_score,omitempty"`
+	DateReview   string         `json:"date_review,omitempty"`
+	MatchedDate  string         `json:"matched_date,omitempty"`
+	DateBasis    string         `json:"matched_by,omitempty"`
+	Edition      string         `json:"edition,omitempty"`
+	Family       string         `json:"family,omitempty"`
+	Lane         string         `json:"lane,omitempty"`
+	Title        string         `json:"title,omitempty"`
+	Date         string         `json:"date,omitempty"`
+	Language     string         `json:"language,omitempty"`
+	Score        string         `json:"score,omitempty"`
+	Why          string         `json:"why,omitempty"`
+	Status       string         `json:"status,omitempty"`
+	Source       string         `json:"source,omitempty"`
+	Native       string         `json:"native,omitempty"`
+	Link         string         `json:"link,omitempty"`
+	Hash         string         `json:"sha256,omitempty"`
+	Study        string         `json:"study,omitempty"`
+	Votes        map[string]int `json:"votes,omitempty"`
 }
 
 // CatalogHeader is metadata about a repository record. A removed

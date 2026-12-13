@@ -159,8 +159,29 @@ func TestAttachmentInspection(t *testing.T) {
 		t.Fatal("snapshot drift", e)
 	}
 	last := live.Hits[len(live.Hits)-1]
-	if last.Edition != id || last.Study != "" || last.Family == prior.Hits[0].Family || last.Score != "" {
+	if !last.SelectedFile || last.Edition != id || last.Study != "" || last.Family == prior.Hits[0].Family || last.Score != "" {
 		t.Fatal("transferred search or study membership")
+	}
+	for _, audience := range []string{"local", "share"} {
+		receipt, err := st.Bundle(library.Export{Run: saved.Run, Audience: audience, Revision: st.Revision()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := library.Canonical(receipt)
+		if _, err = library.VerifyBytes(raw, library.Hash(raw)); err != nil {
+			t.Fatal("verify", audience, err)
+		}
+		report := receipt.Payloads["report"].(map[string]any)
+		expected := 1
+		if audience == "share" {
+			expected = 0
+			if bytes.Contains(raw, []byte(id)) || bytes.Contains(raw, []byte(file.Title)) {
+				t.Error("private selection disclosed")
+			}
+		}
+		if report["selected_local_files"] != expected || report["editions_at_retrieval"] != len(prior.Hits) || report["attempts"] != 0 {
+			t.Errorf("%s: selection counted as retrieval", audience)
+		}
 	}
 	for i, receipt := range prior.Sources {
 		cur := live.Sources[i]
@@ -247,5 +268,45 @@ func TestAttachmentPages(t *testing.T) {
 	}
 	if get(suffix) != "" || len(all) != 30 || all[items[3].ID] {
 		t.Error("unstable continuation")
+	}
+}
+
+func TestAttachmentGrantAndRedactedReport(t *testing.T) {
+	c := setup(t)
+	st := c.app.Store
+	input := library.Input{Meta: library.Edition{Source: "local", Native: "internal-key", Title: "Another wording", Version: "3", AttachedTo: "e2", Rights: library.ExampleRights()}, Text: []byte("Separate wording")}
+	added, e := st.Import([]library.Input{input})
+	if e != nil {
+		t.Fatal(e)
+	}
+	idx, _, e := st.Attachments("e2", 100)
+	if e != nil || len(idx.Items) != 1 {
+		t.Fatal("selection", e)
+	}
+	out, e := st.InspectAttachment("s1", library.Inspection{Parent: "e2", Edition: added[0].ID, Digest: idx.Items[0].Digest})
+	if e != nil {
+		t.Fatal(e)
+	}
+	if !c.app.shareable(out) {
+		t.Fatal("explicit lab permission missed")
+	}
+	c.app.sessions[library.Hash([]byte(c.token))].Audience = out.ID
+	response := c.do("runs/"+out.ID, "", "")
+	var projected library.Run
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &projected) != nil || len(projected.Hits) != len(out.Hits) {
+		t.Fatal("snapshot grant", response.Code)
+	}
+	item := projected.Hits[len(projected.Hits)-1]
+	if !item.SelectedFile || item.Why != "approved manual file selection" || item.Native != "" || projected.Attachment != "" || projected.CopyFrom != "" || projected.Base != "" {
+		t.Error("projected manual match")
+	}
+	b, e := st.Bundle(library.Export{Run: out.ID, Audience: "share", Revision: st.Revision()})
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw := library.Canonical(b)
+	report := b.Payloads["report"].(map[string]any)
+	if _, err := library.VerifyBytes(raw, library.Hash(raw)); err != nil || report["selected_local_files"] != 1 || bytes.Contains(raw, []byte("internal-key")) || bytes.Contains(raw, []byte("attached_to")) || bytes.Contains(raw, []byte("copy_from")) {
+		t.Fatal("redistribution projection", err)
 	}
 }

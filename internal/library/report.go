@@ -17,6 +17,9 @@ func searchReport(r Run, q Question, events []Event, revision int, local bool) m
 	attempts := 0
 	sampled := map[string]bool{}
 	for _, entry := range r.Sources {
+		if entry.Source == "local" && entry.Operation == "attachment" {
+			continue
+		}
 		totals[entry.Source] += entry.Observed
 		pages[entry.Source]++
 		attempts += entry.Attempts
@@ -26,7 +29,12 @@ func searchReport(r Run, q Question, events []Event, revision int, local bool) m
 	}
 	families := map[string]bool{}
 	studies := map[string]bool{}
+	manual := 0
 	for _, h := range r.Hits {
+		if h.SelectedFile {
+			manual++
+			continue
+		}
 		families[h.Lane+"/"+h.Family] = true
 		if h.Study != "" && h.Lane == "research" {
 			studies[h.Study] = true
@@ -81,6 +89,11 @@ func searchReport(r Run, q Question, events []Event, revision int, local bool) m
 	}
 	if r.Mode == "local" {
 		report["tie_break"] = "ascending BM25 then edition ID, or edition ID for literal and identifier modes"
+	}
+	if r.Mode == "attachment" {
+		report["tie_break"] = "retained order followed by unranked local file selections"
+		report["selected_local_files"] = manual
+		report["editions_at_retrieval"] = len(r.Hits) - manual
 	}
 	if r.Mode == "example" {
 		report["tie_break"] = "authored order"

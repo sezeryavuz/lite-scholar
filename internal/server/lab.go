@@ -159,9 +159,14 @@ func scrubRun(r *library.Run) {
 		})
 	}
 	for _, h := range r.Hits {
+		manual := h.SelectedFile && h.Source == "local"
+		why := "approved snapshot match"
+		if manual {
+			why = "approved manual file selection"
+		}
 		out.Hits = append(out.Hits, library.Hit{
 			Edition: h.Edition, Lane: h.Lane, Title: h.Title, Date: h.Date, Language: h.Language,
-			Why: "approved snapshot match", Status: h.Status, Source: h.Source, Link: h.Link, Hash: h.Hash,
+			SelectedFile: manual, Why: why, Status: h.Status, Source: h.Source, Link: h.Link, Hash: h.Hash,
 		})
 	}
 	*r = out

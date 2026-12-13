@@ -259,7 +259,11 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 		seen[h.Edition] = true
 		prior, ok := old[h.Edition]
 		kind := ""
-		if !ok {
+		if !ok && h.SelectedFile {
+			kind = "selected local file"
+		} else if !ok && h.Source == "local" && h.Lane != "research" {
+			kind = "local file match"
+		} else if !ok {
 			cutoff := a.Created
 			if a.Tick != nil {
 				cutoff = a.Tick.At.UTC().Format(time.RFC3339)
@@ -304,6 +308,13 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 				kind = map[string]string{"data": "public repository", "discussion": "project issue", "news": "project release"}[h.Lane]
 			}
 		} else {
+			if h.SelectedFile != prior.SelectedFile {
+				what := "local file match"
+				if h.SelectedFile {
+					what = "selected local file"
+				}
+				out = append(out, Change{Family: h.Family, Edition: h.Edition, Kind: what})
+			}
 			out = append(out, projectChanges(h, pastProjects, currentProjects)...)
 			out = append(out, stackChanges(h, pastPosts, currentPosts)...)
 			out = append(out, feedChanges(h, pastFeeds, currentFeeds)...)
@@ -339,6 +350,10 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 		}
 	}
 	for _, h := range a.Hits {
+		if h.SelectedFile && !seen[h.Edition] {
+			out = append(out, Change{Family: h.Family, Edition: h.Edition, Kind: "local selection absent"})
+			continue
+		}
 		if c, ok := current[h.Source]; ok && !one(c.Status, "ok", "empty") {
 			continue
 		}

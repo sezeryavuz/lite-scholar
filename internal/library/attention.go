@@ -133,7 +133,7 @@ func countTopics(r Run) phraseCounts {
 	end := observedAt(r)
 	start := end.AddDate(0, 0, -7)
 	for _, h := range r.Hits {
-		if !one(h.Lane, "discussion", "news") || h.Status == "deleted" {
+		if !one(h.Lane, "discussion", "news") || h.Status == "deleted" || h.Source == "local" || h.SelectedFile {
 			continue
 		}
 		eligible := false

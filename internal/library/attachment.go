@@ -140,6 +140,8 @@ func (s *Store) InspectAttachment(run string, in Inspection) (Run, error) {
 		out.Sources = append(out.Sources, c)
 	}
 	out.Sources = append(out.Sources, Coverage{Source: "local", Operation: "attachment", Status: "ok", Reason: "separately selected file · identity requires review", Observed: 1, Checkpoint: "unchanged"})
-	out.Hits = append(out.Hits, HitFor(m, "selected local attachment · separate edition", "", s.Now()))
+	selected := HitFor(m, "selected local attachment · separate edition", "", s.Now())
+	selected.SelectedFile = true
+	out.Hits = append(out.Hits, selected)
 	return s.Freeze(q, out)
 }

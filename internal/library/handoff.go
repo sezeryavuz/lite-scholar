@@ -47,6 +47,8 @@ func groupID(index map[string]string, prefix, key string) string {
 func (g grouping) hit(h Hit, m Edition) Hit {
 	out := Hit{Edition: h.Edition, Lane: h.Lane, Title: h.Title, Date: h.Date, Language: h.Language, Status: h.Status, Source: h.Source, Hash: h.Hash,
 		Family: groupID(g.works, "work-", h.Family), Study: groupID(g.studies, "study-", h.Study)}
+	// An unranked manual choice must remain distinguishable from a match.
+	out.SelectedFile = h.SelectedFile && h.Source == "local"
 	// Imported URLs can encode the owner's search history or an opaque
 	// private path even when safe to render in a personal library.
 	if !one(m.Source, "local", "csl", "bibtex", "ris") && strings.HasPrefix(m.Link, "https://example.org/") && validEditionLink(m) {
