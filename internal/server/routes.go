@@ -486,7 +486,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 		}
 		return 201, M{"run": run.ID, "question": run.Question}
 	case "imports":
-		return s.importFile(r, b)
+		return s.importFile(r, p, b)
 	case "editions":
 		if op == "locate" {
 			var x struct {
@@ -530,7 +530,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 			return 200, M{"edition": id, "available": m.Hash != "", "lookup": "local only"}
 		}
 		if op == "artifacts" {
-			return s.importFile(r, b)
+			return s.importFile(r, p, b)
 		}
 	case "searches":
 		if id == "" {
@@ -661,7 +661,7 @@ func (s *Server) exportReply(w http.ResponseWriter, p *Principal, id string) {
 	w.Header().Set("Content-Disposition", `attachment; filename="evidence.json"`)
 	send(w, 200, out)
 }
-func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
+func (s *Server) importFile(r *http.Request, p *Principal, b []byte) (int, M) {
 	_, params, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if e != nil || params["boundary"] == "" {
 		return errResult(library.Invalid)
@@ -696,7 +696,11 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 		return errResult(library.Invalid)
 	}
 	_, parent, action := parts(r.URL.Path)
+	var kind string
 	if action == "artifacts" {
+		if p.Audience != "" || !p.allows("records:read") {
+			return errResult(library.Denied)
+		}
 		if parent == "" || info.Parent != parent || info.Format != "text" && info.Format != "pdf" {
 			return errResult(library.Conflict)
 		}
@@ -705,15 +709,19 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 			return errResult(err)
 		}
 		if info.Title == "" {
-			info.Title = base.Title
+			info.Title = "Local file pending comparison"
 		}
+		// Keep evidence lanes distinct even for a file added to a lead.
+		// No title, work key, study identity, date or rights are inherited.
+		kind = map[string]string{"news": "news", "discussion": "story", "data": "dataset"}[base.Lane()]
 	} else if info.Parent != "" {
 		return errResult(library.Invalid)
 	}
-	info.Rights.Reviewer = "owner"
+	info.Rights.Reviewer = p.Actor
 	info.Rights.Reviewed = s.Store.Time()
 	m := library.Edition{Title: info.Title, Language: info.Language, Version: info.Version, Native: info.Identifier, Source: "local", Rights: info.Rights}
 	if info.Parent != "" {
+		m.Kind = kind
 		m.AttachedTo = info.Parent
 		m.Note = "User-provided copy · verify identity and edition separately"
 	}
@@ -732,7 +740,10 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 		}
 		m.Media = "application/pdf"
 		m.Tool = document.PDFTool
-		m.Note = doc.Quality + " · visual review required"
+		if m.Note != "" {
+			m.Note += " · "
+		}
+		m.Note += doc.Quality + " · visual review required"
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: doc.Text, Original: body}})
 	case "text":
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: body}})

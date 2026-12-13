@@ -312,6 +312,13 @@ func (s *Store) Edition(id string) (Edition, error) {
 	if revoked || !m.Rights.Allows(s.Now()) {
 		return Edition{}, Denied
 	}
+	if m.AttachedTo != "" {
+		var raw []byte
+		var parent Edition
+		if s.DB.QueryRow("select meta from edition where id=? and id not in (select id from revoked)", m.AttachedTo).Scan(&raw) != nil || json.Unmarshal(raw, &parent) != nil || !parent.Rights.Allows(s.Now()) {
+			m.AttachedTo = ""
+		}
+	}
 	return m, nil
 }
 func (s *Store) Read(id string, original bool) ([]byte, error) {

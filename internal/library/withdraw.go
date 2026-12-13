@@ -47,6 +47,12 @@ func (s *Store) Revoke(id string) error {
 	if _, e = tx.Exec("update edition set meta=?,family='',source='',native='' where id=?", JSON(Edition{ID: id, Status: "revoked"}), id); e != nil {
 		return e
 	}
+	// A separately licensed attachment stays readable, but no longer
+	// identifies this withdrawn edition.
+	if _, e = tx.Exec(`update edition set meta=cast(json_remove(cast(meta as text),'$.attached_to') as blob)
+ where source='local' and instr(meta,?) and json_extract(cast(meta as text),'$.attached_to')=?`, id, id); e != nil {
+		return e
+	}
 	if e = rememberOriginal(tx, m); e != nil {
 		return e
 	}

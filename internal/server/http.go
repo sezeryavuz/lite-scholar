@@ -466,6 +466,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			v["file_review"] = current
 		}
+		if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
+			if id, ok := v["edition"].(string); ok {
+				if _, err := s.Store.Edition(id); err != nil {
+					failure(w, err)
+					return
+				}
+			}
+		}
 		if id, ok := v["export"].(string); ok {
 			s.exportReply(w, p, id)
 			return
