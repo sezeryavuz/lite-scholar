@@ -138,24 +138,42 @@ func awaitResponse(ctx context.Context, done <-chan struct{}, locker sync.Locker
 	}
 }
 
+func copyValue[T any](v *T) *T {
+	if v == nil {
+		return nil
+	}
+	value := *v
+	return &value
+}
+
 // Slices and counters must not be mutable across screens or runs.
 func (r Response) clone() Response {
 	r.Original = slices.Clone(r.Original)
 	r.Receipts = slices.Clone(r.Receipts)
 	r.Coverage.Receipts = slices.Clone(r.Coverage.Receipts)
 	r.Coverage.Frontier = slices.Clone(r.Coverage.Frontier)
-	if r.Coverage.Total != nil {
-		n := *r.Coverage.Total
-		r.Coverage.Total = &n
-	}
-	if r.Page.Total != nil {
-		n := *r.Page.Total
-		r.Page.Total = &n
-	}
+	r.Coverage.Selection = slices.Clone(r.Coverage.Selection)
+	r.Coverage.Total = copyValue(r.Coverage.Total)
+	r.Page.Total = copyValue(r.Page.Total)
 	r.Page.Text = slices.Clone(r.Page.Text)
 	r.Page.Items = slices.Clone(r.Page.Items)
 	for i := range r.Page.Items {
 		x := &r.Page.Items[i]
+		x.Life = copyValue(x.Life)
+		x.Index = copyValue(x.Index)
+		x.Citation = copyValue(x.Citation)
+		if c := x.Citation; c != nil {
+			c.Authors = slices.Clone(c.Authors)
+			c.Types = slices.Clone(c.Types)
+			c.Languages = slices.Clone(c.Languages)
+		}
+		x.Preprint = copyValue(x.Preprint)
+		if p := x.Preprint; p != nil {
+			p.Authors = slices.Clone(p.Authors)
+			p.Categories = slices.Clone(p.Categories)
+		}
+		x.Serials = slices.Clone(x.Serials)
+		x.OtherTitles = slices.Clone(x.OtherTitles)
 		x.Kids = slices.Clone(x.Kids)
 		x.References = slices.Clone(x.References)
 		x.Related = slices.Clone(x.Related)
