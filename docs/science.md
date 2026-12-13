@@ -184,3 +184,22 @@ Inspect the negative sign in document 20 on physical page 5, labeled M-4.
 Check the upright reading of the number, control row, units and note.
 See [migration advice](migrations.md#rotated-pdf-pages) before checking
 an existing citation.
+
+## Check visibility against the page
+
+A searchable text layer may be hidden behind an image or contain invisible
+words. Version 3 of the PDF reader preserves the extracted offsets. It
+flags known mapping failures, invisible or clipping-only text, and paint
+without opacity. On a fresh render it checks every non-space character for
+a contiguous byte map, a nonempty rectangle and visible variation within
+one pixel of that rectangle. Each region gets at most 16,777,216 pixel
+visits. A missing mark or an exhausted check prevents verification.
+
+Run `REQUIRE_PDF=1 go test -count=1 ./internal/document` with the matched
+helper. The authored visibility cases include a visible control on every
+page, fill and stroke text, invisible text over ink, transparent and
+clipping-only text, white on white, and partial and complete cover.
+Uniform or very small visible symbols may be rejected too. Nearby marks
+can supply contrast even when the character is wrong. A human must check
+the actual glyphs, sign, reading order, omitted columns and evidence
+context. A visible region never establishes the meaning of a statement.

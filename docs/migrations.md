@@ -75,3 +75,14 @@ Restore the matching previous binary and backup to inspect prior behavior
 offline. Where permitted, attach a new derivative separately, review the
 signed values and record new evidence. Do not transfer offsets. No schema
 migration or policy change is required.
+
+## Visible PDF regions
+
+Version 3 adds a visibility check. Upgrade the coordinator and the isolated
+helper together. The private helper stream now starts with `LSP2`. An older
+helper cannot supply the required rotation and paint flags and the new
+reader rejects it. Keep matched executables with each backup. Render existing
+citations again before reuse. A failed check leaves the original, the
+extracted bytes, the history and installation limits unchanged. Investigate
+the cited page locally. Where the original is a scan, follow the separate
+[transcription procedure](science.md) before using any words.

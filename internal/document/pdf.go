@@ -14,12 +14,13 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
 
 const MiB = 1 << 20
-const PDFTool = "PDFium 8206 · glyph map/2"
+const PDFTool = "PDFium 8206 · glyph map/3"
 
 var invalid = errors.New("unmapped or unsafe document")
 var active = make(chan struct{}, 1)
@@ -27,16 +28,18 @@ var active = make(chan struct{}, 1)
 type Glyph struct {
 	Start, End int
 	Box        [4]float64
+	uncertain  bool
 }
 type Page struct {
-	Number  int     `json:"number,omitempty"`
-	Printed string  `json:"printed,omitempty"`
-	Width   int     `json:"width,omitempty"`
-	Height  int     `json:"height,omitempty"`
-	Start   int     `json:"start,omitempty"`
-	Text    string  `json:"text,omitempty"`
-	Glyphs  []Glyph `json:"glyphs,omitempty"`
-	Pixels  []byte  `json:"-"`
+	Number   int     `json:"number,omitempty"`
+	Rotation int     `json:"quarter_turns,omitempty"`
+	Printed  string  `json:"printed,omitempty"`
+	Width    int     `json:"width,omitempty"`
+	Height   int     `json:"height,omitempty"`
+	Start    int     `json:"start,omitempty"`
+	Text     string  `json:"text,omitempty"`
+	Glyphs   []Glyph `json:"glyphs,omitempty"`
+	Pixels   []byte  `json:"-"`
 }
 type Document struct {
 	Pages   []Page
@@ -121,7 +124,7 @@ func Read(parent context.Context, helper string, data []byte, page int) (Documen
 func decode(b []byte, selected int) (Document, error) {
 	var d Document
 	d.Quality = "mapped"
-	if !bytes.HasPrefix(b, []byte("LSP1")) {
+	if !bytes.HasPrefix(b, []byte("LSP2")) {
 		return d, invalid
 	}
 	b = b[4:]
@@ -158,6 +161,10 @@ func decode(b []byte, selected int) (Document, error) {
 		}
 		p.Printed = strings.TrimRight(string(utf16.Decode(label)), "\x00")
 		b = b[n:]
+		p.Rotation = number()
+		if p.Rotation < 0 || p.Rotation > 3 {
+			return d, invalid
+		}
 		chars := number()
 		if chars < 0 || chars > 250000 {
 			return d, invalid
@@ -166,8 +173,16 @@ func decode(b []byte, selected int) (Document, error) {
 			d.Quality = "suspect · near-empty page"
 		}
 		for j := 0; j < chars; j++ {
-			r := rune(number())
-			if !utf8.ValidRune(r) || r < 32 && r != '\r' && r != '\n' && r != '\t' {
+			value := number()
+			if value < 0 || value & ^0x031fffff != 0 {
+				return d, invalid
+			}
+			uncertain := value>>24 != 0
+			if uncertain {
+				d.Quality = "suspect · text mapping or visibility"
+			}
+			r := rune(value & 0x1fffff)
+			if r == utf8.RuneError || !utf8.ValidRune(r) || r < 32 && r != '\r' && r != '\n' && r != '\t' {
 				r = utf8.RuneError
 				d.Quality = "suspect · missing glyph"
 			}
@@ -189,7 +204,7 @@ func decode(b []byte, selected int) (Document, error) {
 					}
 					box[k] = float64(v) / float64(dim)
 				}
-				p.Glyphs = append(p.Glyphs, Glyph{start, len(d.Text) - p.Start, box})
+				p.Glyphs = append(p.Glyphs, Glyph{Start: start, End: len(d.Text) - p.Start, Box: box, uncertain: uncertain})
 			}
 		}
 		p.Text = string(d.Text[p.Start:])
@@ -210,27 +225,82 @@ func decode(b []byte, selected int) (Document, error) {
 	}
 	return d, nil
 }
+
+// contrast checks the raster in a glyph box and one neighboring pixel.
+// Bounds include reversed axes for rotated pages. A flat area cannot
+// support visible wording. Variation alone never authenticates a symbol.
+func (p Page) contrast(box [4]float64, remaining *int) bool {
+	if p.Width < 1 || p.Width > 2048 || p.Height < 1 || p.Height > 2048 || len(p.Pixels) != p.Width*p.Height*4 {
+		return false
+	}
+	for _, v := range box {
+		if math.IsNaN(v) || v < 0 || v > 1 {
+			return false
+		}
+	}
+	x := func(v float64) int { return int(math.Round(v * float64(p.Width))) }
+	y := func(v float64) int { return int(math.Round(v * float64(p.Height))) }
+	x0, x1 := x(min(box[0], box[2])), x(max(box[0], box[2]))
+	y0, y1 := y(min(box[1], box[3])), y(max(box[1], box[3]))
+	if x0 == x1 || y0 == y1 {
+		return false
+	}
+	x0, x1 = max(0, x0-1), min(p.Width, x1+1)
+	y0, y1 = max(0, y0-1), min(p.Height, y1+1)
+	*remaining -= (x1 - x0) * (y1 - y0)
+	if *remaining < 0 {
+		return false
+	}
+	first := p.Pixels[4*(y0*p.Width+x0):]
+	for j := y0; j < y1; j++ {
+		for i := x0; i < x1; i++ {
+			sample := p.Pixels[4*(j*p.Width+i):]
+			for c := range 3 {
+				if d := int(sample[c]) - int(first[c]); d > 8 || d < -8 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func (p Page) Region(start, end int) (box [4]float64, span [2]int, ok bool) {
 	box = [4]float64{1, 1, 0, 0}
 	if start < 0 || end <= start || end > len(p.Text) || !utf8.ValidString(p.Text[start:end]) {
 		return
 	}
+	cursor, remaining := start, 16*MiB
 	for i, g := range p.Glyphs {
-		if g.Start >= start && g.End <= end {
-			if g.Start == start {
-				span[0] = i
-			}
-			span[1] = i + 1
-			if g.Box == [4]float64{} {
-				continue
-			}
-			for _, n := range []int{0, 2} {
-				box[0] = math.Min(box[0], g.Box[n])
-				box[2] = math.Max(box[2], g.Box[n])
-				box[1] = math.Min(box[1], g.Box[n+1])
-				box[3] = math.Max(box[3], g.Box[n+1])
-			}
+		if g.End <= start {
+			continue
+		}
+		if g.Start >= end {
+			break
+		}
+		if g.Start != cursor || g.End <= g.Start || g.End > end || g.uncertain {
+			return
+		}
+		r, n := utf8.DecodeRuneInString(p.Text[g.Start:g.End])
+		if r == utf8.RuneError || n != g.End-g.Start {
+			return
+		}
+		if cursor == start {
+			span[0] = i
+		}
+		cursor, span[1] = g.End, i+1
+		if unicode.IsSpace(r) {
+			continue
+		}
+		if !p.contrast(g.Box, &remaining) {
+			return
+		}
+		for _, n := range []int{0, 2} {
+			box[0] = math.Min(box[0], g.Box[n])
+			box[2] = math.Max(box[2], g.Box[n])
+			box[1] = math.Min(box[1], g.Box[n+1])
+			box[3] = math.Max(box[3], g.Box[n+1])
 		}
 	}
-	return box, span, box[0] < box[2] && box[1] < box[3]
+	return box, span, cursor == end && box[0] < box[2] && box[1] < box[3]
 }

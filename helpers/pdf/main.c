@@ -8,6 +8,31 @@
 #include "fpdf_attachment.h"
 
 static int pos(int n,int dim){return n<0?0:n>dim?dim:n;}
+// Keep each source character in extraction order. Mark characters for
+// which PDFium cannot establish a usable mapping or paint operation.
+// A painted object still needs fresh raster checks and human comparison.
+#define UNMAPPED 0x01000000u
+#define UNPAINTED 0x02000000u
+static unsigned int character(FPDF_TEXTPAGE text,int i){
+    unsigned int u=FPDFText_GetUnicode(text,i);
+    if(u>0x10ffff)return UNMAPPED|0xfffd;
+    if(u=='\r'||u=='\n'||u=='\t'||u==' '||u==0xa0)return u;
+    if(FPDFText_HasUnicodeMapError(text,i)!=0 || FPDFText_IsGenerated(text,i)!=0)
+        u|=UNMAPPED;
+    FPDF_PAGEOBJECT obj=FPDFText_GetTextObject(text,i);
+    if(!obj)return u|UNPAINTED;
+    int mode=FPDFTextObj_GetTextRenderMode(obj);
+    if(mode<0||mode>FPDF_TEXTRENDERMODE_LAST)return u|UNPAINTED;
+    unsigned int r,g,b,a;
+    // Clipping can accompany painting. Clip-only and invisible text have
+    // no fill or stroke. A transparent paint has no visible coverage.
+    int paint=mode&3;
+    if((paint==FPDF_TEXTRENDERMODE_FILL || paint==FPDF_TEXTRENDERMODE_FILL_STROKE) &&
+        FPDFPageObj_GetFillColor(obj,&r,&g,&b,&a) && a>0)return u;
+    if((paint==FPDF_TEXTRENDERMODE_STROKE || paint==FPDF_TEXTRENDERMODE_FILL_STROKE) &&
+        FPDFPageObj_GetStrokeColor(obj,&r,&g,&b,&a) && a>0)return u;
+    return u|UNPAINTED;
+}
 #define MAX_FILE (25*1024*1024)
 int main(int argc,char **argv){
     if(argc!=2)return 1;
@@ -37,7 +62,7 @@ int main(int argc,char **argv){
     if(!d||FPDFDoc_GetAttachmentCount(d)!=0)return 17;
     int count=FPDF_GetPageCount(d);
     if(count<1||count>200||selected<0||selected>count)return 18;
-    emit("LSP1",4);number(count);
+    emit("LSP2",4);number(count);
     int total=0;
     for(int i=0;i<count;i++){
         if(selected && selected!=i+1)continue;
@@ -56,6 +81,7 @@ int main(int argc,char **argv){
         // any coordinate conversion or rendering. The buffer is never saved.
         int rotation=FPDFPage_GetRotation(p);
         if(rotation<0||rotation>3)return 22;
+        number(rotation);
         if(rotation)FPDFPage_SetRotation(p,0);
         if(FPDFPage_GetRotation(p)!=0)return 22;
         FPDF_TEXTPAGE text=FPDFText_LoadPage(p);if(!text)return 22;
@@ -66,7 +92,7 @@ int main(int argc,char **argv){
         if(chars<0||chars>250000||(total+=chars)>8388608)return 23;
         number(chars);
         for(int j=0;j<chars;j++){
-            unsigned int u=FPDFText_GetUnicode(text,j);number(u);
+            number(character(text,j));
             if(selected){
                 double l=0,r=0,b=0,t=0;int x=0,y=0,x2=0,y2=0;
                 if(FPDFText_GetCharBox(text,j,&l,&r,&b,&t)){

@@ -96,6 +96,8 @@ func TestPDFium(t *testing.T) {
 }
 func FuzzHelperOutput(f *testing.F) {
 	f.Add([]byte("LSP1"))
+	f.Add([]byte("LSP2"))
+	f.Add([]byte("LSP2\x01\x00\x00\x00\x01\x00\x00\x00"))
 	f.Fuzz(func(t *testing.T, b []byte) { _, _ = decode(b, 1) })
 }
 
