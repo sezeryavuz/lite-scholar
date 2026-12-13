@@ -154,10 +154,18 @@ func VerifyBytes(data []byte, expected string) (map[string]any, error) {
 		return nil, Damaged
 	}
 	quotes := 0
+	checked := map[string]Event{}
 	for _, v := range events {
+		if !regionLinks(v, func(id string) (Event, bool) { prior, ok := checked[id]; return prior, ok }) {
+			return nil, Damaged
+		}
 		if v.Kind != "evidence" {
 			continue
 		}
+		if v.ID == "" || checked[v.ID].ID != "" {
+			return nil, Damaged
+		}
+		checked[v.ID] = v
 		if !coherentLocator(v.Locator, v.Quote) || v.Hash == "" || hits[v.Edition].Hash != v.Hash {
 			return nil, Damaged
 		}

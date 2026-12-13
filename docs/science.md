@@ -248,6 +248,33 @@ Use a separate cited region on each supported page and record the limitation
 when a label cannot be matched. Inspect all units, signs and note markers.
 Geometric agreement cannot tell whether the table answers the question.
 
+### Follow a table on more than one page
+
+Confirm the first cell with its printed labels. Locate another signed
+value on the next page and open **Table cell**. Use **Link another page
+region** to select the earlier row. Check the physical page and column
+again before confirming. The new selection opens immediately. Follow
+**Linked cell** back to the earlier page or use **Saved passages** to
+switch between inspected values. A descriptive link is a reviewer
+judgment about context. It adds no independent replication.
+
+Each stored link goes to a previously checked cell on another physical
+page of the same edition, source digest and table number. Each entry
+may reference up to eight distinct earlier regions. Replay checks the
+ordering and structure even when label text is withheld. Restoring text
+and comparing it to the actual PDF always requires the original file.
+
+```sh
+scripts/cells.sh
+node scripts/browser.cjs --regions
+```
+
+The [continued table](../scripts/pdf_fixture.py) is a separate case with
+three rows on pages four through six. The [browser test](../scripts/linked-cells.cjs)
+checks keyboard navigation and the three quote digests after download.
+[Adverse cases](../internal/library/regions_test.go) include an unavailable
+earlier value and altered links in both export audiences.
+
 ## Inspect a joined word
 
 Open **Locate another passage**. Use the exact, case-sensitive spelling

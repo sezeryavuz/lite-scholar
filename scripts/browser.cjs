@@ -76,9 +76,16 @@ async function main(){
     await page.waitForSelector('#reader mark')
     assert.equal(await page.textContent('mark'),'[ Shade reduced noon canopy temperature by 2 C in plot A. ]')
     assert.match(await page.innerText('#coverage'),/Partial/)
+    if(process.argv.includes('--regions')){
+      await require('./linked-cells.cjs')(page,click,dir,shot)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--compare')){
       await require('./compare.cjs')(page,click,shot)
       await require('./reading.cjs')(page,click,shot)
+      if(fs.existsSync('bin/lite-pdf'))await require('./linked-cells.cjs')(page,click,dir,shot)
       assert.equal(external,0)
       assert.deepEqual(errors,[])
       return

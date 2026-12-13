@@ -207,27 +207,30 @@ func (s *Store) checkQuote(v Event, derived *Locator) error {
 	}
 	return nil
 }
-func (s *Store) Event(id string) (Event, error) {
+func (s *Store) readEvent(id string) (Event, int, error) {
 	var v Event
 	var b []byte
 	var kind, edition string
-	if s.DB.QueryRow("select kind,edition,content from event where id=?", id).Scan(&kind, &edition, &b) != nil {
-		return v, Missing
+	var seq int
+	if s.DB.QueryRow("select kind,edition,content,seq from event where id=?", id).Scan(&kind, &edition, &b, &seq) != nil {
+		return Event{}, 0, Missing
 	}
-	if Decode(b, &v) != nil || v.ID != id || v.Kind != kind || v.Edition != edition {
-		return Event{}, Damaged
+	if seq <= 0 || Decode(b, &v) != nil || v.ID != id || v.Kind != kind || v.Edition != edition {
+		return Event{}, 0, Damaged
 	}
 	if v.Edition != "" {
 		if _, e := s.Edition(v.Edition); e != nil {
-			return Event{}, e
+			return Event{}, 0, e
 		}
 	}
 	if v.Kind == "evidence" {
 		if e := s.CheckQuote(v); e != nil {
-			return Event{}, e
+			return Event{}, 0, e
 		}
+	} else if len(v.Regions) > 0 {
+		return Event{}, 0, Damaged
 	}
-	return v, nil
+	return v, seq, nil
 }
 func (s *Store) Record(v Event) (Event, error) {
 	if v.Reviewer == "" {
@@ -288,11 +291,8 @@ func (s *Store) Record(v Event) (Event, error) {
 		if len(v.Regions) > 8 || len(v.Regions) > 0 && (v.Locator == nil || v.Locator.Table == "") {
 			return v, Invalid
 		}
-		for _, ref := range v.Regions {
-			linked, err := s.Event(ref)
-			if err != nil || linked.Kind != "evidence" || linked.Edition != v.Edition || linked.Locator.Page == v.Locator.Page || linked.Locator.Table != v.Locator.Table {
-				return v, Conflict
-			}
+		if !s.linkedCells(v, 0) {
+			return v, Conflict
 		}
 		var loc Locator
 		if e := s.checkQuote(v, &loc); e != nil {

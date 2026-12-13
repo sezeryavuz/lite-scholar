@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 
-def fixture(index=0):
+def fixture(index=0, continued=False):
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R /PageLabels << /Nums [0 << /P (Cover) >> 1 << /S /D /St 1 >>] >> >>",
         b"<< /Type /Pages /Count 10 /Kids [" + b" ".join(f"{5+i*2} 0 R".encode() for i in range(10)) + b"] >>",
@@ -20,16 +20,21 @@ def fixture(index=0):
         lines.append('0.10 0.23 0.20 rg')
         show(52, 740, 12, f"FIELD NOTES     /     SYNTHETIC STUDY {index+1:02d}     /     EDITION 2")
         show(536, 740, 12, str(n-1) if n > 1 else 'Cover')
-        if n == page:
+        if n == page or (continued and n in (page+1, page+2)):
             show(52, 670, 30, "Results")
-            show(52, 620, 16, "Shade reduced noon canopy temperature by 2 C in plot A.")
+            if n == page:
+                show(52, 620, 16, "Shade reduced noon canopy temperature by 2 C in plot A.")
+            else:
+                show(52, 620, 16, "Additional plots from the same field study.")
             show(52, 548, 16, "Table 1. Noon measurements, shade minus control")
             lines.append("0.3 0.45 0.36 RG 52 518 m 555 518 l S 52 474 m 555 474 l S 52 416 m 555 416 l S")
             show(64, 490, 14, "Site")
             show(313, 490, 14, "Noon difference (C)")
-            show(64, 438, 18, "Plot A" if index < 30 else "Plot "+chr(65+index-30))
+            plot = "Plot A" if index < 30 else "Plot "+chr(65+index-30)
+            show(64, 438, 18, ("Plot A", "Plot B", "Plot C")[n-page] if continued else plot)
             show(350, 438, 20, "-", "S")
-            show(361, 438, 20, "2" if index < 30 else str(index-29))
+            value = "2" if index < 30 else str(index-29)
+            show(361, 438, 20, ("2", "1", "3")[n-page] if continued else value)
             show(52, 376, 13, "Negative values indicate cooling. No yield measurements were taken.")
         else:
             show(52, 670, 26, "Plot observations")
@@ -49,4 +54,4 @@ def fixture(index=0):
 
 
 if __name__ == '__main__':
-    Path(sys.argv[1]).write_bytes(fixture(int(sys.argv[2]) if len(sys.argv)>2 else 0))
+    Path(sys.argv[1]).write_bytes(fixture(int(sys.argv[2]) if len(sys.argv)>2 else 0, "--continued" in sys.argv[3:]))

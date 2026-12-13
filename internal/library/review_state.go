@@ -70,8 +70,15 @@ func (s *Store) reviewHistory(run string, revision int, allowIssues bool) (Revie
 	out.Events = []Event{}
 	held := map[string]bool{}
 	unchecked := map[string]bool{}
+	checked := map[string]Event{}
 	for _, entry := range index {
-		v, err := s.Event(entry.id)
+		v, _, err := s.readEvent(entry.id)
+		if err == nil && !regionLinks(v, func(id string) (Event, bool) { prior, ok := checked[id]; return prior, ok }) {
+			err = Conflict
+		}
+		if err == nil && v.Kind == "evidence" {
+			checked[v.ID] = v
+		}
 		if err == Denied {
 			continue
 		}
