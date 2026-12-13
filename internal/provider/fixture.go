@@ -108,36 +108,9 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = string(examplePDF(f.ChangedPDF))
 			}
 		case "hn.algolia.com":
-			item := `{"objectID":"701","title":"Shade canopy field readings","url":"https://example.org/news/1","created_at_i":1796893200}`
-			if r.URL.Query().Get("tags") == "comment" {
-				item = `{"objectID":"702","story_id":701,"created_at_i":1796894100}`
-			}
-			body = `{"page":0,"nbPages":1,"hits":[` + item + "]}"
-			if f.TwoPages {
-				body = strings.Replace(body, `"nbPages":1`, `"nbPages":2`, 1)
-				if r.URL.Query().Get("page") == "1" {
-					body = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(body, `"page":0`, `"page":1`), `"701"`, `"801"`), `"702"`, `"802"`)
-				}
-			}
-			if strings.HasSuffix(path, "_by_date") {
-				var first int64
-				if _, e := fmt.Sscanf(r.URL.Query().Get("numericFilters"), "created_at_i>=%d,", &first); e == nil && first > 1796894100 {
-					body = `{"page":0,"nbPages":1,"hits":[]}`
-				}
-			}
+			body = hnExampleIndex(r.URL.Query(), f.TwoPages)
 		case "hacker-news.firebaseio.com":
-			if strings.Contains(path, "newstories") {
-				body = "[701,803,804,805,806,807,808,809,810,811,812,813,814,815,816]"
-			} else {
-				id := strings.TrimSuffix(strings.TrimPrefix(path, "/v0/item/"), ".json")
-				if id == "701" {
-					body = `{"id":701,"title":"Shade canopy field readings","time":1796893200,"type":"story","kids":[702,703,704,705,706,707,708,709,710,711,712,713,714,715,716]}`
-				} else if strings.HasPrefix(id, "8") {
-					body = fmt.Sprintf(`{"id":%s,"title":"Weather and heat","time":1796880000,"type":"story"}`, id)
-				} else {
-					body = fmt.Sprintf(`{"id":%s,"parent":701,"type":"comment","time":1796894100}`, id)
-				}
-			}
+			body = hnExampleItem(path)
 		case forumHost, "www.nasa.gov", "news.mit.edu", "www.trthaber.com", "www.w3.org", "journals.tubitak.gov.tr":
 			var stamp string
 			if host == forumHost {

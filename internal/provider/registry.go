@@ -3,7 +3,6 @@ package provider
 
 import (
 	_ "embed"
-	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"net/url"
 	"regexp"
@@ -24,7 +23,7 @@ func mapper(id string) string {
 		return id + "/4"
 	case "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations":
+	case "openalex", "pmc", "pmc_id", "opencitations", "hn_search", "hn_official":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -258,30 +257,9 @@ func Translate(q Query) (Template, error) {
 			}
 			t.Path = "/" + id + "/" + id + suffix
 		}
-	case "hn_search":
-		if q.Page >= 2 || q.Tag != "story" && q.Tag != "comment" {
-			return t, library.Invalid
-		}
-		if q.Op == "newest" {
-			t.Path += "_by_date"
-		}
-		put("query", q.Terms)
-		put("tags", q.Tag)
-		put("hitsPerPage", "25")
-		put("page", strconv.Itoa(q.Page))
-		if q.From != "" {
-			a, _ := time.Parse(time.DateOnly, q.From)
-			b, _ := time.Parse(time.DateOnly, q.To)
-			put("numericFilters", fmt.Sprintf("created_at_i>=%d,created_at_i<%d", a.Unix(), b.AddDate(0, 0, 1).Unix()))
-		}
-	case "hn_official":
-		if q.Op == "recent" {
-			t.Path += "newstories.json"
-		} else {
-			if !number.MatchString(id) {
-				return t, library.Invalid
-			}
-			t.Path += "item/" + id + ".json"
+	case "hn_search", "hn_official":
+		if e := hnRequest(&t); e != nil {
+			return t, e
 		}
 	case "arxiv":
 		if q.Op == "resolve" {

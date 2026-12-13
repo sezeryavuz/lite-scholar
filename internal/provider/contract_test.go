@@ -48,7 +48,10 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 	case "hn_search":
 		q.Tag = "story"
 	case "hn_official":
-		q.ID = "701"
+		q.Terms = ""
+		if op == "item" {
+			q.ID = "701"
+		}
 	case "zenodo":
 		if op == "resolve" {
 			q.Terms, q.ID = "", "321"

@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
 type Record struct {
+	HN                                                                                              *HNIdentity       `json:"hn,omitempty"`
 	Repository                                                                                      *RepositoryRecord `json:"repository,omitempty"`
 	Feed                                                                                            *FeedEntry        `json:"feed,omitempty"`
 	Post                                                                                            *StackPost        `json:"post,omitempty"`
@@ -62,21 +62,6 @@ func first(v any) any {
 		return a[0]
 	}
 	return nil
-}
-func ids(v any) (out []string) {
-	for _, a := range arr(v) {
-		if s := str(a); s != "" {
-			out = append(out, s)
-		}
-	}
-	return
-}
-func unix(v any) string {
-	sec, e := strconv.ParseInt(str(v), 10, 64)
-	if e != nil || sec <= 0 {
-		return ""
-	}
-	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
 }
 func dateParts(v any) string {
 	var a []string
@@ -132,6 +117,9 @@ func Parse(t Template, b []byte) (Page, error) {
 			return Page{}, library.Invalid
 		}
 		if seen[r.ID] {
+			if t.Query.Provider == "hn_official" {
+				return Page{}, library.Conflict
+			}
 			p.Status = "partial"
 			p.Warning = "repeated source key"
 		}
@@ -208,16 +196,15 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			items = []any{msg}
 		}
 	case "hn_search":
+		if e := hnSearchPage(&p, q, m); e != nil {
+			return p, e
+		}
 		items = m["hits"]
-		n, e := strconv.Atoi(str(m["nbPages"]))
-		if e != nil || n < 0 || str(m["page"]) != strconv.Itoa(q.Page) {
-			return p, bad
-		}
-		if n > q.Page+1 {
-			p.Next = strconv.Itoa(q.Page + 1)
-		}
 	case "hn_official":
 		if q.Op == "recent" {
+			if len(arr(raw)) > 500 {
+				return p, bad
+			}
 			items = raw
 		} else if raw == nil {
 			return Page{Status: "partial", Warning: "absent item", Items: []Record{{ID: q.ID, Status: "absent"}}}, nil
@@ -331,43 +318,23 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				}
 			}
 		case "hn_search":
-			r.ID = str(a["objectID"])
-			if !number.MatchString(r.ID) {
-				return p, bad
+			var e error
+			if r, e = hnIndexed(q, a); e != nil {
+				return p, e
 			}
-			r.Date = unix(a["created_at_i"])
-			if r.Date == "" {
-				return p, bad
-			}
-			r.Type = q.Tag
-			r.Status = "unconfirmed"
-			r.Parent = str(a["story_id"])
-			r.External = r.Link
-			r.Link = "https://news.ycombinator.com/item?id=" + r.ID
-			if r.Type == "comment" {
-				r.Title = "Comment " + r.ID
+			if q.Op == "newest" && len(p.Items) > 0 && r.Date > p.Items[len(p.Items)-1].Date {
+				return p, library.Conflict
 			}
 		case "hn_official":
-			if q.Op == "recent" {
-				r.ID = str(v)
-			} else if r.ID != q.ID {
-				return p, bad
+			var e error
+			if r, e = hnOfficial(q, v); e != nil {
+				return p, e
 			}
-			if !number.MatchString(r.ID) {
-				return p, bad
+			if r.Status == "deleted" {
+				p.Status, p.Warning = "partial", "removed item"
 			}
-			r.Type = str(a["type"])
-			r.Date = unix(a["time"])
-			r.External = r.Link
-			r.Link = "https://news.ycombinator.com/item?id=" + r.ID
-			r.Parent = str(a["parent"])
-			r.Kids = ids(a["kids"])
-			if a["dead"] == true || a["deleted"] == true {
-				r = Record{ID: r.ID, Status: "deleted", Link: r.Link}
-				p.Status = "partial"
-				p.Warning = "removed item"
-			} else if q.Op == "item" && (r.Type == "" || r.Date == "") {
-				return p, bad
+			if r.Status == "unsupported" {
+				p.Status, p.Warning = "partial", "item outside story and comment scope"
 			}
 		case "pmc_id":
 			var err error
