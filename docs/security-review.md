@@ -25,7 +25,9 @@ probe=$(bin/lite-pdf check </dev/null)
 test "$probe" = "PDFium containment active"
 go test -race -count=1 -timeout 10m ./internal/document ./internal/policy ./internal/server
 go test -count=1 -timeout 10m ./internal/library ./internal/provider -run 'Test(Withdraw|Emergency|Untrusted|Adverse|Faults|Coalesce|EachProfile|RecheckConsent|ExpiredPolicy|PerOperation|MismatchedResponse|VersionBinding|RateHint|CreditHeader|PriceDrift|NoForwarded)'
+go test -race -count=1 ./internal/provider -run 'Test(NoProbeEcho|FinalDestinationGate)'
 python3 -B scripts/client.py
+python3 -B scripts/private_values.py
 npm test
 python3 -B scripts/recovery.py
 python3 -B scripts/audit.py --history
@@ -39,6 +41,14 @@ python3 -B scripts/audit.py --history
 5. **Leak review.** Review every revision and removed file in the proposed range, metadata, archives, images, generated schemas, dependency locks, diagnostics and workflow outputs. The offline scanner includes synthetic negative controls. It cannot recognize every secret or confidential fact. Check human-readable material and screenshots separately. Do not print suspected matches.
 
 Stop the affected path immediately on unexpected access, external traffic, unredacted data, an admission bypass, a reusable expired handle, an unbounded wait or unclear rights. Do not weaken a sandbox or retry a charge to improve a score. Preserve only permitted evidence privately and use the [incident policy](../SECURITY.md). Record the code revision, tested native platform, component versions, case identifiers, scope and duration, expected versus observed status, residual risk, containment and independent recheck. Never claim a review that has not occurred.
+
+### What the canaries cover
+
+The [process check](../scripts/private_values.py) starts the program with a minimal environment and three loopback sessions. It tests origin and CSRF rejection, unsupported persistence, rotation, one explicitly confirmed test, an identical retry, disconnect, sign-out, termination and restore. It checks response headers and bodies, approved export, program output and file contents including backups for generated markers and common encodings. It verifies that old sessions and handles cannot be reused and that restore preserves the usage record. It does not inspect browser extensions, proxy access logs, crash dumps or swapped memory.
+
+The [final request tests](../internal/provider/probe_security_test.go) change destinations, methods, headers and bodies after authorization. The synthetic broker checks them again before dispatch. Echoes from an upstream title, redirect, validator or transport error must never appear in the result. The application has no production upstream transport.
+
+A [test-only key exercise](../internal/server/operator_boundary_test.go) uses synthetic in-process authority and ephemeral AES-256-GCM keys. It authenticates owner, workspace, project, provider, opaque handle, destination, operation, generation and key version. It tests 4,096 fresh random nonces, tampering, key loss and retirement after verified rotation. See [Go's random-nonce API](https://pkg.go.dev/crypto/cipher#NewGCMWithRandomNonce) for limits. This exercise has no key service, hardware boundary, crash-safe rotation protocol or runtime persistence path. The build cannot use it to store credentials. Consult OWASP on [secret lifecycle](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html), [key separation](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html) and [log exclusions](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) before designing any persistent service.
 
 ## Before any live implementation
 

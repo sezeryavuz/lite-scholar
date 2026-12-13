@@ -75,7 +75,7 @@ assert.ok(!/pull_request|: write|secrets\.|upload-artifact|persist-credentials: 
 assert.equal(tag.match(/needs: gate/g).length,2)
 for(const workflow of [verify,tag]){
   const native=workflow.split('  native:\n')[1].split(/\n  \w+:\n/)[0]
-  for(const command of ['scripts/smoke.sh','scripts/recovery.py','scripts/client.py','scripts/study.py','scripts/review.py --self-test','scripts/cost.py','scripts/docs.py','scripts/readme.cjs','scripts/workflow_test.cjs','npm test','make check race']){
+  for(const command of ['scripts/smoke.sh','scripts/recovery.py','scripts/client.py','scripts/private_values.py','scripts/study.py','scripts/review.py --self-test','scripts/cost.py','scripts/docs.py','scripts/readme.cjs','scripts/workflow_test.cjs','npm test','make check race']){
     assert.ok(native.includes(command)&&native.indexOf(command)<native.indexOf('scripts/candidate.py'),'missing native check '+command)
   }
   for(const line of workflow.split('\n')){
