@@ -364,5 +364,25 @@ func productFixture(filter string, refresh bool) string {
 			rows = append(rows, obj{"id": "demo_2026::deposit", "type": "dataset", "mainTitle": "Gölge deneyinin açık ölçümleri", "publicationDate": "2025-10", "dateOfCollection": "2026-12-11T09:00:00Z", "language": obj{"code": "tur"}, "collectedFrom": []obj{{"value": "Example repository"}}, "pids": []obj{{"scheme": "doi", "value": "10.0000/outdoor-data"}}})
 		}
 	}
+	// Simulate the submitted filters, including the year change during
+	// a multi-week exercise. The parser independently checks the response.
+	for clause := range strings.SplitSeq(filter, ",") {
+		name, value, _ := strings.Cut(clause, ":")
+		rows = slices.DeleteFunc(rows, func(r obj) bool {
+			year := str(r["publicationDate"])[:4]
+			switch name {
+			case "from_publication_year":
+				return year < value
+			case "to_publication_year":
+				return year > value
+			case "type":
+				return str(r["type"]) != value
+			case "ids.doi":
+				pids, _ := r["pids"].([]obj)
+				return !slices.ContainsFunc(pids, func(id obj) bool { return id["scheme"] == "doi" && id["value"] == value })
+			}
+			return false
+		})
+	}
 	return string(library.JSON(obj{"header": obj{"numFound": len(rows), "page": 1, "pageSize": 50}, "results": rows}))
 }

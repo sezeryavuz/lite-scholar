@@ -103,5 +103,26 @@ func (sc Scenario) rolling(templates []Template) ([]Template, error) {
 		}
 		out = append(out, updated)
 	}
-	return append(out, older...), nil
+	return sc.orderLongCadence(append(out, older...)), nil
+}
+
+// Keep source order and both reviewed requests. A closed search window
+// on one host does not advance either language on another. Each language
+// has its own clock, checkpoints and gaps.
+func (sc Scenario) orderLongCadence(templates []Template) []Template {
+	if !sc.Scheduled || !sc.Bilingual || len(sc.lastAttempt) == 0 {
+		return templates
+	}
+	for i := 1; i < len(templates); i++ {
+		left, right := templates[i-1], templates[i]
+		l, r := left.Query, right.Query
+		if left.Cadence < time.Minute || right.Cadence < time.Minute || l.Provider != r.Provider || l.Op != r.Op || l.Language != "en" || r.Language != "tr" || l.Clock != r.Clock || left.Host != right.Host {
+			continue
+		}
+		first, _ := routeKey(left)
+		if sc.lastAttempt[l.Provider] == first {
+			templates[i-1], templates[i] = right, left
+		}
+	}
+	return templates
 }

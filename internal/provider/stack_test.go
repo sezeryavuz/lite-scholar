@@ -45,7 +45,7 @@ func TestStackRoutes(t *testing.T) {
 	} {
 		q := Query{Provider: "stack", Op: spec.op, Terms: "shade", Tag: "python", From: "2026-12-01", To: "2026-12-09", Clock: spec.clock, Language: "en"}
 		tm, e := Translate(q)
-		if e != nil || tm.Query != q || tm.Mapper != "stack/3" || tm.Cadence != time.Minute || tm.Credits != 0 || tm.File || tm.Loss == "" {
+		if e != nil || tm.Query != q || tm.Mapper != "stack/4" || tm.Cadence != time.Minute || tm.Credits != 0 || tm.File || tm.Loss == "" {
 			t.Fatal("terms", e)
 		}
 		v := tm.Parameters

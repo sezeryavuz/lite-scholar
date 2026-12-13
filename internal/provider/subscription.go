@@ -121,6 +121,14 @@ func Step(ctx context.Context, st *library.Store, l *policy.Ledger, id, actor st
 	sc := scheduleScenario(v, q)
 	sc.Offline = outages
 	sc.due = at
+	// Try the other approved variant after a tick that could fund only one
+	// start on that host. Ignore unrelated runs, replays and manual priorities.
+	if sc.Bilingual {
+		sc.lastAttempt, err = scheduledAttempts(st, v, r)
+		if err != nil {
+			return empty, err
+		}
+	}
 	sc.progress = func(key string) (library.Progress, error) { return st.Progress(v.Lineage, key) }
 	if _, err = sc.Preview(); err != nil {
 		return empty, err
@@ -140,4 +148,35 @@ func Step(ctx context.Context, st *library.Store, l *policy.Ledger, id, actor st
 	sc.excluded = v.Excluded
 	sc.allowed = func() bool { return st.Authorized(v, tick) && v.Policy == ScopeDigest(v.Allowed, st.Now()) }
 	return sc.Discover(ctx, st, l, q, st.Now, sleep)
+}
+
+// A step that never started a request must not reset priority. An approved
+// calendar contains at most 30 daily occurrences, including empty steps.
+func scheduledAttempts(st *library.Store, v library.Subscription, r library.Run) (map[string]string, error) {
+	pending := map[string]bool{}
+	for _, id := range v.Allowed {
+		if IntervalMS(id) >= 60000 {
+			pending[id] = true
+		}
+	}
+	out := map[string]string{}
+	for i := 0; i < 30 && len(pending) > 0 && r.Tick != nil && r.Tick.ID == v.ID; i++ {
+		if r.Lineage != v.Lineage || r.Mode != "simulation" {
+			return nil, library.Damaged
+		}
+		for _, c := range r.Sources {
+			if pending[c.Source] && !c.Preserved && c.Attempts > 0 && c.Route != "" {
+				out[c.Source] = c.Route
+				delete(pending, c.Source)
+			}
+		}
+		if len(pending) == 0 || r.Base == "" || r.Base == v.SourceRun {
+			break
+		}
+		var err error
+		if r, err = st.Run(r.Base); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

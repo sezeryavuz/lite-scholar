@@ -1190,6 +1190,9 @@ async function watchPanel() {
       el('p','Synthetic calendar from '+s.next+' until '+s.expires+'. Grant also expires at '+s.valid_until+'.'),
       el('p','At most '+s.attempts+' attempts per step. Shared automation balance today · '+view.plan.automatic_attempts_left+' attempts and '+view.plan.automatic_bytes_left+' bytes.'),
       el('p','No live requests, file transfers or payable usage. Manual steps only.'),
+      ...(view.plan.templates.some(t=>t.interval_ns>=60000000000&&t.query?.language==='tr')?[
+        el('p','At a minute or more between starts, only one language fits per host. After a request the other approved language goes first next time. Missed windows stay open.')
+      ]:[]),
       ...((s.excluded||[]).map(x=>el('p','Excluded · '+x))),
       detail('Permitted route shapes',...view.plan.templates.map(t=>el('p',t.host+t.path+' '+JSON.stringify(t.parameters)))),
       button('Enable synthetic schedule',async()=>{

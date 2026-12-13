@@ -211,6 +211,15 @@ calendar use the explicit, authored simulation endpoints. The owner supplies a
 new key when confirming the preview digest. Disconnecting cancels a waiting
 request. Prior charges remain. There is no unattended scheduler.
 
+For a bilingual synthetic calendar the preview lists each approved route in
+first-step order. One host with a minute or more between starts can serve
+only one variant during a step. On the next step for this calendar, the other
+variant goes first on that host. A step with no start leaves priority intact.
+Source order and manual order remain fixed. A failed request still consumes
+its turn and its debit. Neither language inherits the other’s checkpoint.
+The [calendar tests](../internal/provider/calendar_languages_test.go)
+cover daily and weekly steps, a blocked occurrence and a year change.
+
 Use `POST /v1/imports` with exactly two multipart fields, `file` and `metadata`.
 The latter is JSON containing a format, title, version, language, optional
 identifier and a rights object. Retain, display, index, quotation, lab,

@@ -31,6 +31,7 @@ type Scenario struct {
 	locations     func(LocationReview)
 	due           time.Time
 	progress      func(string) (library.Progress, error)
+	lastAttempt   map[string]string
 	excluded      []string
 	Sources       []string `json:"sources,omitempty"`
 	Offline       []string `json:"outages,omitempty"`

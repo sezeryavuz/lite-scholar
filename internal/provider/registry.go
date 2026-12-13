@@ -20,9 +20,9 @@ const Version = "connector/1.0"
 
 func mapper(id string) string {
 	switch id {
-	case "arxiv", "datacite":
+	case "arxiv", "datacite", "openaire", "stack":
 		return id + "/4"
-	case "stack", "github", "openaire", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
 	case "openalex", "pmc", "pmc_id", "opencitations":
 		return id + "/2"
