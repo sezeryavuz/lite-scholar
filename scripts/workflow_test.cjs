@@ -73,6 +73,16 @@ assert.ok(tag.includes('head_sha="$GITHUB_SHA" -f event=push -f branch=main'))
 assert.ok(tag.includes('test "$result" = success'))
 assert.ok(!/pull_request|: write|secrets\.|upload-artifact|persist-credentials: true|packages:|id-token:|workflow_dispatch/.test(tag))
 assert.equal(tag.match(/needs: gate/g).length,2)
+for(const workflow of [verify,tag]){
+  const native=workflow.split('  native:\n')[1].split(/\n  \w+:\n/)[0]
+  for(const command of ['scripts/smoke.sh','scripts/recovery.py','scripts/client.py','scripts/study.py','scripts/review.py --self-test','scripts/cost.py','scripts/docs.py','scripts/readme.cjs','scripts/workflow_test.cjs','npm test','make check race']){
+    assert.ok(native.includes(command)&&native.indexOf(command)<native.indexOf('scripts/candidate.py'),'missing native check '+command)
+  }
+  for(const line of workflow.split('\n')){
+    if(line.includes('uses:'))assert.match(line,/uses: actions\/[\w-]+@[a-f0-9]{40}( |$)/)
+  }
+  assert.equal((workflow.match(/actions\/checkout@/g)||[]).length,(workflow.match(/persist-credentials: false/g)||[]).length)
+}
 assert.ok(!tag.split('  native:\n')[0].includes('checkout@'))
 const validation=tag.split('set -euo pipefail\n')[1].split('          repository=')[0]
 assert.equal(validation.split('\n').filter(Boolean).length,3)
