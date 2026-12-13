@@ -90,7 +90,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		case "pmc.ncbi.nlm.nih.gov":
 			if strings.Contains(path, "idconv") {
-				body = `{"status":"ok","records":[{"pmcid":"PMC100","versions":[{"pmcid":"PMC100.2"}]}]}`
+				body = `{"status":"ok","records":[{"pmcid":"PMC100","doi":"10.0000/plot-a","pmid":"31001","versions":[{"pmcid":"PMC100.1","mid":"NIHMS100","current":false},{"pmcid":"PMC100.2","current":true}]}]}`
 			} else {
 				body = `<OAI-PMH><GetRecord><record><metadata><article><front><article-meta><article-id pub-id-type="pmc">100</article-id><article-version>2</article-version><title-group><article-title>Shade and canopy temperature in plot A</article-title></title-group><permissions><license href="https://creativecommons.org/publicdomain/zero/1.0/"/></permissions></article-meta></front><body><sec><title>Results</title><p>Shade reduced noon canopy temperature by 2 C in plot A.</p></sec></body></article></metadata></record></GetRecord></OAI-PMH>`
 			}

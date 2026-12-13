@@ -99,7 +99,7 @@ func Parse(t Template, b []byte) (Page, error) {
 		if r.ID == "" || len(r.ID) > 512 || r.Date != "" && !library.Date(r.Date) || r.Updated != "" && !library.Date(r.Updated) {
 			return Page{}, library.Invalid
 		}
-		if r.Link != "" && !library.SafeLink(r.Link) && !strings.HasPrefix(r.Link, "https://news.ycombinator.com/item?id=") {
+		if r.Link != "" && !library.SafeLink(r.Link) && !((t.Query.Provider == "hn_search" || t.Query.Provider == "hn_official") && number.MatchString(r.ID) && r.Link == "https://news.ycombinator.com/item?id="+r.ID) {
 			r.Link = ""
 		}
 		when := r.Date
@@ -207,6 +207,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			return p, bad
 		}
 		items = m["records"]
+		if len(arr(items)) > 1 {
+			return p, bad
+		}
 	case "pmc_cloud", "unpaywall":
 		items = []any{m}
 	case "datacite":
@@ -283,8 +286,13 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			}
 			r.Title = str(a["display_name"])
 			r.Date = str(a["publication_date"])
-			r.References = ids(a["referenced_works"])
-			r.Related = ids(a["related_works"])
+			var err error
+			if r.References, err = checkWorkIDs(a["referenced_works"]); err != nil {
+				return p, err
+			}
+			if r.Related, err = checkWorkIDs(a["related_works"]); err != nil {
+				return p, err
+			}
 			loc := dict(a["primary_location"])
 			r.Version = str(loc["version"])
 			r.License = str(loc["license"])
@@ -343,9 +351,11 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				return p, bad
 			}
 		case "pmc_id":
-			r.ID = str(a["pmcid"])
-			r.Version = str(dict(first(a["versions"]))["pmcid"])
-			if !pmcID.MatchString(r.Version) {
+			var err error
+			if r, err = pmcVersion(q, a); err != nil {
+				return p, err
+			}
+			if r.Version == "" {
 				p.Status = "partial"
 				p.Warning = "edition unresolved"
 			}
@@ -437,21 +447,8 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Title = str(a["mainTitle"])
 			r.Date = str(a["publicationDate"])
 		}
-		if q.Op == "resolve" || q.Op == "notices" {
-			switch q.Provider {
-			case "crossref", "crossref_polite", "datacite":
-				if r.ID != library.DOI(q.ID) {
-					return p, bad
-				}
-			case "openalex":
-				if work.MatchString(q.ID) && q.ID != r.ID || library.DOI(q.ID) != "" && library.DOI(q.ID) != library.DOI(r.DOI) {
-					return p, bad
-				}
-			case "pubmed", "openml", "zenodo":
-				if q.ID != r.ID {
-					return p, bad
-				}
-			}
+		if err := validateIdentity(q, r); err != nil {
+			return p, err
 		}
 		if r.External != "" && !library.SafeLink(r.External) {
 			r.External = ""
@@ -589,10 +586,11 @@ func parseXML(t Template, b []byte) (Page, error) {
 		typ := "news"
 		if t.Query.Provider == "arxiv" {
 			typ = "preprint"
-			if !strings.HasPrefix(id, "https://arxiv.org/abs/") && !strings.HasPrefix(id, "http://arxiv.org/abs/") {
-				return p, library.Invalid
+			requested := ""
+			if t.Query.Op == "resolve" {
+				requested = t.Query.ID
 			}
-			if t.Query.Op == "resolve" && !strings.HasSuffix(id, "/"+t.Query.ID) && !strings.Contains(id, "/"+t.Query.ID+"v") {
+			if !matchArxiv(id, requested) || requested != "" && len(entries) != 1 {
 				return p, library.Invalid
 			}
 		}
@@ -642,8 +640,14 @@ func jats(t Template, b []byte) (Page, error) {
 	for _, id := range a.IDs {
 		switch id.Type {
 		case "pmc", "pmcid":
+			if r.ID != "" {
+				return p, library.Conflict
+			}
 			r.ID = "PMC" + strings.TrimPrefix(id.Value, "PMC")
 		case "doi":
+			if r.DOI != "" || library.DOI(id.Value) == "" {
+				return p, library.Conflict
+			}
 			r.DOI = id.Value
 		}
 	}

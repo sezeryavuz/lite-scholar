@@ -18,6 +18,14 @@ var registry string
 
 const Version = "connector/1.0"
 
+func mapper(id string) string {
+	switch id {
+	case "openalex", "arxiv", "pmc", "pmc_id", "opencitations", "unpaywall", "datacite":
+		return id + "/2"
+	}
+	return id + "/1"
+}
+
 type Profile struct {
 	ID          string   `json:"id,omitempty"`
 	Host        string   `json:"host,omitempty"`
@@ -73,6 +81,7 @@ type Query struct {
 	Language string `json:"language,omitempty"`
 }
 type Template struct {
+	Mapper     string        `json:"mapper,omitempty"`
 	Query      Query         `json:"query,omitempty"`
 	Host       string        `json:"host,omitempty"`
 	Path       string        `json:"path,omitempty"`
@@ -97,7 +106,7 @@ var repo = regexp.MustCompile(`^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$`)
 
 func Translate(q Query) (Template, error) {
 	p, ok := Lookup(q.Provider)
-	t := Template{Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}}
+	t := Template{Mapper: mapper(p.ID), Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}}
 	if !ok || !slices.Contains(p.Ops, q.Op) || p.Retention == "blocked" || p.Host == "manual" || p.Host == "local" {
 		return t, library.Denied
 	}
@@ -189,7 +198,7 @@ func Translate(q Query) (Template, error) {
 	case "pmc_id":
 		if doi := library.DOI(id); doi != "" {
 			id = doi
-		} else if !number.MatchString(id) && !pmcID.MatchString(id) {
+		} else if !number.MatchString(id) && !pmcID.MatchString(id) && !pmcBase.MatchString(id) && !manuscriptID.MatchString(id) {
 			return t, library.Invalid
 		}
 		put("ids", id)
@@ -239,7 +248,7 @@ func Translate(q Query) (Template, error) {
 		}
 	case "arxiv":
 		if q.Op == "resolve" {
-			if !regexp.MustCompile("^[0-9]{4}[.][0-9]{4,5}(v[1-9][0-9]*)?$").MatchString(id) {
+			if !arxivID.MatchString(id) {
 				return t, library.Invalid
 			}
 			put("id_list", id)

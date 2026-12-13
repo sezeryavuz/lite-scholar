@@ -35,7 +35,7 @@ func Describe(id string, now time.Time) (Description, error) {
 	if !ok {
 		return Description{}, library.Missing
 	}
-	d := Description{Schema: Version, Mapper: id + "/1", Policy: id + "/" + p.Review, Owner: "LiteScholar maintainers", Scope: "shared egress · provider balance unknown", Retention: map[string]string{
+	d := Description{Schema: Version, Mapper: mapper(id), Policy: id + "/" + p.Review, Owner: "LiteScholar maintainers", Scope: "shared egress · provider balance unknown", Retention: map[string]string{
 		"open":      "attributed metadata within the earlier rights and installation deadline",
 		"facts":     "authorized bibliographic facts only · disposable cache up to 24 hours",
 		"link":      "approved link and observation time only · no persistent snippet",

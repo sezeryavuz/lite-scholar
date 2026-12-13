@@ -200,7 +200,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		return nil
 	}
 	if id == "pmc_id" && len(reply.Page.Items) == 1 {
-		x.checked["pmc_id"] = reply.Page.Items[0].Version == "PMC100.2"
+		x.checked["pmc_id"] = reply.Page.Items[0].Version == "PMC100.2" && !reply.Page.Items[0].Manuscript
 		return nil
 	}
 	if id == "pmc_cloud" && q.Op == "locate" {
@@ -383,7 +383,7 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		if k == "title" && titlePath != "" {
 			path = titlePath
 		}
-		a := library.Assertion{Raw: v, Normal: strings.TrimSpace(v), Origin: o.ID, Path: path, Transform: p.ID + "/1", Confidence: "parsed fixture"}
+		a := library.Assertion{Raw: v, Normal: strings.TrimSpace(v), Origin: o.ID, Path: path, Transform: mapper(p.ID), Confidence: "parsed fixture"}
 		if v == "" {
 			a.Omission = "absent or outside permitted fields"
 		}
