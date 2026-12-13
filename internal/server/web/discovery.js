@@ -77,7 +77,12 @@ function discoveryPreview(profiles,scenario,plan,local){
       route.append(el('p',(w.stop==='included balance'?'The initial identifier lookup may establish an included balance. ':'')+'Search is skipped unless enough units are verified.'))
     if(q.provider==='europepmc'&&q.clock==='first_index')route.append(el('p','A newly indexed record may have appeared in print much earlier. This window checks deposits.'))
     if(q.provider==='trdizin'&&q.operation==='resolve')route.append(el('p','Recheck the original article by DOI. A separate correction remains a notice.'))
-    if(q.provider==='trdizin'&&q.from)route.append(el('p','Year precision · publication years '+q.from.slice(0,4)+' to '+q.to.slice(0,4)+'. A query language places no restriction on publication language.'))
+    if(['datacite','zenodo'].includes(q.provider)){
+      if(q.operation==='resolve')route.append(el('p','Recheck the pinned version. New versions keep their own identifiers.'))
+      if(q.clock==='updated')route.append(el('p','Modified records can have earlier publication dates. Each license needs a separate file review.'))
+    }
+    if(q.provider==='datacite'&&q.clock==='publication')route.append(el('p','Year precision · publication years '+q.from.slice(0,4)+' to '+q.to.slice(0,4)+'. Registration and update times are separate.'))
+    else if(q.provider==='trdizin'&&q.from)route.append(el('p','Year precision · publication years '+q.from.slice(0,4)+' to '+q.to.slice(0,4)+'. A query language places no restriction on publication language.'))
     else if(q.from||q.to)route.append(el('p','Day precision · '+(q.from||'unknown')+' to '+(q.to||'unknown')+' · '+(q.clock||'source date')))
     $('panel').append(route)
   }
@@ -275,4 +280,45 @@ function windowActions(snapshot,q,out){
     if(!opt.older)bar.append(button('Include older records',()=>preview('older')))
   }
   out.append(bar)
+}
+
+function depositFacts(h) {
+  if(!['datacite','zenodo'].includes(h.source))return
+  return run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source&&o.fields?.resource_type)?.fields
+}
+function depositDetails(out,h) {
+  const f=depositFacts(h)
+  if(!f)return
+  const section=detail('Version and related records',
+    el('p',[f.resource_type,f.version?'Version '+f.version:'Version unavailable',f.state,f.access].filter(Boolean).join(' · ')),
+    el('p','Record · '+h.native),el('p','Version DOI · '+(f.doi||'Unavailable')))
+  const names={
+    creators:'Creators',concept_doi:'Concept DOI',parent_record:'Parent record',version_of:'Version of',
+    publication:'Reported publication',created:'Created',registered:'Registered',updated:'Updated',
+    license:'Reported resource license',omitted_identifiers:'Other identifiers omitted'
+  }
+  for(const [key,label] of Object.entries(names))if(f[key])section.append(el('p',label+' · '+f[key]))
+  section.append(el('p','The license is recorded for review. No file was requested. A shared parent or citation adds no independent confirmation.'))
+  const jump=item=>()=>{
+    filterLane('all')
+    return inspect(item,true)
+  }
+  for(const other of hits.filter(v=>v.lane===h.lane&&v.family===h.family&&v.source===h.source&&v.edition!==h.edition)){
+    const facts=depositFacts(other)
+    section.append(button('Inspect '+(facts?.version?'version '+facts.version:'other edition')+' · '+other.native,jump(other)))
+  }
+  if(f.relationships){
+    let links=[]
+    try{links=JSON.parse(f.relationships)}catch{section.append(el('p','Relationship details unavailable.','warning'))}
+    if(Array.isArray(links))for(const link of links){
+      if(!link?.doi||!link.kind||typeof link.doi!=='string')continue
+      const labels={issupplementto:'Supplements',issupplementedby:'Supplemented by',isversionof:'Version of',iscitedby:'Cited by'}
+      if(link.kind==='IsVersionOf'&&f.version_of===link.doi)continue
+      section.append(el('p',(labels[String(link.kind).toLowerCase()]||link.kind)+' · '+link.doi))
+      // Exact identifiers in this snapshot only. Do not resolve a link online.
+      for(const target of hits.filter(v=>v.source==='crossref'&&v.native===link.doi))
+        section.append(button('Inspect linked record · '+target.title,jump(target)))
+    }
+  }
+  out.append(section)
 }

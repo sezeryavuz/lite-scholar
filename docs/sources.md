@@ -327,6 +327,48 @@ No copies, papers, grants or evidence votes are created. A fresh preview
 and confirmation are needed for another review. A gap recovery keeps
 a successful lookup's cost and status without redisplaying the facts.
 
+### Following a dataset version
+
+In **Simulate discovery** select only DataCite, Zenodo and Crossref. Leave
+the extra variant off for this walkthrough. Run the simulation and repeat it
+for a refresh. In **Data**, open *Noon sensor readings* version 3 and expand
+**Version and related records**. Follow the earlier version. In *Shade canopy
+measurements*, compare record 322 with parent 320, then inspect the paper
+under **Supplements**. Navigation stays within this snapshot and requires a
+matching identifier. A dataset DOI, its parent and the linked publication
+have different roles. The two versions share a reviewed example grouping.
+Neither the extra version nor the linked dataset adds a trial confirmation.
+
+- [DataCite](https://support.datacite.org/docs/api) accepts a DOI lookup or
+  a [fielded search](https://support.datacite.org/docs/queries). Require a
+  Findable record. Inspect the 2024 publication year, the more precise
+  reported month and the 2026 registration date under **Findings → Timeline**.
+  A later update can bring back an older publication. Check resource type,
+  creator order, [relationship direction](https://support.datacite.org/docs/connecting-to-works)
+  and [metadata rights](https://support.datacite.org/docs/harvesting-datacite-doi-metadata).
+  The local ceiling is four starts. Numbered pages of 50 stay below the
+  10,000 offset limit. A separately tested cursor query extracts only the
+  token after the origin, path and all other parameters match exactly.
+- [Zenodo](https://developers.zenodo.org/) uses a numeric record lookup
+  and [separate searches](https://help.zenodo.org/guides/search/) for recent
+  publications and modified records. Request all versions and check the
+  reported publication state, access and license. Reject drafts, closed or
+  embargoed examples and conflicting identifiers. With both languages the
+  first four requests exhaust this route. Use **Preview gap recovery** to
+  check the remaining Turkish update window. Confirm the other four routes
+  have no new attempts. Guest eligibility, the non-military use condition
+  in the [terms](https://about.zenodo.org/terms/) and
+  [metadata exclusions](https://about.zenodo.org/policies/) need review.
+
+The [calendar test](../internal/provider/deposit_run_test.go) starts with
+30 closed UTC days, then overlaps the last complete update boundary by two
+days. A missed day or a cooldown keeps that boundary. Zenodo also checks
+seven recent publication days. No timer runs. No files, file links or contact
+information enter either fixture record. The recorded license cannot
+authorize a transfer. The [browser check](../scripts/deposits.cjs) uses a
+320 px viewport. The [study client](../scripts/study.py) also checks both
+DataCite versions alongside a separately confirmed article PDF.
+
 ### Checking a directory
 
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
@@ -351,7 +393,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

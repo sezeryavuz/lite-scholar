@@ -88,8 +88,9 @@ func (sc Scenario) Preview() ([]Template, error) {
 			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "notices", ID: "10.0000/plot-a"}))
 			}
-		case "datacite":
-			q.Terms = "noon sensor"
+		case "datacite", "zenodo":
+			out = append(out, sc.depositPlan(id)...)
+			continue
 		case "hn_search":
 			q.Tag, q.Terms = "story", "shade canopy"
 			q.From, q.To = "2026-12-04", "2026-12-10"
@@ -115,7 +116,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "2601.00001v2"}))
 			}
 			q.Terms = `(ti:shade OR abs:"shaded canopy") AND cat:cs.LG`
-		case "zenodo", "openaire", "openml", "stack":
+		case "openaire", "openml", "stack":
 		case "europepmc":
 			out = append(out, literaturePlan(sc.Bilingual, sc.Base != "" && (!sc.Resume || sc.rechecks[id]))...)
 			continue

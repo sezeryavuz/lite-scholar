@@ -113,6 +113,9 @@ def exercise(directory):
         assert all(any(h["source"] == name and h["date"].startswith("2026-12-10")
                        and h["link"] and h["language"] == language for h in hits)
                    for name, language in [("trt", "tr"), ("mit", "en"), ("nasa", "en")])
+        data_rows = [h for h in hits if h["source"] == "datacite"]
+        assert len(data_rows) == 1 and data_rows[0]["native"] == "10.0000/sensor.2"
+        assert data_rows[0]["lane"] == "data" and data_rows[0]["date"] == "2024"
         print("1. Bilingual question · contrary title, discussion, dataset and three dated feeds")
         paper = next(h for h in hits if h["source"] == "pmc_cloud")
         base = "/v1/editions/" + paper["edition"]
@@ -151,7 +154,12 @@ def exercise(directory):
             feed = next(s for s in latest["sources"] if s["source"] == name)
             assert feed["status"] == "partial" and "spacing" in feed["reason"] and not feed.get("attempts")
         assert any(h["family"] == "sim-B" for h in latest["hits"])
-        print("3. Refresh · correction flagged, index outage and feed intervals visible, PDF reused")
+        versions = [h for h in latest["hits"] if h["source"] == "datacite"]
+        assert {h["native"] for h in versions} == {"10.0000/sensor.2", "10.0000/sensor.3"}
+        assert {h["family"] for h in versions} == {data_rows[0]["family"]}
+        assert any(h["edition"] == data_rows[0]["edition"] for h in versions)
+        assert not any(h.get("sha256") or h.get("study") for h in versions)
+        print("3. Refresh · correction, coverage gaps, one dataset with two versions, PDF reused")
         revision = call("/v1/session")["revision"]
         current = call("/v1/owner/providers")["ledger"]
         original = export(call, first["id"], revision)

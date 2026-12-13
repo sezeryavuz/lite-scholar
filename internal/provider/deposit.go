@@ -136,6 +136,9 @@ func prepareDeposit(r *Record) error {
 func keepDeposit(m *library.Edition, r Record) {
 	d := r.Deposit
 	m.Work = m.Source + ":" + r.ID
+	m.Rights.Retrieve, m.Rights.Quote = false, false
+	m.Rights.Attribution = strings.Join(d.Creators, " · ")
+	m.Rights.Limits = "Authored metadata only · no file permission"
 	m.Basis = "publication"
 	// Only these authored versions share a reviewed relationship. Keep the
 	// deposited version, the concept and cited articles independently keyed.
@@ -188,6 +191,7 @@ func depositFields(o *library.Observation, q Query, item Record) {
 	d := item.Deposit
 	if q.Clock != "" {
 		o.Variant += "/" + q.Clock
+		o.Basis = q.Clock
 	}
 	for k, v := range map[string]string{"doi": item.DOI, "resource_type": d.Resource, "publication": d.Published, "created": d.Created, "registered": d.Registered, "updated": item.Updated, "state": d.State, "access": d.Access, "version_of": strings.Join(d.Parents, ", "), "concept_doi": d.Concept, "parent_record": d.Parent, "creators": strings.Join(d.Creators, " · ")} {
 		if v != "" {
@@ -238,4 +242,35 @@ func depositAssertion(a *library.Assertion, k string, q Query, item Record) {
 	if path := paths[k]; path != "" {
 		a.Path = root + path
 	}
+}
+
+// A refresh revisits the exact pinned version without broadening a retry.
+// Schedules disclose only the bounded searches, with their own calendar.
+func (sc Scenario) depositPlan(id string) []Template {
+	var out []Template
+	refresh := sc.Base != "" && (!sc.Resume || sc.rechecks[id])
+	if refresh && !sc.Scheduled {
+		key := map[string]string{"datacite": "10.0000/sensor.2", "zenodo": "321"}[id]
+		out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: key}))
+	}
+	q := Query{Op: "search", Provider: id, Tag: "dataset", Language: "en", Terms: "noon sensor", Clock: "publication", From: "2024-01-01", To: "2026-12-31"}
+	if id == "zenodo" {
+		q.Terms = "shade canopy temperature"
+		q.From, q.To = "2026-11-14", "2026-12-13"
+	}
+	add := func(q Query) {
+		out = append(out, mustTemplate(q))
+		if sc.Bilingual {
+			q.Terms, q.Language = "gölgeleme yaprak sıcaklığı", "tr"
+			out = append(out, mustTemplate(q))
+		}
+	}
+	if !refresh || id == "zenodo" {
+		add(q)
+	}
+	if refresh {
+		q.Clock, q.From, q.To = "updated", "2026-11-14", "2026-12-13"
+		add(q)
+	}
+	return out
 }

@@ -96,7 +96,7 @@ func (s *Store) intervals(r *Run) error {
 				high = obs.Fields["first_index"]
 			} else if obs.Provider == "europepmc" && p.Basis == "publication" {
 				high = obs.Fields["first_publication"]
-			} else if high == "" && p.Basis != "index" {
+			} else if (obs.Provider == "datacite" || obs.Provider == "zenodo") && p.Basis == "publication" || high == "" && p.Basis != "index" && p.Basis != "updated" {
 				high = obs.Fields["date"]
 			}
 			if high == "" || high < p.Hi {
@@ -126,7 +126,7 @@ func (s *Store) intervals(r *Run) error {
 				last.Status = "partial"
 			}
 		}
-		if !preserved && old.Through != "" && p.Through != "" && p.Through < old.Through && p.Basis == "index" {
+		if !preserved && old.Through != "" && p.Through != "" && p.Through < old.Through && (p.Basis == "index" || p.Basis == "updated") {
 			p.Gap = "older interval · newer checkpoint retained"
 		}
 		if preserved {
@@ -144,7 +144,7 @@ func (s *Store) intervals(r *Run) error {
 			p.CursorExpiry = ""
 			p.Run = r.ID
 			last.Checkpoint = "sample only"
-			if p.Basis == "index" || p.Basis == "first_index" || p.Basis == "publication" || p.Basis == "creation" || p.Basis == "older" {
+			if p.Basis == "index" || p.Basis == "updated" || p.Basis == "first_index" || p.Basis == "publication" || p.Basis == "creation" || p.Basis == "older" {
 				last.Checkpoint = p.Basis + " through " + p.Through
 			}
 		}

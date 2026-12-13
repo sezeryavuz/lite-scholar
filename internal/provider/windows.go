@@ -46,8 +46,15 @@ func (sc Scenario) rolling(templates []Template) ([]Template, error) {
 		q.To = upper.Format(time.DateOnly)
 		q.From = upper.AddDate(0, 0, -29).Format(time.DateOnly)
 		switch q.Provider {
-		case "crossref":
-			q.Clock = "index"
+		case "crossref", "datacite", "zenodo":
+			if q.Provider == "crossref" {
+				q.Clock = "index"
+			} else if q.Clock == "publication" && q.Provider == "zenodo" {
+				q.From = upper.AddDate(0, 0, -6).Format(time.DateOnly)
+				break
+			} else {
+				q.Clock = "updated"
+			}
 			key, _ := routeKey(Template{Query: q})
 			if sc.progress != nil {
 				last, e := sc.progress(key)

@@ -87,6 +87,12 @@ async function main(){
       assert.deepEqual(errors,[])
       return
     }
+    if(process.argv.includes('--deposits')){
+      await require('./deposits.cjs')(page,click)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--catalog')){
       await require('./notices.cjs')(page,click)
       await require('./strategy.cjs')(page,click,shot)
@@ -99,6 +105,8 @@ async function main(){
       await require('./national.cjs')(page,click)
       await click('New question')
       await require('./index-date.cjs')(page,click)
+      await click('New question')
+      await require('./deposits.cjs')(page,click)
       await click('New question')
       await require('./locations.cjs')(page,click)
       assert.equal(external,0)

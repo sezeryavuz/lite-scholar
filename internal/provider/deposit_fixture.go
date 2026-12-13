@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-func withinUpdate(query, day string) bool {
-	_, window, ok := strings.Cut(query, "updated:[")
+func withinDeposit(query, field, day string) bool {
+	_, window, ok := strings.Cut(query, field+":[")
 	if !ok {
 		return true
 	}
@@ -47,7 +47,7 @@ func dataCiteFixture(path string, refresh bool, query string) string {
 	}
 	rows := []obj{}
 	row := sensorRecord(version)
-	if withinUpdate(query, str(dict(row["attributes"])["updated"])[:10]) {
+	if withinDeposit(query, "updated", str(dict(row["attributes"])["updated"])[:10]) {
 		rows = append(rows, row)
 	}
 	return string(library.JSON(obj{"meta": obj{"page": 1, "total": len(rows), "totalPages": len(rows)}, "data": rows}))
@@ -82,7 +82,7 @@ func zenodoFixture(path string, refresh bool, query string) string {
 	}
 	for _, version := range versions {
 		row := plotRecord(version)
-		if withinUpdate(query, str(row["updated"])[:10]) {
+		if withinDeposit(query, "updated", str(row["updated"])[:10]) && withinDeposit(query, "publication_date", str(dict(row["metadata"])["publication_date"])) {
 			rows = append(rows, row)
 		}
 	}

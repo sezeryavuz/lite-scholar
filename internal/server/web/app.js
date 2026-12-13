@@ -292,7 +292,8 @@ function filterLane(lane) {
   for(const h of hits.filter(h=>matches(h,lane))){
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition
-    b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.source,h.status,h.study].filter(Boolean).join(' · ')))
+    const version=depositFacts(h)?.version
+    b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.source,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
     if(h.date_review)b.append(el('div','Date review · '+h.date_review,'warning'))
     $('list').append(b)
   }
@@ -333,6 +334,7 @@ async function inspect(h,jump,evidenceID,target){
   if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
   if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
+  depositDetails(out,h)
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
   if(events.issues.some(v=>v.edition===m.id)) {
     out.append(el('p','Citation check pending. Quotations and dependent findings for this edition are unavailable.','warning'),button('Inspect citation issue',showCitationIssues))
@@ -1413,7 +1415,7 @@ function showFamilies(report){
   for(const l of report.links||[])$('panel').append(detail(name(l.edition)+' · '+l.action+' · '+name(l.target),el('p',l.reason+' · '+l.reviewer+' · '+l.at)))
 }
 function showTimeline(report) {
-  const basis=field('Date basis',['publication','event','indexed','observed','changed'])
+  const basis=field('Date basis',['publication','event','indexed','registered','observed','changed'])
   const result=el('section')
   const render=()=>{
     const order=report.timeline?.slice()||[],key=basis.value
@@ -1427,7 +1429,7 @@ function showTimeline(report) {
   }
   basis.input.onchange=render
   panel('Timeline',el('h2','When did it happen?'),button('Back to findings',findings),basis.label,
-    el('p','Indexed means first appearance in the reporting index. Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
+    el('p','Indexed means first appearance in the reporting index. Registered means DOI registration. Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
   render()
 }
 function showAttention(report){
