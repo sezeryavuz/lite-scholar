@@ -155,7 +155,7 @@ func Translate(q Query) (Template, error) {
 	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > maxID || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
 		return t, library.Invalid
 	}
-	if p.feed() && (q.Tag != "" || q.Language != "" || q.From != "" || q.To != "" || q.ID != "" || q.Terms != "") {
+	if p.feed() && (q.Tag != "" || q.Language != "" || q.From != "" || q.To != "" || (q.ID != "" && p.ID != "discourse_demo") || q.Terms != "") {
 		return t, library.Denied
 	}
 	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || p.ID == "doaj" && q.Op == "pages"
@@ -372,6 +372,12 @@ func Translate(q Query) (Template, error) {
 	default:
 		if q.Op != "feed" || q.Page != 0 || q.Cursor != "" || p.Path == "/" {
 			return t, library.Denied
+		}
+		if p.ID == "discourse_demo" {
+			t.Path = forumPath(q.ID)
+			if t.Path == "" || t.Host != forumHost {
+				return t, library.Denied
+			}
 		}
 		t.Loss = "local filtering · latest feed only · no backfill"
 	}

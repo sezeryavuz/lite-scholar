@@ -22,14 +22,21 @@ func feedReceipt(c *library.Coverage, t Template, items []Record) {
 	}
 }
 func keepFeed(m *library.Edition, t Template, r Record) {
-	m.Work = "feed:" + feedKey(t, r.ID)
+	m.Work = feedWork(t, r.ID, r.Parent)
 	m.Basis = "publication"
+	if r.Feed.Forum != "" {
+		m.Basis = "creation"
+	}
 	if r.Date == "" {
 		m.Basis = "unknown"
 	}
 	m.Rights.Retrieve, m.Rights.Quote = false, false
 	m.Rights.Attribution = t.Host + " · authored feed example"
 	m.Rights.Limits = "Synthetic entry only · no grant to a linked article, specification or media"
+	if r.Feed.Forum != "" {
+		m.Rights.Attribution = r.Feed.Forum + " · public discussion example · topic " + r.Feed.Topic
+		m.Rights.Limits = "Synthetic identifiers only · no participant names or post text"
+	}
 	m.Note = "Latest " + r.Feed.Format + " sample · local " + r.Feed.Match + " match"
 }
 
@@ -80,4 +87,5 @@ func feedFields(o *library.Observation, t Template, r Record, m library.Edition,
 		}
 		o.Assertions[field] = a
 	}
+	forumAssertions(o, t, f)
 }

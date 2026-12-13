@@ -509,3 +509,13 @@ An authorized `304` response uses one attempt. It retains the source
 observations from the earlier run, including their capture times. Inspect
 the coverage timestamps for the recheck time. A `304` without a matching
 sample remains partial. See [feed interpretation](sources.md#check-a-feed-sample).
+
+## Inspect a forum topic
+
+Preview `{"sources":["discourse_demo"],"forum":"topic"}` for the fixed
+posts example. Omit `forum` for the latest view, or select `category`
+or `tag`. The saved selection is part of the approved route. Each
+observation has an `instance` and `topic_id`. A post has an instance-wide
+`post_id` and a separate `post_number` for its place in the thread.
+The [forum example](sources.md#public-forum-example) gives the exact
+interpretation and limits.

@@ -34,7 +34,11 @@ func scheduleScenario(v library.Subscription, q library.Question) Scenario {
 	if slices.Contains(v.Allowed, "stack") {
 		stack = q.Protocol["stack"]
 	}
-	return Scenario{Stack: stack, Project: project, Sources: v.Allowed, Base: v.Last, Scheduled: true, Bilingual: q.Protocol["bilingual"] == "true", TwoPages: q.Protocol["two_pages"] == "true", AttemptLimit: v.Attempts}
+	forum := ""
+	if slices.Contains(v.Allowed, "discourse_demo") {
+		forum = q.Protocol["forum"]
+	}
+	return Scenario{Forum: forum, Stack: stack, Project: project, Sources: v.Allowed, Base: v.Last, Scheduled: true, Bilingual: q.Protocol["bilingual"] == "true", TwoPages: q.Protocol["two_pages"] == "true", AttemptLimit: v.Attempts}
 }
 
 func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor string, now time.Time) (SchedulePreview, error) {

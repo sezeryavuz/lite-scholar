@@ -32,6 +32,7 @@ var (
 // Category labels are checked transiently. The raw page and article bodies
 // never enter a record, and a link is not a request template.
 type FeedEntry struct {
+	Forum, Topic, Post, Position                                                     string `json:",omitempty"`
 	Role, Study, RawStudy, Standard, Stage, StandardDate                             string
 	Format, Key, LangPath, Language, DatePath, Published, UpdatePath, Changed, Match string
 }
@@ -473,6 +474,9 @@ func readSyndication(t Template, b []byte) (Page, error) {
 			return Page{}, e
 		}
 		p.Items = append(p.Items, item)
+	}
+	if t.Query.Provider == "discourse_demo" && !forumConsistent(p.Items) {
+		return Page{}, library.Conflict
 	}
 	return p, nil
 }

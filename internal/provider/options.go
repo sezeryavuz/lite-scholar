@@ -74,6 +74,8 @@ func sourceRole(p Profile) (lane, purpose, paging string) {
 		return "research", "Repository research outputs", "numbered pages or bounded cursor"
 	case "hn_search":
 		return "discussion", "Topic leads in public discussion", "two pages per story or comment query"
+	case "discourse_demo":
+		return "discussion", "Fictional public forum · IDs and links only", "current feed"
 	case "stack":
 		return "discussion", "Stack Overflow questions · technical community leads", "numbered pages · 50 each, four-page cap"
 	case "pmc_id":

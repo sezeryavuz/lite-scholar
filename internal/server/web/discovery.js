@@ -23,6 +23,7 @@ function suggestion(id){
     github:'Public project leads',
     openml:'Machine learning datasets',
     stack:'Community questions and answers',
+    discourse_demo:'Fictional public Discourse forum · thread and post references',
     nasa:'US agency releases',mit:'Institutional research announcements',trt:'Turkish science and technology news',
     tubitak:'Agriculture and forestry journal entries',w3c:'Announcements about standards'
   }
@@ -75,6 +76,9 @@ function discoveryPreview(profiles,scenario,plan,local){
     if(q.operation==='feed'){
       route.append(el('p','One fixed URL. No search terms sent. Filter titles and categories here. At most 100 entries, six hours between checks.'))
       if(scenario.base)route.append(el('p','Revalidate a matching authorized sample. The check counts even when nothing changed.'))
+    }
+    if(q.provider==='discourse_demo'){
+      route.append(el('p','Public RSS example. Only the instance, public IDs, posting dates, language and links are kept. A missing feed leaves a gap.'))
     }
     if(q.provider==='stack'){
       route.append(el('p','Stack Exchange Network · Stack Overflow. This example keeps post identifiers and activity facts only.'))
@@ -203,6 +207,10 @@ async function discoveryPicker(profiles,draft){
     return f
   }
   const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
+  const forum=field('Discourse example',[])
+  for(const [value,label] of Object.entries({'':'Latest topics',category:'Instruments category',tag:'Temperature tag',topic:'Posts in topic 71'}))
+    forum.input.add(new Option(label,value))
+  forum.input.value=draft?.forum||(resume&&question.protocol.forum)||''
   const stack=field('Stack Overflow example',[])
   for(const [value,label] of Object.entries({'':'Recent activity · python tag',title:'Title and creation date · python tag',answers:'Answers to question 103'}))
     stack.input.add(new Option(label,value))
@@ -225,6 +233,7 @@ async function discoveryPicker(profiles,draft){
     const chosen=sources.filter(([,f])=>f.input.checked).map(([id])=>id)
     for(const id of chosen)if(!order.includes(id))order.push(id)
     for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
+    forum.label.hidden=!order.includes('discourse_demo')
     stack.label.hidden=!order.includes('stack')
     project.label.hidden=!order.includes('github')
     priorities.replaceChildren()
@@ -244,7 +253,7 @@ async function discoveryPicker(profiles,draft){
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
     if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
-    const scenario={stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    const scenario={forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
@@ -258,7 +267,7 @@ async function discoveryPicker(profiles,draft){
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
     row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
-    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label),
+    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label,forum.label),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
     detail('Simulation options',bilingual.label,pages.label,extended.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
@@ -278,7 +287,7 @@ function windowActions(snapshot,q,out){
   async function preview(action){
     if(busy||ticket!==navigation)return
     busy=true
-    const scenario={stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+    const scenario={forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
       bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
       extended:q.protocol.extended==='true'}
     try{
@@ -444,11 +453,16 @@ function feedDetails(out,h){
   const section=detail('Feed entry',
     el('p',(f.publisher_role||'Publisher entry')+' · '+f.feed_format+' · '+(f.language||'language unreported')),
     el('code',f.feed),
-    time('Published','date'),time('Modified','updated'),
+    time(f.instance?'Created':'Published','date'),time(f.instance?'Latest activity':'Modified','updated'),
     el('p','First seen here · '+f.first_seen),
     el('p','Captured · '+o.captured),
     el('p','Local '+f.feed_match+' match · '+f.entry_key+' key'),
     el('p','Entry digest'),el('code',f.entry_hash))
+  if(f.instance){
+    section.append(el('p',f.instance+' · topic '+f.topic_id))
+    if(f.post_id)section.append(el('p','Post ID '+f.post_id+' · position '+f.post_number+' in this topic'))
+    section.append(el('p','The example keeps public identifiers. No participant names or post text saved.'))
+  }
   if(f.mentioned_doi)section.append(el('p','Paper mentioned · '+f.mentioned_doi+' · verify separately. This news item is a separate source.'))
   if(f.specification)section.append(el('p','Announced document · '+f.reported_stage+' · '+f.specification_date),
     el('code',f.specification),el('p','Current status and effective dates remain unverified.'))

@@ -138,9 +138,13 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 					body = fmt.Sprintf(`{"id":%s,"parent":701,"type":"comment","time":1796894100}`, id)
 				}
 			}
-		case "www.nasa.gov", "news.mit.edu", "www.trthaber.com", "www.w3.org", "journals.tubitak.gov.tr":
+		case forumHost, "www.nasa.gov", "news.mit.edu", "www.trthaber.com", "www.w3.org", "journals.tubitak.gov.tr":
 			var stamp string
-			body, stamp = publisherExample(host, f.Refresh)
+			if host == forumHost {
+				body, stamp = forumExample(path, f.Refresh)
+			} else {
+				body, stamp = publisherExample(host, f.Refresh)
+			}
 			tag := fixtureTag(fmt.Sprintf("%x", sha256.Sum256([]byte(body))))
 			h.Set("ETag", tag)
 			h.Set("Last-Modified", stamp)

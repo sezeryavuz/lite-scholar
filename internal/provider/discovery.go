@@ -17,6 +17,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	Forum         string `json:"forum,omitempty"`
 	Stack         string `json:"stack,omitempty"`
 	Project       string `json:"project,omitempty"`
 	Extended      bool   `json:"extended,omitempty"`
@@ -52,7 +53,7 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
-	if sc.Project != "" && !slices.Contains(sc.Sources, "github") || sc.Stack != "" && !slices.Contains(sc.Sources, "stack") {
+	if sc.Forum != "" && !slices.Contains(sc.Sources, "discourse_demo") || sc.Project != "" && !slices.Contains(sc.Sources, "github") || sc.Stack != "" && !slices.Contains(sc.Sources, "stack") {
 		return nil, library.Invalid
 	}
 	if sc.Extended && (!slices.Contains(sc.Sources, "crossref") || sc.Scheduled) || sc.Action != "" && (!sc.Resume || sc.Scheduled || sc.depth == 0 || sc.Action != "continue" && sc.Action != "older") {
@@ -176,6 +177,9 @@ func (sc Scenario) Preview() ([]Template, error) {
 				return nil, library.Denied
 			}
 			q = Query{Provider: id, Op: "feed"}
+			if id == "discourse_demo" {
+				q.ID = sc.Forum
+			}
 		}
 		t, e := Translate(q)
 		if e != nil {

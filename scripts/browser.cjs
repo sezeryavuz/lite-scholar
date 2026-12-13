@@ -109,6 +109,10 @@ async function main(){
         await click('New question')
       }
       await require('./feeds.cjs')(page,click)
+      if(process.argv.includes('--community')){
+        await click('New question')
+        await require('./forum.cjs')(page,click)
+      }
       assert.equal(limited,0)
       assert.equal(external,0)
       assert.deepEqual(errors,[])

@@ -20,7 +20,7 @@ for source in v["sources"]:
 '
 ```
 
-The [registry](../internal/provider/profiles.tsv) lists 41 profiles, including separate access modes. [Review notes](../internal/provider/evidence.go) supply the public reading list and context. [Descriptions](../internal/provider/contract.go) and [operation limits](../internal/provider/budget.go) feed the CLI, `GET /v1/providers`, settings and tests. A review date records a reference check. The independent reviewer remains pending. The first review window ends at the start of 2027-03-13 UTC. After expiry a fixture route stops until reassessed. A failing regression at that boundary needs an explicit policy update. Never change the clock to clear it.
+The [registry](../internal/provider/profiles.tsv) lists 42 profiles, including separate access modes. [Review notes](../internal/provider/evidence.go) supply the public reading list and context. [Descriptions](../internal/provider/contract.go) and [operation limits](../internal/provider/budget.go) feed the CLI, `GET /v1/providers`, settings and tests. A review date records a reference check. The independent reviewer remains pending. The first review window ends at the start of 2027-03-13 UTC. After expiry a fixture route stops until reassessed. A failing regression at that boundary needs an explicit policy update. Never change the clock to clear it.
 
 | Path | What to inspect | Limits of this exercise |
 |---|---|---|
@@ -592,4 +592,33 @@ later distribution.
 ```sh
 GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^Test(Feed.*|NoRolloverAdvance)$' ./internal/provider ./internal/library
 node scripts/browser.cjs --feeds
+```
+
+## Public forum example
+
+The [Discourse feed reference](https://meta.discourse.org/t/finding-discourse-rss-feeds/264134)
+describes several public RSS views. Sites can disable individual feeds.
+The `discourse` profile stays unavailable until a named instance, its
+public pages, attribution, identifier conventions and policies pass review.
+
+To inspect the offline case, open **Simulate discovery**, select just
+`discourse_demo` under **Additional source fixtures** and choose a feed.
+The fictional `forum.example.org` instance has four paths, covering
+latest topics, one category, one tag and the posts in topic 71. Each
+preview shows one fixed URL. There is no site search, login, profile
+route or redirect. The installation shares one start per six hours across
+all four paths, with the usual one MiB and 100 entry limits. A missing
+feed leaves a gap. Select project issues or releases separately if useful.
+
+The example filters the fixed terms against titles and categories locally.
+It saves a generated label and a public ID link. It discards names,
+descriptions, the original slug and title. The first post has instance
+ID 980 and position 1. A later sample adds post 997 at position 2 in
+Turkish. Both refer to the same thread. Two addresses for one post or
+two posts at the same position invalidate the sample. The activity time
+on a topic can change without any change to its creation time. No linked
+discussion grants quotation rights or adds independent study evidence.
+
+```sh
+GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^TestForum' ./internal/provider
 ```

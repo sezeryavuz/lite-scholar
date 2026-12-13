@@ -63,6 +63,10 @@ func review(p Profile) ReviewNotes {
 			n.Allowance = "shared IP per hour · remaining unknown"
 		}
 		n.Attribution = "HN permalink and originating site · no discussion body reuse"
+	case "discourse_demo":
+		source("fictional community feed", "English and Turkish", "Four fixed RSS routes · filter titles and categories locally. No keyword endpoint, login or private board.", "https://www.rssboard.org/rss-specification", "https://www.rfc-editor.org/rfc/rfc9110")
+		n.Attribution = "public instance, topic and post identifiers and link · no participant names or post text"
+		n.Allowance = "fictional fixtures only · shared six-hour interval"
 	case "nasa", "mit", "trt", "tubitak", "w3c", "discourse":
 		source(map[string]string{"tubitak": "journal announcements", "w3c": "standards news", "discourse": "community feed", "nasa": "news releases", "mit": "institutional research news", "trt": "science and technology news"}[p.ID],
 			map[string]string{"tubitak": "varies", "w3c": "primarily English", "discourse": "varies", "nasa": "English", "mit": "English", "trt": "Turkish"}[p.ID],

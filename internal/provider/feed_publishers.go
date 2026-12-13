@@ -39,6 +39,8 @@ func publisherFields(r *Record, f feedItem, t Template) error {
 		"w3c":     "Standards announcement",
 	}[t.Query.Provider]
 	switch t.Query.Provider {
+	case "discourse_demo":
+		return forumRecord(t, r)
 	case "mit":
 		for _, raw := range f.relations {
 			doi := library.DOI(raw)

@@ -180,7 +180,7 @@ func (x *simulationState) feedCheck(t Template) library.FeedStamp {
 	}
 	for _, o := range sample.obs {
 		m, e := x.store.Edition(o.Edition)
-		if e != nil || !m.Rights.Discover || m.Source != t.Query.Provider || m.Native != o.Native || m.Title != o.Fields["title"] || m.Link != o.Fields["link"] || m.Date != o.Fields["date"] || m.Language != o.Fields["language"] || m.Work != "feed:"+feedKey(t, o.Native) {
+		if e != nil || !m.Rights.Discover || m.Source != t.Query.Provider || m.Native != o.Native || m.Title != o.Fields["title"] || m.Link != o.Fields["link"] || m.Date != o.Fields["date"] || m.Language != o.Fields["language"] || m.Work != feedWork(t, o.Native, o.Fields["parent"]) {
 			return library.FeedStamp{}
 		}
 	}
