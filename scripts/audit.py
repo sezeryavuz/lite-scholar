@@ -86,6 +86,13 @@ def verify():
         digest, name = line.split()
         require(name in {"corpus.json", "judgments.json", "replay.json", "replay-labels.json"}, "unknown fixture")
         verify_input(Path("testdata/bench", name), digest)
+    layouts = {"scripts/layout_fixture.py", "testdata/document/layout-labels.json"}
+    for line in Path("testdata/document/SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        require(name in layouts, "unknown document input")
+        layouts.remove(name)
+        verify_input(Path(name), digest)
+    require(not layouts, "missing document input")
     packages = json.loads(Path("package-lock.json").read_bytes())["packages"]
     for name, info in packages.items():
         if not name:
