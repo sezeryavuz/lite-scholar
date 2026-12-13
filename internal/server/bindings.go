@@ -275,6 +275,9 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte, first *firstR
 	var q library.Question
 	sc := in.Scenario
 	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"source_policy": scope, "basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
+	if sc.Project != "" {
+		sim.Protocol["project"] = sc.Project
+	}
 	if sc.Extended {
 		sim.Protocol["extended"] = "true"
 	}
@@ -306,7 +309,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte, first *firstR
 		if e != nil {
 			return errResult(e)
 		}
-		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["extended"] != sim.Protocol["extended"] || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] {
+		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["extended"] != sim.Protocol["extended"] || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] || q.Protocol["project"] != sim.Protocol["project"] {
 			if sc.Resume {
 				return errResult(library.Conflict)
 			}

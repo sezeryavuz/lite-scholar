@@ -15,6 +15,7 @@ import (
 )
 
 type Grant struct {
+	releaseModified                                time.Time
 	Rights, Freshness                              string
 	Actor, Project, Library, Run, Generation, Plan string
 	Start, Expiry                                  time.Time
@@ -205,6 +206,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 		}
 		if t.Query.Provider == "github" {
 			publicProjectHeaders(req)
+			if t.Query.Op == "releases" && t.Query.Page == 0 && !g.releaseModified.IsZero() && !g.releaseModified.After(b.Now()) {
+				req.Header.Set("If-Modified-Since", g.releaseModified.UTC().Format(http.TimeFormat))
+			}
 		}
 		conditional := cached.valid(b.Now()) && req.Header.Get("Authorization") == "" && req.Header.Get("Agent") == ""
 		if conditional {
@@ -293,6 +297,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			case res.StatusCode == 304:
 				x.Status = "partial"
 				c.Reason = "not modified · retained snapshot required"
+				if req.Header.Get("If-Modified-Since") != "" && e == nil && len(data) == 0 {
+					c.Validator = releaseValidator(t, res.Header, now)
+				}
 				if conditional && e == nil && len(data) == 0 && b.Ledger.CachedView(a, cached.bytes) == nil && cached.revalidated(res.Header, now) {
 					out.Page = cached.view
 					x.Status = out.Page.Status
@@ -352,7 +359,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 							c.NextExpiry = validUntil.UTC().Format(time.RFC3339)
 						}
 					}
-					if et := res.Header.Get("ETag"); len(et) > 0 && len(et) <= 128 && !strings.ContainsAny(et, "\r\n") {
+					if t.Query.Provider == "github" && t.Query.Op == "releases" {
+						c.Validator = releaseValidator(t, res.Header, now)
+					} else if et := res.Header.Get("ETag"); len(et) > 0 && len(et) <= 128 && !strings.ContainsAny(et, "\r\n") {
 						c.Validator = library.Hash([]byte(et))
 					}
 

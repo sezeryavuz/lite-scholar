@@ -125,6 +125,26 @@ the first sample as evidence of what was available on refresh. An older
 standalone initial run has no base. If an older chain lacks a phase and
 has a base, start a fresh reviewed search. Prior snapshots remain readable.
 
+## Public project fixture
+
+The optional `scenario.project` field selects an operation for the `github`
+fixture. Omit it to search for the fixed public topic. Use `issues`, `since`,
+`releases` or `pin` for issue search, activity, published releases or a
+release with a separate tag read. No user-provided repository or URL can
+enter the transport. Changing this choice creates a strategy revision.
+Keep it unchanged during recovery. The release and tag pair is excluded
+from scheduling. See [the walkthrough](sources.md#following-a-public-project).
+
+```json
+{"scenario":{"sources":["github"],"project":"pin"}}
+```
+
+After preview and confirmation, inspect the saved source records. If the
+release succeeded and the tag is pending, repeat with a new idempotency
+key, the previous run in `scenario.base` and `scenario.resume` set to true.
+Review the new digest before confirming. The tag observation has the
+original release edition and carries no rank vote.
+
 ## Compare source mappings
 
 An owner browser can request `GET /v1/owner/route-options/{question}` with no

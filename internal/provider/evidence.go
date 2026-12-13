@@ -108,7 +108,7 @@ func review(p Profile) ReviewNotes {
 		n.Reset = "none"
 		n.Attribution = "named reporter, date and record link"
 	case "github", "github_code", "github_discussions":
-		source("software and project discussion", "varies, English bias", "public topic, selected repository issues excluding PRs and releases",
+		source("software and project discussion", "varies, English bias", "public topics, scoped issues, update windows, releases and individual tag references · 2026-03-10",
 			"https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
 			"https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
 			"https://docs.github.com/en/rest/about-the-rest-api/api-versions", "https://docs.github.com/en/rest/issues/issues",

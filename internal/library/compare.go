@@ -80,6 +80,9 @@ func (s *Store) Compare(a, b Run) ([]Change, error) {
 	}
 	cutoffs := map[string]string{}
 	for name, r := range earlier {
+		if name == "github" {
+			a.Observations = priorProjectFacts(a, r)
+		}
 		cutoffs[name] = r.Created
 		if r.Tick != nil {
 			cutoffs[name] = r.Tick.At.UTC().Format(time.RFC3339)

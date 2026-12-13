@@ -233,6 +233,7 @@ func reportedDataVersions(r Run) map[string]string {
 
 func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 	before, after := reportedDataVersions(a), reportedDataVersions(b)
+	pastProjects, currentProjects := projectFacts(a), projectFacts(b)
 	previous := map[[2]string]map[string]bool{}
 	out := []Change{}
 	old := map[string]Hit{}
@@ -297,7 +298,11 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 			if h.Lane == "discussion" {
 				kind = "thread activity"
 			}
+			if h.Source == "github" {
+				kind = map[string]string{"data": "public repository", "discussion": "project issue", "news": "project release"}[h.Lane]
+			}
 		} else {
+			out = append(out, projectChanges(h, pastProjects, currentProjects)...)
 			if h.Status != prior.Status {
 				kind = h.Status
 				if kind == "" {

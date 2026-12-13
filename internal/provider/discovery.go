@@ -17,6 +17,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	Project       string `json:"project,omitempty"`
 	Extended      bool   `json:"extended,omitempty"`
 	Action        string `json:"window_action,omitempty"`
 	depth         int
@@ -49,6 +50,9 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
+	if sc.Project != "" && !slices.Contains(sc.Sources, "github") {
+		return nil, library.Invalid
+	}
 	if sc.Extended && (!slices.Contains(sc.Sources, "crossref") || sc.Scheduled) || sc.Action != "" && (!sc.Resume || sc.Scheduled || sc.depth == 0 || sc.Action != "continue" && sc.Action != "older") {
 		return nil, library.Invalid
 	}
@@ -153,7 +157,12 @@ func (sc Scenario) Preview() ([]Template, error) {
 		case "doaj":
 			q = Query{Provider: id, Op: "pages", Clock: "datestamp", From: "2026-11-01", To: "2026-11-11", Terms: "shade OR gölge"}
 		case "github":
-			q = Query{Provider: id, Op: "repositories", Terms: "environmental-sensors"}
+			templates, e := projectTemplates(sc)
+			if e != nil {
+				return nil, e
+			}
+			out = append(out, templates...)
+			continue
 		default:
 			if !profile.feed() {
 				return nil, library.Denied
@@ -216,6 +225,7 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
+	release   releaseCheck
 	pubmed    map[string]summaryPlan
 	store     *library.Store
 	run       library.Run
@@ -258,6 +268,9 @@ func (x *simulationState) restore(previous library.Run, prior map[string]library
 }
 func (x *simulationState) keep(t Template, reply Response) error {
 	q, id := t.Query, t.Query.Provider
+	if id == "github" && q.Op == "tag" {
+		return x.bindTag(t, reply.Page)
+	}
 	profile, _ := Lookup(id)
 	if profile.Retention == "transient" || profile.Retention == "blocked" {
 		return library.Denied
@@ -652,6 +665,13 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 			return x.run, library.Invalid
 		}
 		x.restore(prev, sc.kept)
+		if !sc.Resume {
+			for _, t := range templates {
+				if t.Query.Provider == "github" && t.Query.Op == "releases" {
+					x.release = releaseTime(t, prev)
+				}
+			}
+		}
 	}
 	if sc.Extended || sc.older {
 		x.run.Manual = &library.ManualWindow{Depth: sc.Depth(), Extended: sc.Extended, Older: sc.older, Action: sc.Action}

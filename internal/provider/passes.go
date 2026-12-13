@@ -172,7 +172,15 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	if len(x.run.Observations) >= 600 {
 		return stop("observation cap")
 	}
+	if id == "github" && t.Query.Op == "tag" {
+		if _, err := x.selectedRelease(t.Query); err != nil {
+			return stop("selected public release unavailable")
+		}
+	}
 	a := grant(t, g)
+	if id == "github" && t.Query.Op == "releases" {
+		a.releaseModified = x.checkRelease(t)
+	}
 	if !p.validUntil.IsZero() && p.validUntil.Before(a.Expiry) {
 		a.Expiry = p.validUntil
 	}
@@ -206,6 +214,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	}
 	reply := b.Call(ctx, a, t)
 	c := reply.Coverage
+	if id == "github" && t.Query.Op == "releases" && c.HTTP == 304 {
+		return x.reuseRelease(t, c)
+	}
 	if id == "unpaywall" {
 		c.Validator = ""
 		if c.Status == "ok" && reply.Page.Locations != nil {

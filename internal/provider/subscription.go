@@ -26,7 +26,11 @@ type SchedulePreview struct {
 }
 
 func scheduleScenario(v library.Subscription, q library.Question) Scenario {
-	return Scenario{Sources: v.Allowed, Base: v.Last, Scheduled: true, Bilingual: q.Protocol["bilingual"] == "true", TwoPages: q.Protocol["two_pages"] == "true", AttemptLimit: v.Attempts}
+	project := ""
+	if slices.Contains(v.Allowed, "github") {
+		project = q.Protocol["project"]
+	}
+	return Scenario{Project: project, Sources: v.Allowed, Base: v.Last, Scheduled: true, Bilingual: q.Protocol["bilingual"] == "true", TwoPages: q.Protocol["two_pages"] == "true", AttemptLimit: v.Attempts}
 }
 
 func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor string, now time.Time) (SchedulePreview, error) {
@@ -65,7 +69,7 @@ func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor st
 			reason = "switched off"
 		case source == "pmc" || source == "pmc_cloud" || source == "pmc_id":
 			reason = "files and locations require manual review"
-		case source == "hn_official" || source == "opencitations":
+		case source == "hn_official" || source == "opencitations" || source == "github" && q.Protocol["project"] == "pin":
 			reason = "context needs separate consent"
 		case p.Access != "anonymous":
 			reason = "requires contact, key or eligibility review"

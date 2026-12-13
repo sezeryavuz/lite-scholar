@@ -70,6 +70,11 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.provider==='github'){
+      route.append(el('p','Public metadata only · REST 2026-03-10 · no authentication, source files or assets.'))
+      if(q.operation==='releases'&&scenario.base)route.append(el('p','An unchanged response needs a matching authorized release and a validated modification date. Each check uses an attempt.'))
+      if(q.operation==='tag')route.append(el('p','The tag check needs the selected release and a new 120-second host window. Resume it separately.'))
+    }
     if(q.provider==='openaire')route.append(el('p','Only one start fits the discovery deadline. A refresh checks the DOI first. Resume missing searches separately after the host cooldown.'))
     if(q.provider==='openml')route.append(el('p',q.operation==='resolve'?'Recheck the public dataset ID for deactivation.':'One exact dataset name and tag. The same selector covers both language variants. An upload date says when this version was deposited.'))
     if(q.provider==='unpaywall')route.append(el('p','DOI only. A live request would need contact information and separate rights review. This simulation stores no copy details or new paper.'))
@@ -188,6 +193,10 @@ async function discoveryPicker(profiles,draft){
     return f
   }
   const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
+  const project=field('Public project example',[])
+  for(const [value,label] of Object.entries({'':'Repositories by topic',issues:'Issues in example/demo',since:'Recent issue updates in example/demo',releases:'Releases of example/demo',pin:'Release and tag of example/demo'}))
+    project.input.add(new Option(label,value))
+  project.input.value=draft?.project||(resume&&question.protocol.project)||''
   const outage=field('Simulate an outage',['none',...ids])
   const bilingual=toggle('Review English and Turkish variants',draft?.bilingual??(resume&&question.protocol.bilingual==='true'))
   const reuse=toggle('Allow temporary reuse of complete OpenAlex and Crossref fixture metadata',draft?.cache)
@@ -202,6 +211,7 @@ async function discoveryPicker(profiles,draft){
     const chosen=sources.filter(([,f])=>f.input.checked).map(([id])=>id)
     for(const id of chosen)if(!order.includes(id))order.push(id)
     for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
+    project.label.hidden=!order.includes('github')
     priorities.replaceChildren()
     for(const [i,id] of order.entries()){
       const up=button('Prioritize '+id,()=>{
@@ -219,7 +229,7 @@ async function discoveryPicker(profiles,draft){
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
     if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
-    const scenario={extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    const scenario={project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
@@ -233,7 +243,7 @@ async function discoveryPicker(profiles,draft){
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
     row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
-    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label)),
+    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
     detail('Simulation options',bilingual.label,pages.label,extended.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
@@ -253,7 +263,7 @@ function windowActions(snapshot,q,out){
   async function preview(action){
     if(busy||ticket!==navigation)return
     busy=true
-    const scenario={sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+    const scenario={project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
       bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
       extended:q.protocol.extended==='true'}
     try{
@@ -284,6 +294,31 @@ function windowActions(snapshot,q,out){
   out.append(bar)
 }
 
+function projectDetails(out,h){
+  if(h.source!=='github')return
+  const rows=(run?.observations||[]).filter(o=>o.edition===h.edition&&o.provider==='github')
+  const f=rows.find(o=>o.kind!=='tag')?.fields
+  if(!f?.project)return
+  const section=detail('Public project record',
+    el('p','GitHub · '+f.project+' · '+f.project_state),
+    el('p','Source ID · '+f.project_id))
+  if(f.issue_number)section.append(el('p','Issue #'+f.issue_number+' · Pull requests excluded'))
+  if(f.date)section.append(el('p',(f.tag?'Published':'Created')+' · '+f.date))
+  if(f.updated)section.append(el('p','Updated · '+f.updated))
+  if(f.reported_license)section.append(el('p','Reported license · '+f.reported_license+' · Check the applicable files separately.'))
+  if(f.archive_reference)section.append(el('p','Declared archive DOI · '+f.archive_reference+' · Match to this version requires review.'))
+  if(f.tag){
+    section.append(el('p','Release tag · '+f.tag),el('p','Reported target · '+f.target))
+    const match=rows.find(o=>o.kind==='tag'&&o.fields?.project===f.project&&o.fields.tag===f.tag)
+    if(match?.fields.commit)section.append(el('p','Commit at observation · '+match.fields.commit),el('p','Observed · '+match.captured))
+    else if(match?.fields.tag_object)section.append(el('p','Annotated tag object · '+match.fields.tag_object),el('p','Commit unresolved. Further review required.','warning'))
+    else section.append(el('p','Commit unresolved. A release target can be a branch.','warning'))
+    if(!match&&run.sources.some(c=>c.source==='github'&&c.operation==='tag'&&c.status!=='ok'))
+      section.append(el('p','Tag lookup pending. Review the host cooldown in Providers, then choose Preview gap recovery.'))
+  }
+  section.append(el('p','Only a pointer and synthetic change facts are shown. No repository content or release assets were fetched.'))
+  out.append(section)
+}
 function productDetails(out,h) {
   if(h.source!=='openaire')return
   const facts=run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source&&o.fields?.product_id)?.fields

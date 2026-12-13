@@ -50,7 +50,7 @@ func (b *Broker) selectFlight(ctx context.Context, g Grant, t Template) (sharedS
 			scenario = library.Digest(fixture)
 		}
 	}
-	access := library.Digest([]any{Version, ScopeDigest([]string{t.Query.Provider}, b.Now()), local.owner, g.Actor, g.Project, g.Library, g.Generation, g.Rights, g.Freshness, g.Manual, g.File, g.ReviewedContact, g.Plan, scenario})
+	access := library.Digest([]any{Version, ScopeDigest([]string{t.Query.Provider}, b.Now()), local.owner, g.Actor, g.Project, g.Library, g.Generation, g.Rights, g.Freshness, g.releaseModified, g.Manual, g.File, g.ReviewedContact, g.Plan, scenario})
 	if g.Probe {
 		access = library.Digest(g)
 	}

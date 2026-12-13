@@ -123,6 +123,8 @@ func supportsClock(q Query) bool {
 		return q.Op == "search" && (q.Clock == "first_index" || q.Clock == "publication")
 	case "pubmed":
 		return q.Op == "search" && (q.Clock == "entry" || q.Clock == "publication" || q.Clock == "modification")
+	case "github":
+		return q.Op == "since" && q.Clock == "updated"
 	case "doaj":
 		return q.Op == "pages" && q.Clock == "datestamp"
 	}

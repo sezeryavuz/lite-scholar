@@ -391,6 +391,9 @@ func projectFixture(req *http.Request, refresh bool) (string, int) {
 	case "/search/issues":
 		return search(issue), 200
 	case path + "/issues":
+		if since := req.URL.Query().Get("since"); since != "" && when <= since {
+			return "[]", 200
+		}
 		return string(library.JSON([]obj{issue, {"id": 34, "number": 8, "repository_url": api, "pull_request": obj{"url": api + "/pulls/8"}}})), 200
 	case path + "/releases":
 		release := obj{

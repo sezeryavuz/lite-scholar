@@ -188,6 +188,16 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		case "api.github.com":
 			body, code = projectFixture(r, f.Refresh)
+			if code == 200 && path == "/repos/"+demoProject+"/releases" {
+				stamp := "Sat, 05 Dec 2026 14:10:00 GMT"
+				if f.Refresh {
+					stamp = "Tue, 08 Dec 2026 13:00:00 GMT"
+				}
+				h.Set("Last-Modified", stamp)
+				if r.Header.Get("If-Modified-Since") == stamp {
+					code, body = 304, ""
+				}
+			}
 		case "api.stackexchange.com":
 			body = `{"items":[{"question_id":103,"title":"Shielding a sensor from noon sun","link":"https://example.org/q/103","creation_date":1796893200,"last_activity_date":1796894100}],"quota_remaining":250,"has_more":false}`
 		case "www.openml.org":

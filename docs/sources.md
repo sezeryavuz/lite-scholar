@@ -393,6 +393,57 @@ No data, models, files or runs are fetched. Public quota, maximum depth,
 applicable [terms](https://www.openml.org/terms) and attribution still need
 independent review before use.
 
+### Following a public project
+
+Select only **github** under **Additional source fixtures** in the discovery
+simulator. Choose the operation in **Public project example**. The fixed
+project `example/demo` and all returned values are synthetic. The URLs are
+inert pointers. No token, installation grant or external account is needed.
+
+| Operation | Fields to check | What can be missing |
+|---|---|---|
+| Repository topic | Public visibility, full name, owner, topic, SPDX label, archived status | Other projects, renamed projects and missing licenses |
+| Selected issues | Public, scoped `is:issue` query, repository URL, issue number, state and creation and update times | Pull requests, issue text and unconfirmed results |
+| Recent updates | `since`, ascending update time, inclusive closed days, local sensor-title filter, omitted count | Nonmatches, pull requests, late changes and pages beyond the local cap |
+| Release list | Numeric ID, tag, declared target, publication date and prerelease flag | An absent row cannot establish withdrawal. No release assets or notes |
+| Release and tag | Same repository, saved release, tag name, object type and reference SHA | An annotated tag can still have an unresolved commit |
+
+For the last option, open **Public project record** on the news result.
+The release target starts as a branch. After the host cooldown, review
+**Preview gap recovery**. It should list only the tag read. A direct commit
+identifies the tag target at observation time. A later move preserves the
+prior target. The [recheck tests](../internal/provider/project_recheck_test.go)
+advance a synthetic clock through a changed release, a moved tag and an
+unchanged response. The [scope tests](../internal/provider/project_test.go)
+reject mixed projects, drafts and unsafe query qualifiers.
+
+The simulator requests [REST version 2026-03-10](https://docs.github.com/en/rest/about-the-rest-api/api-versions).
+[Search](https://docs.github.com/en/rest/search/search) has separate anonymous
+limits of 10 starts per minute and 1,000 results per search. The installation
+spaces these requests by 12 seconds. Other [anonymous public reads](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+share an IP limit of 60 per hour. The simulator uses 120 seconds between these
+reads, 50 records per page and the same daily, host and response limits.
+It surfaces incomplete searches, rate exhaustion and unavailable references.
+
+[Issue updates](https://docs.github.com/en/rest/issues/issues) overlap the
+last successful day by 48 hours on the optional, manually stepped calendar.
+The release and tag pair is manual. The [release API](https://docs.github.com/en/rest/releases/releases)
+reports publication independently of the commit. Only a matching
+[tag reference](https://docs.github.com/en/rest/git/refs) can identify a
+direct commit here. A single, previously complete release list can use a
+[conditional GET](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)
+if its modification timestamp agrees with a saved validator. A 304 consumes
+a local attempt. A mismatch, failed rights check or lost pointer leaves a
+gap. No body cache is enabled for GitHub.
+
+The example recognizes a single declared archive DOI as a lead. It grants
+no equivalence between code and a publication. Links, license names and
+public visibility confer no general permission to use repository content.
+Review [the API terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#h-api-terms),
+privacy, user eligibility, pointer retention and each license independently.
+Live access, code search, GraphQL Discussions, cloning and all file reads
+stay disabled.
+
 ### Inspecting a grouped research product
 
 In **Simulate discovery**, select only **openaire**. Check the publication
@@ -452,7 +503,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Dataset|GraphProduct|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Dataset|Project|GitHub|GraphProduct|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They
