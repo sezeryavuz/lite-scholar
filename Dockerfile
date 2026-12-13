@@ -13,7 +13,7 @@ RUN --network=none make build && cp LICENSE NOTICE bin/
 
 FROM build AS offline-check
 COPY api/openapi.json api/
-COPY testdata/bench/corpus.json testdata/bench/judgments.json testdata/bench/
+COPY testdata/bench/corpus.json testdata/bench/judgments.json testdata/bench/replay.json testdata/bench/replay-labels.json testdata/bench/
 COPY scripts/smoke.sh scripts/
 USER 10001:10001
 ENV HOME=/tmp GOCACHE=/tmp/lite-scholar-cache GOPROXY=off GOPATH=/go GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension

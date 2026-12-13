@@ -4,7 +4,7 @@
 |---|---|---|
 | Original Go, native helpers, browser code, scripts, tests, API contract, packaging and automation | [Apache-2.0](../LICENSE) | LiteScholar contributors. Preserve the [NOTICE](../NOTICE) file. Explicit fixture exceptions follow. |
 | Original prose, diagrams, interface captures and project artwork | [CC-BY-4.0](../LICENSES/CC-BY-4.0.txt) | Credit LiteScholar contributors, link to the [repository](https://github.com/sezeryavuz/lite-scholar) and [license](https://creativecommons.org/licenses/by/4.0/), and identify changes. |
-| Authored example records and fictional review names, synthetic responses and generated benchmark and document data | [CC0-1.0](../LICENSES/CC0-1.0.txt) | Dedicated by the LiteScholar project. Includes the explicitly marked example, fixture and sample PDF source files, the two JSON files under testdata/bench and generated fictional examples. The generator programs retain their software license unless explicitly marked. |
+| Authored example records and fictional review names, synthetic responses and generated benchmark and document data | [CC0-1.0](../LICENSES/CC0-1.0.txt) | Dedicated by the LiteScholar project. Includes the explicitly marked example, fixture and sample PDF source files, the frozen JSON files under testdata/bench and generated fictional examples. The generator programs retain their software license unless explicitly marked. |
 | Imported, discovered or externally linked content | No project grant | Rights remain with each rights holder. Record and enforce permission separately by operation and edition. |
 
 The [Apache text](https://www.apache.org/licenses/LICENSE-2.0.txt),

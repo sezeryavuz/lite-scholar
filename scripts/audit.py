@@ -84,7 +84,7 @@ def verify():
     require("MIT License" in Path("NOTICE").read_text(), "driver attribution missing")
     for line in Path("testdata/bench/SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
-        require(name in {"corpus.json", "judgments.json"}, "unknown fixture")
+        require(name in {"corpus.json", "judgments.json", "replay.json", "replay-labels.json"}, "unknown fixture")
         verify_input(Path("testdata/bench", name), digest)
     packages = json.loads(Path("package-lock.json").read_bytes())["packages"]
     for name, info in packages.items():

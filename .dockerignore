@@ -23,6 +23,8 @@
 !api/openapi.json
 !testdata/bench/corpus.json
 !testdata/bench/judgments.json
+!testdata/bench/replay.json
+!testdata/bench/replay-labels.json
 !scripts/smoke.sh
 **/*.sqlite*
 **/.git
