@@ -192,3 +192,23 @@ at `4e8914f` independently exercised the Dockerfile on Linux amd64. Its
 bytes. The graceful and forced replacements restored the digest in 19.87
 and 16.51 ms respectively. This test uses ephemeral memory-backed storage
 and cannot establish persistent volume durability.
+
+## Mount loss and request lifetime
+
+Revision `315e45b` repeated the network-isolated Linux arm64 container exercise with an updated coordinator. The executable was cross-compiled and ran on a native arm64 VM. The local exercise used a verified minimal base, read-only binaries and a fresh bind mount. The operating system and other work on the host can affect timings. This is a short synthetic trace.
+
+| Measurement | Ordinary | Busy |
+|---|---:|---:|
+| Idle service RSS, bytes | 19,243,008 | 20,037,632 |
+| Interval, seconds | 1.1919 | 1.7434 |
+| Kernel cgroup peak, bytes | 54,784,000 | 85,495,808 |
+| CPU time, seconds | 0.26045 | 0.75071 |
+| Saved peak, allocated bytes | 8,568,832 | 8,724,480 |
+| Transient peak in the web interval, bytes | 12,288 | 16,384 |
+| Calls and response body bytes | 36 / 187,152 | 72 / 1,334,786 |
+| Replacement to verified digest, ms | 54.14 | 52.44 |
+| Forced interruption to verified digest, ms | 74.12 | 51.43 |
+
+The preceding busy-day simulation took 4.8288 s and 1.79178 CPU seconds. Transient storage peaked at 5,439,488 bytes. The shared ledger reached 144 metadata attempts and 36 MiB, including 96 automated starts and 24 MiB, and two confirmed files totaling 3,022 bytes. The figures do not include any real provider, proxy or billing traffic.
+
+Both running processes stopped serving data and failed readiness after an intentional marker change. Only liveness remained available. A verified restart recovered the digest. A stopped busy backup occupied 319,488 bytes and took 98.73 ms. Restore, integrity and hash verification took 665.12 ms. Three replays under UTC, America/Chicago and Europe/Istanbul agreed. A corrupted disposable copy failed integrity. Restoring the earlier executable's matching backup and verifying the result took 98.80 ms. These timings exclude incident detection and operator actions.

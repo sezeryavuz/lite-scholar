@@ -124,3 +124,19 @@ release.
 | Page allocation | ab9af35 | passed | All four first pages before any second page. Priority tests for missing language and added families. One resumed page after a simulated 429 |
 | Admission forecasts | 63eeb39 | passed | Twelve initial starts, eleven after one recent request, six with longer spacing. UTC boundary, disabled source and manual reserve checks. Balances and receipts unchanged |
 | Provisional arrivals | d331631 | passed | Session separation, revoked title, changed policy and preview limits. Browser cancellation after the first arrival retained one observation, one debit and incomplete coverage |
+
+## Request budgets, recovery and cached metadata
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Discovery candidate | 5c6dd66 | passed | Four jobs each on [push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49130796663) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49130800507). Linux amd64 busy phase peaked at 51,109,888 cgroup bytes |
+| Volume identity | c002092 | passed | Twelve guard cases, startup lock and lost identity. Failed readiness and blocked data access until recovery. Five invalid container starts |
+| Request lifetime | 0db90d4 | passed | Exact replay after 23 hours and immediately before 24 hours. Restart, conflicting payload, expired artifact and cleanup cases |
+| Crossref spacing | fbfa068 | passed | Seven rate cases. Default one per second. Separately reviewed polite contact at two per second. Four cancellation modes and five identity denials |
+| Shared work | 76f0d83 | passed | Twenty simultaneous authorized runs, one dispatch and one installation debit. Repeated under the race detector 25 times. Tighter limits and missing file confirmation rejected |
+| Optional cache | 315e45b | passed | Anonymous synthetic metadata only. New hit cost zero attempts, conditional response cost one, throttling produced a gap. Rights, pressure, expiry and discard checked |
+| Local validation | 315e45b | passed | Fifteen native checks on macOS arm64. Browser including 360 px, disabled operations, generated API with 67 operations, recovery and unsigned archive |
+| Isolated Linux rehearsal | 315e45b | passed | [Arm64 traces](measurements.md#mount-loss-and-request-lifetime), network disabled, one writable mount, forced interruption and recovery. Three time zones, one digest |
+| Branch verification | 315e45b | passed | [Push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49134169976) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49134176058) each passed four jobs. The packaged amd64 runtime measured 57,692,160 bytes at busy peak |
+| Live discovery | 315e45b | untested | No requests to an upstream service. Access terms, price, eligibility, rights and live effectiveness need separate confirmation |
+| Hosted readiness | 315e45b | blocked | Independent review of security, rights, cost, native containment and combined operational evidence remains open |
