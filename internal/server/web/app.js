@@ -229,6 +229,8 @@ async function inspect(h,jump){
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
   if(h.lane==='discussion'&&['hn_search','hn_official'].includes(h.source)&&['simulation','context'].includes(run.mode))
     out.append(button('Preview thread context',()=>threadPreview('thread',m.native)))
+  if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
+  if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
   if(m.sha256) {

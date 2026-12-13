@@ -4,6 +4,7 @@ const fs=require('node:fs')
 module.exports=async function checkNotices(page,click){
   const papers=Array.from({length:25},(_,i)=>({id:'study'+i,title:'Noticecheck study '+i,type:'article-journal'}))
   await page.setViewportSize({width:1120,height:990})
+  papers[0].DOI='10.0000/ambiguous.'
   await click('Import')
   await page.getByLabel('Local file').setInputFiles({name:'notices.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(papers))})
   await page.locator('#panel select').first().selectOption('csl')
@@ -17,6 +18,9 @@ module.exports=async function checkNotices(page,click){
   await page.locator('#list strong').nth(24).waitFor()
   const keys=await page.locator('#list button').evaluateAll(rows=>rows.map(r=>r.dataset.edition))
   assert.equal(keys.length,25)
+  await page.locator('#list strong').filter({hasText:/^Noticecheck study 0$/}).click()
+  await page.locator('#reader').getByText(/^Ambiguous DOI/).waitFor()
+  await page.locator('#reader').getByText('DOI · 10.0000/ambiguous.').waitFor()
   const actions=['corrected','retracted','concern','changed','superseded','deleted']
   const lines=keys.slice(0,24).map((id,i)=>[id,actions[i%6],'2025-01-01','Example registry',''].join(','))
   const csv=['edition,action,date,reporter,link',...lines].join('\n')

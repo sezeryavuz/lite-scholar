@@ -150,3 +150,19 @@ func TestOriginAndBootstrap(t *testing.T) {
 		t.Fatal("csrf")
 	}
 }
+
+func TestAmbiguousIdentifierNotice(t *testing.T) {
+	c := setup(t)
+	items, e := c.app.Store.Import([]library.Input{{Meta: library.Edition{Title: "Fictional item", Native: "109", Source: "local", DOI: "10.0000/ambiguous.", Rights: library.ExampleRights()}}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	w := c.do("editions/"+items[0].ID, "", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "identifier_warning") || !strings.Contains(w.Body.String(), "10.0000/ambiguous.") {
+		t.Fatalf("missing warning, status %d", w.Code)
+	}
+	w = c.do("editions/e2", "", "")
+	if w.Code != 200 || strings.Contains(w.Body.String(), "identifier_warning") {
+		t.Fatal("warning attached to another edition")
+	}
+}

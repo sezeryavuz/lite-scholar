@@ -119,7 +119,7 @@ func models() M {
 		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",
 		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
-		"metadata": "edition=Edition warning=string", "imported": "edition=string count=integer",
+		"metadata": "edition=Edition warning=string identifier_warning?=string", "imported": "edition=string count=integer",
 		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
 		"streamPreview": "digest=string hashes=object omissions?=any request=Export saved=boolean",
 		"exportPreview": "id=string digest=string hashes=object omissions?=any request=Export",

@@ -278,8 +278,17 @@ func (s *Store) Search(q Question, limit int) ([]Hit, error) {
 	query := `select m.meta,bm25(papers,5,2,1) as score from papers join edition m on m.rowid=papers.rowid where papers match ? order by score,m.id`
 	args := []any{expr}
 	if q.Mode == "literal" {
-		query = `select m.meta,0 from papers join edition m on m.rowid=papers.rowid where instr(papers.body,?) or instr(papers.title,?) or instr(papers.abstract,?) order by m.id`
-		args = []any{normal(q.Query, q.Language), normal(q.Query, q.Language), normal(q.Query, q.Language)}
+		// FTS stores the edition's locale-normalized text. Use both possible
+		// forms as a coarse filter and verify the unchanged bytes below.
+		const candidate = "(instr(papers.body,?) or instr(papers.title,?) or instr(papers.abstract,?))"
+		query = "select m.meta,0 from papers join edition m on m.rowid=papers.rowid where " + candidate
+		a, b := normal(q.Query, "en"), normal(q.Query, "tr")
+		args = []any{a, a, a}
+		if a != b {
+			query += " or " + candidate
+			args = append(args, b, b, b)
+		}
+		query += " order by m.id"
 	} else if q.Mode == "identifier" {
 		query = `select m.meta,0 from papers join edition m on m.rowid=papers.rowid order by m.id`
 		args = nil

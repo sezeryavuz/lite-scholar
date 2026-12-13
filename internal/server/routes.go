@@ -261,7 +261,11 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m.Native = ""
 				m.AttachedTo = ""
 			}
-			v = M{"edition": m, "warning": m.Warning(st.Now())}
+			metadata := M{"edition": m, "warning": m.Warning(st.Now())}
+			if m.DOI != "" && library.DOI(m.DOI) == "" {
+				metadata["identifier_warning"] = "Ambiguous DOI. Original spelling retained for review. Excluded from DOI lookup and matching."
+			}
+			v = metadata
 		} else {
 			fail(w, 404, "unsupported")
 			return

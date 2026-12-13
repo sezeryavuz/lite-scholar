@@ -107,12 +107,31 @@ type Input struct {
 var doiPattern = regexp.MustCompile(`^10\.[0-9]{4,9}/[!-~]+$`)
 
 func DOI(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	for _, p := range []string{"https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "doi:"} {
-		s = strings.TrimPrefix(s, p)
+	// Conservative lookup key only. Preserve the supplied spelling on Edition.
+	// Unicode lowercasing could turn a non-ASCII lookalike into a real DOI.
+	s = strings.TrimSpace(s)
+	for _, r := range s {
+		if r > 127 {
+			return ""
+		}
+	}
+	s = strings.ToLower(s)
+	for _, p := range []string{"https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:"} {
+		if strings.HasPrefix(s, p) {
+			s = strings.TrimPrefix(s, p)
+			if p == "doi:" {
+				s = strings.TrimSpace(s)
+			}
+			break
+		}
 	}
 	if !doiPattern.MatchString(s) || strings.ContainsAny(s, "?#\\\"<>") || strings.HasSuffix(s, ".") {
 		return ""
+	}
+	for _, part := range strings.Split(s, "/") {
+		if part == "" || part == "." || part == ".." || strings.Contains(part, "%") {
+			return ""
+		}
 	}
 	return s
 }

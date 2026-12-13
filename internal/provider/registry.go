@@ -188,7 +188,9 @@ func Translate(q Query) (Template, error) {
 			t.Path += "/" + doi
 		}
 	case "pmc_id":
-		if library.DOI(id) == "" && !number.MatchString(id) && !pmcID.MatchString(id) {
+		if doi := library.DOI(id); doi != "" {
+			id = doi
+		} else if !number.MatchString(id) && !pmcID.MatchString(id) {
 			return t, library.Invalid
 		}
 		put("ids", id)

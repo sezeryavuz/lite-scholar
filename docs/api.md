@@ -168,3 +168,18 @@ research and a session value survive. Erase the latter with Disconnect.
 A changed schedule or preference invalidates an older preview. If preference
 storage fails after revocation, grants stay retired and the error reports
 that the prior limits remain.
+
+## Identifier lookup
+
+Use an edition ID, a namespaced `source:native` value or an unambiguous DOI
+for local identifier search. An ASCII DOI can use one `doi:` prefix or a
+doi.org or dx.doi.org resolver wrapper. The application keeps the supplied
+value. Identifiers with non-ASCII characters, ambiguous trailing punctuation,
+encoded path components, dot segments or nested wrappers are excluded from
+DOI matching. The edition response carries an optional `identifier_warning`.
+Inspect the source spelling. Two records sharing a DOI remain separately
+inspectable, and a reviewer can decide whether to link them.
+
+Literal search checks case, punctuation and line breaks against the original
+UTF-8 bytes. Both English and Turkish index forms can produce candidates,
+regardless of the selected query language. Only exact byte matches survive.

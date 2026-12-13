@@ -419,3 +419,20 @@ func TestRefreshChangesNoticeNotEdition(t *testing.T) {
 		t.Fatal(err, count)
 	}
 }
+
+func TestPMCIDNormalizesOnlyValidDOIWrappers(t *testing.T) {
+	query := Query{Provider: "pmc_id", Op: "resolve", ID: "DOI: 10.0000/One"}
+	tmpl, err := Translate(query)
+	if err != nil || tmpl.Parameters.Get("ids") != "10.0000/one" {
+		t.Fatal(err, tmpl.Parameters.Get("ids"))
+	}
+	for _, name := range []string{"pmc_id", "openalex", "crossref"} {
+		query.Provider = name
+		for _, bad := range []string{"10.0000/./t", "10.0000/%2e%2e/b", "10.0000/İ", "https://doi.org/doi:10.0000/f"} {
+			query.ID = bad
+			if _, err = Translate(query); err == nil {
+				t.Fatal("unapproved identifier template", name)
+			}
+		}
+	}
+}
