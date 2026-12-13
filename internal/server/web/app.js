@@ -29,7 +29,7 @@ const field = (name, type='input') => {
   label.append(input)
   return {label, input, get value(){return input.value}}
 }
-let csrf='', briefs=false, run, question, hits=[], events=[], selected, language='en'
+let csrf='', announcements=false, briefs=false, run, question, hits=[], events=[], selected, language='en'
 let navigation=0, inspection=0
 function resetReading(){
   ++navigation
@@ -114,6 +114,7 @@ async function start(){
   const session=await request('session')
   csrf=session.csrf
   briefs=!!session.briefs
+  announcements=!!session.announcements
   $('welcome').hidden=true
   $('workspace').hidden=document.querySelector('nav').hidden=false
   const qs=await request('searches')
@@ -346,7 +347,7 @@ async function inspect(h,jump,evidenceID,target){
   const related=events.filter(v=>v.edition===m.id&&!prior.has(v.id))
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
-  if(h.matched_by)out.append(el('p','Matched by '+h.matched_by.replaceAll('_',' ')+' · '+(h.matched_date||'undated')))
+  if(h.matched_by)out.append(el('p','Matched by '+h.matched_by.replaceAll('_',' ')+' · '+(h.matched_date||'undated')+(h.matched_through?' through '+h.matched_through:'')))
   if(h.date_review)out.append(el('p','Date review · '+h.date_review,'warning'))
   if(result.authors||result.subjects)out.append(detail('Indexed CSL fields',el('p','Authors · '+(result.authors?.join(' · ')||'missing')),el('p','Subjects · '+(result.subjects?.join(' · ')||'missing'))))
   if(h.lane==='discussion'&&['hn_search','hn_official'].includes(h.source)&&['simulation','context'].includes(run.mode))
@@ -354,6 +355,7 @@ async function inspect(h,jump,evidenceID,target){
   if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
   if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
+  savedAnnouncement(out,m)
   academicDetails(out,h)
   editionCopy(out,h,m)
   depositDetails(out,h)
@@ -782,6 +784,7 @@ $('add').onclick=act(()=>{
   const host=field('I may retain this material on a private host.');host.input.type='checkbox'
   const quote=field('I may export excerpts locally.');quote.input.type='checkbox'
   panel('Import',el('h2','Attach a permitted source'),file.label,format.label,title.label,version.label,language.label,basis.label,check.label,quote.label,lab.label,host.label,
+    ...(announcements?[button('Add an announcement',announcementForm)]:[]),
     button('Import notice CSV',noticeImport),button('Import to library',async()=>{
       if(!check.input.checked||!file.input.files.length||!basis.value)throw Error('Choose a file and confirm your permission.')
       const body=new FormData()
@@ -924,7 +927,7 @@ function providerControls(x){
     panel('Temporary pages',el('h2',quantity(plan.entries,'cached page')),el('p',plan.bytes+' accounted bytes in memory. Discarding these pages preserves saved observations, decisions, evidence and request receipts.'),
       button('Discard temporary pages',async()=>{await request('owner/cache',{confirm:plan.digest});await providers()}),button('Back to settings',providers))
   }))
-  wrap.append(el('h3','Source policies'),el('p','All live routes are off. Only authored responses can be enabled here. Provider balances, shared IP capacity and undocumented resets are unknown. Temporary reuse is optional per simulation. No raw response bodies are stored.'),
+  wrap.append(el('h3','Source policies'),el('p','All live routes are off. Source controls apply to authored simulations and optional local imports. Provider balances, shared IP capacity and undocumented resets are unknown. Temporary reuse is optional per simulation. No raw response bodies are stored.'),
     el('p','Remaining for tests and scheduled simulations · '+x.ledger.automatic_attempts_left+' attempts · '+x.ledger.automatic_bytes_left+' bytes. Confirmed file slots left · '+x.ledger.remaining.downloads+' · '+x.ledger.file_bytes_left+' bytes.'))
   for(const p of x.profiles.sources){
     const usage=x.ledger.sources?.[p.id]||{}
@@ -934,8 +937,9 @@ function providerControls(x){
     const info=x.profiles.operations[p.id]
     const notes=info.review_notes
     const temporary=x.metadata_cache?.[p.id]
-    const local=p.id==='notice_csv'
-    const available=info.operations.some(o=>o.fixture)
+    const manual=p.access==='manual'&&info.operations.some(o=>o.name==='link'&&o.state==='manual')
+    const local=p.id==='notice_csv'||manual
+    const available=manual?announcements:info.operations.some(o=>o.fixture)
     const policies=info.operations.map(o=>{
       const v=o.limits
       const name=o.name+' · '+(o.fixture&&!local?'synthetic only':o.state)
@@ -951,7 +955,7 @@ function providerControls(x){
         el('p',v.fresh_minute_starts+' starts in a fresh minute · up to '+starts+' with current preferences and counts. Credit, byte, spacing and cooldown checks can block a start.'),
         el('p',v.timeout_ms+' ms maximum · '+v.wire_bytes+' wire bytes · up to '+bytes+' decoded bytes left for one response · '+v.included_units+' included units per attempt'))
     })
-    const stop=field(local?'Block local notice CSV import':'Block '+p.id+' simulations')
+    const stop=field(manual?'Block '+p.id+' link intake':local?'Block local notice CSV import':'Block '+p.id+' simulations')
     stop.input.type='checkbox'
     stop.input.checked=Boolean(choice.disabled||operator.disabled)
     stop.input.disabled=Boolean(operator.disabled)
@@ -961,11 +965,11 @@ function providerControls(x){
     const review=button('Review '+p.id+' limit',async()=>{
       const input={provider:p.id,rate:Number(rate.value),disabled:stop.input.checked}
       const v=await request('owner/source-limits',input)
-      panel('Review source limit',el('h2',p.id),el('p',v.local?'CSV import':'Requested '+v.requested_per_second+'/s · effective '+v.effective_per_second+'/s · '+v.minimum_spacing_ms+' ms spacing'),el('p',v.reason),
+      panel('Review source limit',el('h2',p.id),el('p',v.local?(manual?'Manual link intake':'CSV import'):'Requested '+v.requested_per_second+'/s · effective '+v.effective_per_second+'/s · '+v.minimum_spacing_ms+' ms spacing'),el('p',v.reason),
         el('p',v.disabled?'Operation blocked':'Use still requires explicit confirmation'),
         button('Apply source limit',async()=>{await request('owner/source-limits',{...input,confirm:v.digest});await providers()},true))
     })
-    wrap.append(detail(p.id+' · '+p.access+(local?(stop.input.checked?' · blocked':' · manual'):' · off'),
+    wrap.append(detail(p.id+' · '+p.access+(local&&available?(stop.input.checked?' · blocked':manual?' · local links':' · manual'):' · off'),
       el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
       el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
       el('p',p.reviewer+' · '+p.review+' to '+p.expires),
@@ -979,6 +983,7 @@ function providerControls(x){
       ...(host.Remaining!=null?[el('p','Reported included balance · '+host.Remaining+' units'+(host.Reset?' · reset '+new Date(host.Reset).toISOString():''))]:[]),
       ...(host.Recovering?[el('p','Recovery pending · one newly authorized attempt, with no automatic retry.')]:[]),
       el('p',p.attribution+' · '+info.retention_rule),...policies,
+      ...(manual&&!available?[el('p','Start a local server with --announcements for owner-entered links. No post is fetched.')]:[]),
       ...(available?(local?[stop.label,review]:[rate.label,stop.label,review]):[])))
   }
 }
@@ -1481,7 +1486,7 @@ function showTimeline(report) {
     const precise=order.filter(row=>row[key]?.length>=10)
     precise.sort((a,b)=>b[key].localeCompare(a[key]))
     result.replaceChildren(el('h3','Recorded dates'))
-    const add=r=>result.append(el('p',r[key]||'Unknown'),inspectLink(r.edition))
+    const add=r=>result.append(el('p',(r[key]||'Unknown')+(key==='event'&&r.event_through?' through '+r.event_through:'')),inspectLink(r.edition))
     precise.forEach(add)
     result.append(el('h3','Uncertain or unavailable dates'))
     order.filter(row=>!row[key]||row[key].length<10).forEach(add)

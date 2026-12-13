@@ -6,8 +6,8 @@ const {chromium}=require('playwright')
 const {once}=require('node:events')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lite-scholar-test-'))
 const bin='bin/lite-scholar'
-const briefs=process.argv.includes('--briefs')
-const app=spawn(bin,['serve','--lab',...(briefs?['--briefs']:[]),'--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
+const briefs=process.argv.includes('--briefs'),announcements=process.argv.includes('--announcements')
+const app=spawn(bin,['serve','--lab',...(announcements?['--announcements']:[]),...(briefs?['--briefs']:[]),'--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
 const shots=process.env.CAPTURE
 async function main(){
   let line=''
@@ -47,7 +47,18 @@ async function main(){
       finally{release()}
     }
     await page.locator('#workspace').waitFor()
+    if(announcements){
+      await require('./announcements.cjs')(page,click)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--attachments')){
+      await click('Import')
+      await page.getByRole('button',{name:'Import to library'}).waitFor()
+      assert.equal(await page.locator('#panel').getByText('Add an announcement',{exact:true}).count(),0)
+      await page.keyboard.press('Escape')
       await require('./attachments.cjs')(page,click,dir)
       assert.equal(limited,0)
       assert.equal(external,0)
