@@ -30,7 +30,7 @@ type Principal struct {
 	reviewed                             time.Time
 	thread                               provider.ThreadPreview
 	binding                              *binding
-	actions                              map[string]M
+	actions                              map[string]bindingReceipt
 	preview, plan                        string
 	planTTL                              time.Time
 	Actor, Library, Role, CSRF, Audience string
@@ -62,10 +62,11 @@ type Server struct {
 	sessions  map[string]*Principal
 	mu        sync.Mutex
 	clients   chan struct{}
+	uploads   chan struct{}
 }
 
 func New(st *library.Store, l *policy.Ledger, origin string) *Server {
-	return &Server{Store: st, Ledger: l, Origin: origin, Bootstrap: library.ID("login"), signing: []byte(library.ID("key")), sessions: map[string]*Principal{}, clients: make(chan struct{}, 32)}
+	return &Server{Store: st, Ledger: l, Origin: origin, Bootstrap: library.ID("login"), signing: []byte(library.ID("key")), sessions: map[string]*Principal{}, clients: make(chan struct{}, 32), uploads: make(chan struct{}, 1)}
 }
 func (s *Server) issue(p Principal) string {
 	tok := library.ID("access")
@@ -280,8 +281,35 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	limit := int64(128 << 10)
 	if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
 		limit = 65 << 20
+		select {
+		case s.uploads <- struct{}{}:
+			defer func() { <-s.uploads }()
+		default:
+			fail(w, 429, "upload_busy")
+			return
+		}
 	}
-	b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	// A slow upload must not prevent another session from revoking access.
+	// Recheck the same grant under the coordinator lock after reading.
+	actor, role, lib, csrf := p.Actor, p.Role, p.Library, p.CSRF
+	b, e := func() ([]byte, error) {
+		s.mu.Unlock()
+		defer s.mu.Lock()
+		return io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	}()
+	defer clear(b)
+	valid := func() bool {
+		current, _ := s.auth(r)
+		return current == p && p.Actor == actor && p.Role == role && p.Library == lib && p.CSRF == csrf && permittedWrite(p, path)
+	}
+	if !valid() || r.Context().Err() != nil {
+		fail(w, 401, "authentication_required")
+		return
+	}
+	now = s.Store.Now()
+	if p.Role == "owner" && p.CSRF != "" {
+		r = r.WithContext(provider.WithCallerCheck(r.Context(), valid))
+	}
 	if e != nil {
 		fail(w, 413, "body_limit")
 		return
@@ -414,6 +442,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Only opaque result identifiers and safe status codes survive a retry.
 	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(res)}, args...)...); e != nil {
 		fail(w, 503, "receipt")
+		return
+	}
+	if !valid() {
+		fail(w, 401, "authentication_required")
 		return
 	}
 	if id, ok := res["export"].(string); ok {

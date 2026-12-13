@@ -41,6 +41,29 @@ type Broker struct {
 	flights   map[string]*flight
 }
 
+type callerGate struct{}
+
+// WithCallerCheck can only restrict an existing grant. A logout or a scope
+// change applies to all later routes, including an unpaced fallback. It does
+// not replace source, operation, plan and budget validation by the broker.
+func WithCallerCheck(ctx context.Context, check func() bool) context.Context {
+	if check == nil {
+		check = func() bool { return false }
+	}
+	if parent, ok := ctx.Value(callerGate{}).(func() bool); ok {
+		child := check
+		check = func() bool { return parent() && child() }
+	}
+	return context.WithValue(ctx, callerGate{}, check)
+}
+
+func (b *Broker) authorized(ctx context.Context, g Grant, t Template, r *http.Request) bool {
+	if check, ok := ctx.Value(callerGate{}).(func() bool); ok && !check() {
+		return false
+	}
+	return ctx.Err() == nil && b.Authorize != nil && b.Authorize(g, t, r)
+}
+
 func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
 	fail := Response{Coverage: library.Coverage{Status: "denied", Source: t.Query.Provider, Reason: "unapproved operation"}}
 	canonical, e := Translate(t.Query)
@@ -58,7 +81,7 @@ func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
 		case <-ctx.Done():
 			return fail
 		case <-f.done:
-			if !b.Now().Before(g.Expiry) || !b.Authorize(g, t, nil) {
+			if !b.Now().Before(g.Expiry) || !b.authorized(ctx, g, t, nil) {
 				return fail
 			}
 			return f.r
@@ -126,8 +149,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 		}
 		var v policy.Ticket
 		for {
-			if ctx.Err() != nil || !b.Authorize(g, t, nil) || !b.Now().Before(expiry) {
+			if ctx.Err() != nil || !b.authorized(ctx, g, t, nil) || !b.Now().Before(expiry) {
 				c.Status = "denied"
+				c.Reason = "cancelled, expired or permission withdrawn"
 				return
 			}
 			duration := 5 * time.Second
@@ -170,7 +194,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 		duration := time.UnixMilli(v.Deadline).Sub(b.Now())
 		one, cancel := context.WithTimeout(ctx, duration)
 		req, _ := http.NewRequestWithContext(one, http.MethodGet, t.URL(), nil)
-		if !b.Authorize(g, t, req) || one.Err() != nil {
+		if !b.authorized(ctx, g, t, req) || one.Err() != nil {
 			cancel()
 			b.Ledger.Settle(v.ID, policy.Result{Status: "cancelled"})
 			c.Status = "denied"
@@ -210,7 +234,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			}
 			c.Bytes += x.Bytes
 			switch {
-			case !b.Authorize(g, t, nil) || one.Err() != nil || now.After(time.UnixMilli(v.Deadline)):
+			case !b.authorized(ctx, g, t, nil) || one.Err() != nil || now.After(time.UnixMilli(v.Deadline)):
 				x.Status = "cancelled"
 			case res.StatusCode == 429:
 				x.Status = "throttled"

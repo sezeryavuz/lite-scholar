@@ -57,7 +57,19 @@ metadata share a receipt. A changed payload returns 409. After an ambiguous
 interruption inspect saved runs and the ledger before making a new decision.
 Send a quoted decimal review revision in `If-Match` for optimistic concurrency.
 Reviewers must supply it. Session management uses separate protected operations.
-Synthetic binding changes use an action ID, never the secret or a hash of it.
+For a synthetic provider binding, use a new random operation ID. The key is
+scoped to its owner, library, session, method and endpoint. A memory-only
+keyed digest of the typed request detects changed input under that ID. The
+server retains neither a plaintext history nor a portable value verifier.
+An identical retry shares the original response. A replayed handle remains
+subject to current ownership, generation and expiry checks.
+
+Caller authorization runs again after a body read, at each reservation and
+dispatch, before accepting a response, and when returning a result. A logout
+can interrupt a paced operation. Earlier debits remain charged and no later
+source inherits the cancelled permission. Only one large upload can occupy
+the intake slot. A second upload receives 429 while an authorized client can
+still revoke access.
 
 A local search accepts a question revision, an optional base and the approved
 preview digest. Local jobs currently complete during the initiating call.

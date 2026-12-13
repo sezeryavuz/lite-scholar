@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 	"github.com/sezeryavuz/lite-scholar/internal/provider"
@@ -13,6 +15,12 @@ import (
 )
 
 // Only synthetic values are accepted. There is no storage fallback.
+type bindingReceipt struct {
+	proof []byte
+	reply M
+	ready chan struct{}
+}
+
 type binding struct {
 	Provider, Handle, Session string
 	Expires                   time.Time
@@ -40,18 +48,43 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 		return
 	}
 	if p.actions == nil {
-		p.actions = map[string]M{}
+		p.actions = map[string]bindingReceipt{}
 	}
 	action := r.Method + " " + r.URL.Path + " " + in.Provider
-	if receipt := p.actions[in.Operation]; receipt != nil {
-		if receipt["action"] != action {
+	// Bind the operation ID to the entire payload without retaining an
+	// unkeyed verifier for a potentially low-entropy value.
+	mac := hmac.New(sha256.New, s.signing)
+	payload := library.JSON([]any{"binding/1", key, p.Actor, p.Library, action, in})
+	mac.Write(payload)
+	clear(payload)
+	proof := mac.Sum(nil)
+	scope := library.Digest([]string{key, p.Actor, p.Library, r.Method, r.URL.Path, in.Operation})
+	if receipt, ok := p.actions[scope]; ok {
+		if !hmac.Equal(receipt.proof, proof) {
 			fail(w, 409, "operation_reused")
 			return
 		}
-		send(w, 200, receipt)
+		if receipt.ready != nil {
+			s.mu.Unlock()
+			select {
+			case <-receipt.ready:
+			case <-r.Context().Done():
+			}
+			s.mu.Lock()
+			if current, _ := s.auth(r); current != p || p.Role != "owner" || r.Context().Err() != nil {
+				fail(w, 401, "authentication_required")
+				return
+			}
+			receipt = p.actions[scope]
+			if receipt.ready != nil {
+				fail(w, 409, "outcome_uncertain")
+				return
+			}
+		}
+		send(w, 200, receipt.reply)
 		return
 	}
-	if len(p.actions) > 512 {
+	if len(p.actions) >= 512 {
 		fail(w, 429, "session_limit")
 		return
 	}
@@ -123,8 +156,12 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 					}
 					return true
 				}}
+				broker.Wait = s.pace(r, p)
 				ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 				defer cancel()
+				ready := make(chan struct{})
+				p.actions[scope] = bindingReceipt{proof: proof, ready: ready}
+				defer close(ready)
 				reply := broker.Call(ctx, g, t)
 				result["status"] = reply.Coverage.Status
 				result["attempts"] = reply.Coverage.Attempts
@@ -135,7 +172,11 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 			return
 		}
 	}
-	p.actions[in.Operation] = result
+	p.actions[scope] = bindingReceipt{proof: proof, reply: result}
+	if current, _ := s.auth(r); current != p || p.Role != "owner" {
+		fail(w, 401, "authentication_required")
+		return
+	}
 	send(w, 200, result)
 }
 
@@ -162,7 +203,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 		p.planTTL = s.Store.Now().Add(5 * time.Minute)
 		return 200, M{"digest": digest, "templates": plan, "external_requests": 0, "simulation": true, "payable_usd": 0}
 	}
-	if in.Confirm != digest || in.Confirm != p.plan || s.Store.Now().After(p.planTTL) {
+	if in.Confirm != digest || in.Confirm != p.plan || !s.Store.Now().Before(p.planTTL) {
 		return errResult(library.Conflict)
 	}
 	p.plan = ""
