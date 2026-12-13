@@ -272,7 +272,7 @@ $('export').onclick=act(async()=>{
   choose()
 })
 $('add').onclick=act(()=>{
-  const file=field('Local file'),format=field('Format',['text','csl','pdf']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
+  const file=field('Local file'),format=field('Format',['text','csl','pdf','bibtex','ris']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
   file.input.type='file'
   const check=field('I may retain, display and index this file locally.');check.input.type='checkbox'
   const quote=field('I may export excerpts locally.');quote.input.type='checkbox'

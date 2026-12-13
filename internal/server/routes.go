@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/sezeryavuz/lite-scholar/internal/document"
+	"github.com/sezeryavuz/lite-scholar/internal/exchange"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"io"
 	"mime"
@@ -492,6 +493,12 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: doc.Text, Original: body}})
 	case "text":
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: body}})
+	case "bibtex", "ris":
+		rows, err := exchange.Decode(info.Format, body, nil)
+		if err != nil {
+			return errResult(err)
+		}
+		out, e = s.Store.CSL(library.JSON(rows), m.Rights)
 	case "csl":
 		out, e = s.Store.CSL(body, m.Rights)
 	default:
