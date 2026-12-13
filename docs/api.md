@@ -119,6 +119,12 @@ For recovery of a failed operation omit `window_action` and review the
 remaining work separately. Expanded windows cannot authorize a schedule.
 See the [five-snapshot example](sources.md#checking-a-continuation).
 
+A simulated run saves `fixture_phase` as `initial` or `refresh`. Recovery
+preserves that selection even when every source failed. It does not replay
+the first sample as evidence of what was available on refresh. An older
+standalone initial run has no base. If an older chain lacks a phase and
+has a base, start a fresh reviewed search. Prior snapshots remain readable.
+
 ## Compare source mappings
 
 An owner browser can request `GET /v1/owner/route-options/{question}` with no

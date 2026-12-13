@@ -17,34 +17,35 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
-	Extended     bool   `json:"extended,omitempty"`
-	Action       string `json:"window_action,omitempty"`
-	depth        int
-	older        bool
-	Cache        bool `json:"cache,omitempty"`
-	kept         map[string]library.Coverage
-	rechecks     map[string]bool
-	limits       *policy.Limits
-	arrival      func(library.Coverage, []string)
-	locations    func(LocationReview)
-	due          time.Time
-	progress     func(string) (library.Progress, error)
-	excluded     []string
-	Sources      []string `json:"sources,omitempty"`
-	Offline      []string `json:"outages,omitempty"`
-	Copy         bool     `json:"copy,omitempty"`
-	CloudCopy    bool     `json:"cloud_copy,omitempty"`
-	ChangedPDF   bool     `json:"changed_pdf,omitempty"`
-	Base         string   `json:"base,omitempty"`
-	Resume       bool     `json:"resume,omitempty"`
-	TwoPages     bool     `json:"two_pages,omitempty"`
-	PageGap      string   `json:"page_gap,omitempty"`
-	Bilingual    bool     `json:"bilingual,omitempty"`
-	Scheduled    bool     `json:"-"`
-	AttemptLimit int      `json:"-"`
-	tick         *library.Tick
-	allowed      func() bool
-	delay        time.Duration
+	Extended      bool   `json:"extended,omitempty"`
+	Action        string `json:"window_action,omitempty"`
+	depth         int
+	older         bool
+	resumeUpdated bool
+	Cache         bool `json:"cache,omitempty"`
+	kept          map[string]library.Coverage
+	rechecks      map[string]bool
+	limits        *policy.Limits
+	arrival       func(library.Coverage, []string)
+	locations     func(LocationReview)
+	due           time.Time
+	progress      func(string) (library.Progress, error)
+	excluded      []string
+	Sources       []string `json:"sources,omitempty"`
+	Offline       []string `json:"outages,omitempty"`
+	Copy          bool     `json:"copy,omitempty"`
+	CloudCopy     bool     `json:"cloud_copy,omitempty"`
+	ChangedPDF    bool     `json:"changed_pdf,omitempty"`
+	Base          string   `json:"base,omitempty"`
+	Resume        bool     `json:"resume,omitempty"`
+	TwoPages      bool     `json:"two_pages,omitempty"`
+	PageGap       string   `json:"page_gap,omitempty"`
+	Bilingual     bool     `json:"bilingual,omitempty"`
+	Scheduled     bool     `json:"-"`
+	AttemptLimit  int      `json:"-"`
+	tick          *library.Tick
+	allowed       func() bool
+	delay         time.Duration
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
@@ -626,7 +627,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		fail[p.Host] = 429
 	}
 	gap, _ := Lookup(sc.PageGap)
-	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || len(sc.rechecks) > 0), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
+	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.resumeUpdated), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
@@ -634,6 +635,10 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		b.Transport = timedFixture{fixture, sleep, sc.delay}
 	}
 	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, prior: map[string]library.Coverage{}, originals: map[string]library.Edition{}, checked: map[string]bool{}, run: library.Run{Tick: sc.tick, ID: library.ID("run"), Base: sc.Base, Created: now().UTC().Format(time.RFC3339), Mode: "simulation"}}
+	x.run.FixturePhase = "initial"
+	if fixture.Refresh {
+		x.run.FixturePhase = "refresh"
+	}
 	g := Grant{Actor: "fixture", Project: "synthetic", Library: st.Library, Generation: "anonymous", Run: x.run.ID, Start: now(), Expiry: now().Add(time.Minute), Limits: policy.Default(), Manual: !sc.Scheduled}
 	if sc.limits != nil {
 		g.Limits = g.Limits.Clamp(*sc.limits)

@@ -46,6 +46,7 @@ func (sc Scenario) Older() bool { return sc.older }
 // Never add a notice lookup when recovering an initial topic search.
 func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
 	sc.kept = nil
+	sc.resumeUpdated = false
 	sc.depth = 0
 	sc.older = false
 	if !sc.Resume {
@@ -54,6 +55,19 @@ func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
 	previous, e := s.Run(sc.Base)
 	if e != nil || previous.Mode != "simulation" || previous.Tick != nil || sc.Scheduled {
 		return sc, library.Invalid
+	}
+	switch previous.FixturePhase {
+	case "initial":
+	case "refresh":
+		sc.resumeUpdated = true
+	case "":
+		// A legacy standalone search had no preceding sample. Otherwise
+		// a parent could mean either a recovery or a fresh observation.
+		if previous.Base != "" {
+			return sc, library.Conflict
+		}
+	default:
+		return sc, library.Damaged
 	}
 	if slices.ContainsFunc(previous.Sources, func(c library.Coverage) bool { return c.Source == "rights" && c.Status == "denied" }) {
 		return sc, library.Denied

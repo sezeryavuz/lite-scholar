@@ -116,6 +116,7 @@ type ManualWindow struct {
 }
 
 type Run struct {
+	FixturePhase string        `json:"fixture_phase,omitempty"`
 	Manual       *ManualWindow `json:"manual_window,omitempty"`
 	Graph        *Graph        `json:"graph,omitempty"`
 	Windows      []Progress    `json:"windows,omitempty"`
