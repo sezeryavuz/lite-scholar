@@ -334,6 +334,7 @@ func (d *DOIDeposit) updates(r *Record, a obj) error {
 			}
 			event := DOIUpdate{Direction: direction, Affected: r.ID, Notice: library.DOI(doi), Type: kind, Date: date, Source: src}
 			if direction == "update-to" {
+				r.Type = "notice"
 				event.Notice, event.Affected = event.Affected, event.Notice
 			}
 			if unique[event] {

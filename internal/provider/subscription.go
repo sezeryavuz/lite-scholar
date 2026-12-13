@@ -42,7 +42,11 @@ func scheduleScenario(v library.Subscription, q library.Question) Scenario {
 	if slices.Contains(v.Allowed, "oai_demo") {
 		collection = q.Protocol["collection"]
 	}
-	return Scenario{Collection: collection, Forum: forum, Stack: stack, Project: project, Sources: v.Allowed, Base: v.Last, Scheduled: true, Bilingual: q.Protocol["bilingual"] == "true", TwoPages: q.Protocol["two_pages"] == "true", AttemptLimit: v.Attempts}
+	academic := ""
+	if slices.Contains(v.Allowed, "openalex") || slices.Contains(v.Allowed, "crossref") {
+		academic = q.Protocol["academic"]
+	}
+	return Scenario{Academic: academic, Collection: collection, Forum: forum, Stack: stack, Project: project, Sources: v.Allowed, Base: v.Last, Scheduled: true, Bilingual: q.Protocol["bilingual"] == "true", TwoPages: q.Protocol["two_pages"] == "true", AttemptLimit: v.Attempts}
 }
 
 func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor string, now time.Time) (SchedulePreview, error) {
@@ -79,6 +83,8 @@ func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor st
 			reason = "profile expired or blocked"
 		case state.Operator.Routes[source].Disabled || state.Preferences[source].Disabled:
 			reason = "switched off"
+		case source == "openalex" && q.Protocol["academic"] == "location" || source == "crossref" && q.Protocol["academic"] == "notice":
+			reason = "individual locations and notice targets require manual review"
 		case source == "pmc" || source == "pmc_cloud" || source == "pmc_id":
 			reason = "files and locations require manual review"
 		case source == "hn_official" || source == "opencitations" || source == "github" && q.Protocol["project"] == "pin" || source == "stack" && q.Protocol["stack"] == "answers":

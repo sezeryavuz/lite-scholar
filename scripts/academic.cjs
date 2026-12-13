@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+const assert=require('node:assert/strict')
+module.exports=async function academic(page,click){
+  await page.setViewportSize({width:320,height:820})
+  const panel=page.locator('#panel'),reader=page.locator('#reader')
+  const pick=async(source,variant,other='')=>{
+    await require('./one-source.cjs')(page,click,source,false)
+    if(other)await panel.getByLabel(other,{exact:true}).check()
+    await panel.getByLabel('Academic lookup',{exact:true}).selectOption(variant)
+    await click('Preview selected routes')
+    await panel.getByText('Approved order for this preview').waitFor()
+    return panel.textContent()
+  }
+  const read=async()=>{
+    await click('Run simulation')
+    await page.locator('#modal').waitFor({state:'hidden',timeout:17000})
+    await reader.locator('h2').first().waitFor()
+  }
+  const inspect=async label=>{
+    await reader.getByText(label,{exact:true}).click()
+    const section=reader.locator('details').filter({has:page.locator('summary').filter({hasText:label})})
+    assert.equal(await section.locator('a,embed,img,iframe').count(),0)
+    assert.ok(await reader.evaluate(e=>e.scrollWidth<=e.clientWidth))
+    return section
+  }
+  const fields=await pick('crossref','fields','openalex')
+  for(const text of ['query.title','search.title_and_abstract','Title fields only','Title and abstract only'])assert.ok(fields.includes(text),text)
+  await page.keyboard.press('Escape')
+  const query=await pick('openalex','location')
+  assert.match(query,/10\.0000\/preprint-a/)
+  assert.doesNotMatch(query,/numericFilters|query\.bibliographic|per_page/)
+  await read()
+  const work=await inspect('OpenAlex work and locations')
+  await work.locator('summary').filter({hasText:'Orchard archive'}).click()
+  let text=await work.innerText()
+  for(const value of ['Requested DOI · 10.0000/preprint-a · secondary location','Work DOI · 10.0000/plot-a','PMCID · PMC100','Locations · 2 of 2','Field Notes · publishedVersion','Orchard archive · submittedVersion · requested DOI','license · cc-by','https://example.org/preprints/shade.pdf','Cached files are excluded.'])assert.ok(text.includes(value),value)
+  assert.ok(await reader.evaluate(e=>e.scrollWidth<=e.clientWidth))
+  await click('New question')
+  const doi=await pick('crossref','doi')
+  assert.match(doi,/works\/10\.0000\/plot-a/)
+  assert.doesNotMatch(doi,/query\.bibliographic|cursor/)
+  await read()
+  const record=await inspect('Crossref deposit and notices')
+  text=await record.innerText()
+  for(const value of ['Publication · 2025-12-09 · day precision','Print · 2026-02','Registered · 2025-12-12','Funders · Synthetic Field Fund','References without a retained DOI · 1','Reported file · vor · application/pdf · text-mining','No update relation'])assert.ok(text.includes(value),value)
+  await reader.getByText(/no notice found as of/).first().waitFor()
+  await click('New question')
+  const notice=await pick('crossref','notice')
+  assert.match(notice,/correction notice/)
+  await read()
+  const update=await inspect('Crossref deposit and notices')
+  text=await update.innerText()
+  for(const value of ['correction · 2026-12-10','update-to · publisher','Affected DOI · 10.0000/plot-a','Notice DOI · 10.0000/notice'])assert.ok(text.includes(value),value)
+  await reader.getByText(/^Snapshot status · unchecked.*Current · unchecked/).waitFor()
+  assert.ok(await reader.evaluate(e=>e.scrollWidth<=e.clientWidth))
+  console.log('Field-specific preview, secondary copy, direct DOI, directional notice and inert links passed at 320 px')
+}

@@ -347,6 +347,7 @@ async function inspect(h,jump,evidenceID,target){
   if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
   if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
+  academicDetails(out,h)
   depositDetails(out,h)
   productDetails(out,h)
   instituteDetails(out,h)
@@ -497,8 +498,12 @@ async function inspect(h,jump,evidenceID,target){
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
   if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
-  for(const v of related.filter(v=>v.kind==='notice'))out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))
-  out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),
+  for(const v of related.filter(v=>v.kind==='notice')){
+    out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))
+    if(v.link)out.append(el('code',v.link))
+  }
+  if(m.checked)out.append(el('p','Last status check · '+m.checked))
+  out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),el('p',m.rights.limits||''),
     row(button('Record notice',()=>notice(m)),button('Review withdrawal',()=>withdraw(m)))))
   out.append(rankExplanation(h,m))
   if(ticket===inspection&&jump&&innerWidth<760)out.focus()
@@ -525,7 +530,7 @@ function rankExplanation(h,m){
       const title=[obs.provider,item.title,obs.variant,obs.rank?'rank '+obs.rank:obs.rank_reason].filter(Boolean).join(' · ')
       const part=detail(title,el('p',[item.edition,obs.native,obs.captured,obs.time_basis,obs.date_precision,obs.adapter].filter(Boolean).join(' · ')))
       for(const [key,a] of Object.entries(obs.assertions||{}))
-        part.append(el('strong',key),el('p',a.raw||a.omission||'absent'),el('code',[a.path,a.transform,a.confidence].filter(Boolean).join(' · ')))
+        part.append(el('strong',key),el('p',a.raw||a.omission||'absent'),...(a.normalized&&a.raw!==a.normalized?[el('p','Normalized · '+a.normalized)]:[]),el('code',[a.path,a.transform,a.confidence].filter(Boolean).join(' · ')))
       if(item.edition!==h.edition)part.append(button('Inspect this edition',()=>inspect(item,true)))
       info.append(part)
     }

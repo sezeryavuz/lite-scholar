@@ -24,10 +24,12 @@ type Grant struct {
 	Manual, Probe, File, ReviewedContact           bool
 }
 type Response struct {
-	Original []byte
-	Page     Page
-	Coverage library.Coverage
-	Receipts []string
+	// A local hit carries the original capture time and cannot attest to a new status check.
+	CacheCapture string
+	Original     []byte
+	Page         Page
+	Coverage     library.Coverage
+	Receipts     []string
 }
 type Broker struct {
 	Ledger    *policy.Ledger

@@ -111,6 +111,13 @@ async function main(){
       assert.deepEqual(errors,[])
       return
     }
+    if(process.argv.includes('--academic')){
+      await require('./academic.cjs')(page,click)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--hn')){
       await require('./hn.cjs')(page,click)
       assert.equal(limited,0)

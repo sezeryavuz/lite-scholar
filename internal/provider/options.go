@@ -184,6 +184,13 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			q.Language = v.Language
 			boolean := p.ID == "openalex" || p.ID == "arxiv" || p.ID == "pubmed" || p.ID == "europepmc" || p.ID == "datacite" || p.ID == "zenodo"
 			q.Terms = v.Abstract(boolean)
+			if p.ID == "crossref" && v.Field == "title" {
+				q.Tag = "title"
+			}
+			if p.ID == "openalex" && (v.Field == "abstract" || v.Field == "title") {
+				q.Tag = "title_abstract"
+				shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · title and abstract searched together")
+			}
 			if p.ID == "arxiv" {
 				q.Tag = map[string]string{"title": "ti", "abstract": "abs", "author": "au"}[v.Field]
 			}

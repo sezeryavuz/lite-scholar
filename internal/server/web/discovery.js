@@ -90,6 +90,12 @@ function discoveryPreview(profiles,scenario,plan,local){
     if(q.provider==='discourse_demo'){
       route.append(el('p','Public RSS example. Only the instance, public IDs, posting dates, language and links are kept. A missing feed leaves a gap.'))
     }
+    if(['openalex','crossref'].includes(q.provider)){
+      if(q.operation==='search')route.append(el('p',q.provider==='crossref'?(q.tag==='title'?'Title fields only.':'Bibliographic search. Review phrase and Boolean loss.'):(q.tag==='title_abstract'?'Title and abstract only.':'May include a full-text mention.')))
+      else if(q.operation==='locate')route.append(el('p','Check a secondary DOI against the reported work locations. No file transfer.'))
+      else if(q.id==='10.0000/notice')route.append(el('p','Check the correction notice. Only an exact affected deposit can receive a warning.'))
+      else if(q.id!=='W100')route.append(el('p','Identifier lookup · no terms sent. A matching notice can update the affected metadata record.'))
+    }
     if(q.provider==='hn_search'){
       route.append(el('p','Algolia · '+q.tag+' creation time · UTC '+q.from+' to '+q.to+'. Up to two pages of 25. English example only. An empty index window is inconclusive.'))
     }
@@ -240,6 +246,10 @@ async function discoveryPicker(profiles,draft){
     return f
   }
   const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
+  const academic=field('Academic lookup',[])
+  for(const [value,label] of Object.entries({'':'Topic and publication dates',fields:'Title in Crossref · title and abstract in OpenAlex',doi:'Journal DOI · 10.0000/plot-a',location:'OpenAlex secondary DOI · 10.0000/preprint-a',notice:'Crossref notice DOI · 10.0000/notice'}))
+    academic.input.add(new Option(label,value))
+  academic.input.value=draft?.academic??(resume?question.protocol.academic||'':'')
   const collection=field('Repository collection',[])
   for(const [value,label] of Object.entries({'':'Canopy observations · record updates',record:'Record 701 in Canopy observations'}))
     collection.input.add(new Option(label,value))
@@ -270,6 +280,7 @@ async function discoveryPicker(profiles,draft){
     const chosen=sources.filter(([,f])=>f.input.checked).map(([id])=>id)
     for(const id of chosen)if(!order.includes(id))order.push(id)
     for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
+    academic.label.hidden=!order.some(id=>['openalex','crossref'].includes(id))
     collection.label.hidden=!order.includes('oai_demo')
     forum.label.hidden=!order.includes('discourse_demo')
     stack.label.hidden=!order.includes('stack')
@@ -291,8 +302,12 @@ async function discoveryPicker(profiles,draft){
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
     if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
-    const scenario={collection:order.includes('oai_demo')?collection.value:'',forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    const scenario={academic:academic.label.hidden?'':academic.value,collection:order.includes('oai_demo')?collection.value:'',forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
+    if(scenario.academic==='location'&&(!order.includes('openalex')||order.includes('crossref')))throw Error('For this location lookup select OpenAlex and clear Crossref.')
+    if(scenario.academic==='notice'&&(!order.includes('crossref')||order.includes('openalex')))throw Error('For a notice DOI select Crossref and clear OpenAlex.')
+    if(['location','notice'].includes(scenario.academic)&&scenario.cache)throw Error('Individual notice and location checks cannot use temporary pages.')
+    if(['doi','location','notice'].includes(scenario.academic)&&(scenario.extended||scenario.page_gap==='crossref'))throw Error('A single DOI has no result pages. Clear the Crossref page options.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
     if(scenario.page_gap&&!scenario.two_pages)throw Error('Select Follow a second page of results to simulate this interruption.')
@@ -307,7 +322,7 @@ async function discoveryPicker(profiles,draft){
   const buttons=row(button('Preview selected routes',()=>preview(false),true))
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
-    row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
+    row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),academic.label,
     detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label,forum.label,collection.label),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
@@ -318,7 +333,7 @@ async function discoveryPicker(profiles,draft){
 function windowActions(snapshot,q,out){
   const opt=snapshot.manual_window||{}
   const targets=q.sources.filter(id=>id==='crossref'||id==='openalex')
-  if(!targets.length)return
+  if(!targets.length||['doi','location','notice'].includes(q.protocol.academic))return
   const bar=row()
   const capped=c=>c.source==='crossref'&&c.status==='partial'&&c.next&&
     ['outside approved page range','four-page limit · results remain'].includes(c.reason)
@@ -328,7 +343,7 @@ function windowActions(snapshot,q,out){
   async function preview(action){
     if(busy||ticket!==navigation)return
     busy=true
-    const scenario={collection:q.protocol.collection||'',forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+    const scenario={academic:q.protocol.academic||'',collection:q.protocol.collection||'',forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
       bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
       extended:q.protocol.extended==='true'}
     try{
@@ -458,6 +473,75 @@ function depositDetails(out,h) {
         section.append(button('Inspect linked record · '+target.title,jump(target)))
     }
   }
+  out.append(section)
+}
+
+function academicDetails(out,h){
+  if(!['openalex','crossref'].includes(h.source))return
+  const obs=run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source)
+  const f=obs?.fields
+  if(!f?.publication_type&&!f?.work_id&&!f?.doi)return
+  const work=h.source==='openalex'
+  const section=detail(work?'OpenAlex work and locations':'Crossref deposit and notices')
+  const show=(label,value)=>{if(value)section.append(el('p',label+' · '+value))}
+  const rows=key=>{
+    if(!f[key])return []
+    try{
+      const items=JSON.parse(f[key])
+      if(Array.isArray(items)&&items.every(v=>v&&typeof v==='object'))return items
+    }catch{}
+    section.append(el('p','Could not display '+key+'. Check the original observation.','warning'))
+    return []
+  }
+  show('Authors',f.authors)
+  show('Also titled',f.other_titles)
+  show('Type',f.publication_type)
+  show('Publication',(f.date||'unknown')+' · '+(obs.date_precision||'unknown')+' precision')
+  if(f.requested_doi)show('Requested DOI',f.requested_doi+(f.doi_match?' · '+f.doi_match:''))
+  if(work){
+    show('Work ID',f.work_id)
+    show('Work DOI',f.doi)
+    show('PMID',f.pmid)
+    show('PMCID',f.pmcid)
+    show('Updated',f.updated)
+    const answer=value=>value==='true'?'yes':value==='false'?'no':'unknown'
+    section.append(el('p','Searchable full text · '+answer(f.searchable)+' · cached PDF · '+answer(f.cached_pdf)+' · cached TEI · '+answer(f.cached_tei)),
+      el('p','OpenAlex retraction flag · '+answer(f.retraction_flag)+' · pulled · '+answer(f.pulled_flag)),
+      el('p','A work can have several DOIs. Match the copy, version and rights before citing it. A full-text hit may be a mention. Cached files are excluded.'))
+    const locations=rows('locations')
+    section.append(el('h3','Locations · '+locations.length+' of '+(f.location_count||'unknown')))
+    for(const item of locations){
+      const label=[item.source||'Source unknown',item.version||'version unknown',item.doi===f.requested_doi||item.doi==='https://doi.org/'+f.requested_doi?'requested DOI':''].filter(Boolean).join(' · ')
+      const loc=detail(label,el('p','Reported open · '+answer(item.open)+' · license · '+(item.license||'unknown')))
+      if(item.doi)loc.append(el('p','Copy DOI · '+item.doi))
+      if(item.landing)loc.append(el('p','Landing page'),el('code',item.landing))
+      if(item.pdf)loc.append(el('p','Reported PDF'),el('code',item.pdf))
+      section.append(loc)
+    }
+    if(!locations.length)section.append(el('p','No list supplied. Check the reported primary source in the field history.'))
+  }else{
+    show('Journal',f.journal)
+    show('Publisher',f.publisher)
+    show('Online',f.published_online)
+    show('Print',f.published_print)
+    show('Registered',f.registered)
+    show('Deposited',f.deposited)
+    show('Indexed',f.updated)
+    show('Funders',f.funders)
+    show('Reference DOIs',f.references)
+    if(Number(f.references_omitted))show('References without a retained DOI',f.references_omitted)
+    for(const item of rows('licenses'))section.append(el('p',['License reference',item.version,item.start].filter(Boolean).join(' · ')),el('code',item.url))
+    for(const item of rows('content_links'))section.append(el('p',['Reported file',item.version,item.media,item.purpose].filter(Boolean).join(' · ')),el('code',item.url))
+    if(Number(f.targets_omitted))show('Omitted links',f.targets_omitted)
+    const changes=rows('notices')
+    for(const n of changes){
+      section.append(el('h3',n.type+' · '+(n.date||'date unknown')),el('p',n.direction+' · '+n.source),el('p','Affected DOI · '+n.affected),el('p','Notice DOI · '+n.notice))
+      for(const target of hits.filter(v=>v.edition!==h.edition&&v.source==='crossref'&&[n.notice,n.affected].includes(v.native)))
+        section.append(button('Inspect '+target.native,()=>inspect(target,true)))
+    }
+    if(!changes.length)section.append(el('p','No update relation in this observation. Other sources may have notices.'))
+  }
+  section.append(el('p','Synthetic metadata. Links are inert. Access labels and file references grant no right to fetch, quote or redistribute a paper.'))
   out.append(section)
 }
 

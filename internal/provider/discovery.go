@@ -16,6 +16,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	Academic      string `json:"academic,omitempty"`
 	Collection    string `json:"collection,omitempty"`
 	Forum         string `json:"forum,omitempty"`
 	Stack         string `json:"stack,omitempty"`
@@ -53,6 +54,9 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
+	if err := sc.academicScope(); err != nil {
+		return nil, err
+	}
 	if sc.Collection != "" && !slices.Contains(sc.Sources, "oai_demo") || sc.Forum != "" && !slices.Contains(sc.Sources, "discourse_demo") || sc.Project != "" && !slices.Contains(sc.Sources, "github") || sc.Stack != "" && !slices.Contains(sc.Sources, "stack") {
 		return nil, library.Invalid
 	}
@@ -87,15 +91,10 @@ func (sc Scenario) Preview() ([]Template, error) {
 		}
 		q := Query{Provider: id, Op: "search", Terms: "shade canopy temperature", Language: "en"}
 		switch id {
-		case "openalex":
-			out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "W100"}))
-			q.Terms = `(shade OR shading OR "shade net") AND ("canopy temperature" OR "leaf temperature")`
-			q.From, q.To = "2024-01-01", "2026-12-10"
-		case "crossref":
-			q.From, q.To = "2024-01-01", "2026-12-10"
-			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) {
-				out = append(out, mustTemplate(Query{Provider: id, Op: "notices", ID: "10.0000/plot-a"}))
-			}
+		case "openalex", "crossref":
+			extra, main := sc.academicRoutes(id)
+			out = append(out, extra...)
+			q = main
 		case "datacite", "zenodo":
 			out = append(out, sc.depositPlan(id)...)
 			continue
@@ -244,19 +243,20 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
-	hnRemoved  []string
-	hnLast     map[string]library.Observation
-	hnFamilies map[string]string
-	feeds      map[string]feedSample
-	release    releaseCheck
-	pubmed     map[string]summaryPlan
-	store      *library.Store
-	run        library.Run
-	lists      map[string][]library.Hit
-	prior      map[string]library.Coverage
-	originals  map[string]library.Edition
-	checked    map[string]bool
-	now        func() time.Time
+	pendingNotices map[string]map[string][]library.DepositChange
+	hnRemoved      []string
+	hnLast         map[string]library.Observation
+	hnFamilies     map[string]string
+	feeds          map[string]feedSample
+	release        releaseCheck
+	pubmed         map[string]summaryPlan
+	store          *library.Store
+	run            library.Run
+	lists          map[string][]library.Hit
+	prior          map[string]library.Coverage
+	originals      map[string]library.Edition
+	checked        map[string]bool
+	now            func() time.Time
 }
 
 func (x *simulationState) restore(previous library.Run, prior map[string]library.Coverage) {
@@ -304,7 +304,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	if id == "pubmed" && q.Op == "search" {
 		return nil
 	}
-	if q.Op == "resolve" && id == "openalex" {
+	if q.Op == "resolve" && id == "openalex" && q.ID == "W100" {
 		return nil
 	}
 	if id == "pmc_id" && len(reply.Page.Items) == 1 {
@@ -332,7 +332,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	var batch []library.Input
 	var items []Record
 	var ranks []int
-	if hnSource(id) && (len(reply.Original) > 0 || len(reply.Page.Text) > 0) {
+	if (hnSource(id) || id == "openalex" || id == "crossref" || id == "crossref_polite") && (len(reply.Original) > 0 || len(reply.Page.Text) > 0) {
 		return library.Denied
 	}
 	full := false
@@ -370,6 +370,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			continue
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if item.Work != nil || item.Crossref != nil {
+			keepWork(&meta, item)
+		}
 		if hnSource(id) {
 			keepHN(&meta, item)
 		}
@@ -462,7 +465,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	if e != nil {
 		return e
 	}
-	if id == "crossref" || id == "crossref_polite" {
+	if reply.CacheCapture == "" && (id == "crossref" || id == "crossref_polite") {
 		if err := x.checkNotices(t, items); err != nil {
 			return err
 		}
@@ -492,6 +495,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		route := routeFor(id)
 		x.lists[route] = append(x.lists[route], library.HitFor(m, "simulated "+q.Op, "", x.now()))
 		obs := observation(t, m, item, rank, x.now())
+		if reply.CacheCapture != "" {
+			obs.Captured = reply.CacheCapture
+		}
 		if item.Feed != nil {
 			first, err := x.store.FirstSeen(m)
 			if err != nil {
@@ -541,6 +547,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if item.Work != nil || item.Crossref != nil {
+		workFields(&o, q, item)
+	}
 	if item.Product != nil {
 		productFields(&o, item)
 	}
@@ -663,7 +672,10 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 				}
 			}
 		}
-		if v == "" {
+		if item.Work != nil || item.Crossref != nil {
+			workAssertion(&a, k, q, item, i)
+		}
+		if v == "" && a.Omission == "" {
 			a.Omission = "absent or outside permitted fields"
 		}
 		o.Assertions[k] = a
@@ -752,6 +764,9 @@ func (f timedFixture) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func (x *simulationState) finish(q library.Question) (library.Run, error) {
+	if err := x.finishNotices(); err != nil {
+		return x.run, err
+	}
 	x.reconcileHN()
 	ids := []string{}
 	candidates := map[string]library.Hit{}

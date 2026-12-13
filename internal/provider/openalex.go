@@ -24,6 +24,8 @@ type WorkLocation struct {
 type OpenWork struct {
 	RawID, RawDate, Precision, Year string
 	Kind, PMID, PMCID               string
+	RawPMID, RawPMCID               string
+	AlternateTitle, AlternateDOI    bool
 	PDF, TEI, Searchable            string
 	Retracted, Pulled               string
 	AbstractIndex                   bool
@@ -110,6 +112,7 @@ func (w *OpenWork) identifiers(r *Record, a obj) error {
 			return library.Conflict
 		}
 		if r.DOI == "" {
+			w.AlternateDOI = true
 			r.DOI = doi
 		}
 	}
@@ -127,7 +130,7 @@ func (w *OpenWork) identifiers(r *Record, a obj) error {
 		if !number.MatchString(s) {
 			return library.Invalid
 		}
-		w.PMID = s
+		w.RawPMID, w.PMID = str(raw), s
 	}
 	if raw := ids["pmcid"]; raw != nil {
 		s, ok := raw.(string)
@@ -143,7 +146,7 @@ func (w *OpenWork) identifiers(r *Record, a obj) error {
 		if !strings.HasPrefix(s, "PMC") || !number.MatchString(strings.TrimPrefix(s, "PMC")) && !pmcID.MatchString(s) {
 			return library.Invalid
 		}
-		w.PMCID = s
+		w.RawPMCID, w.PMCID = str(raw), s
 	}
 	return nil
 }
@@ -363,6 +366,7 @@ func openalexRecord(q Query, a obj) (Record, error) {
 		return Record{}, e
 	}
 	if r.Title == "" {
+		w.AlternateTitle = true
 		if r.Title, e = bibText(a["title"], 4096); e != nil {
 			return Record{}, e
 		}

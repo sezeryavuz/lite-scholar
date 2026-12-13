@@ -35,7 +35,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		switch host {
 		case "api.openalex.org":
 			h.Set("X-RateLimit-Remaining-USD", "0.0500")
-			body = `{"id":"https://openalex.org/W100","display_name":"Noon canopy temperature and shade","publication_date":"2025-12-09","language":"en","doi":"10.0000/plot-a","related_works":["W101"],"referenced_works":["W102"]}`
+			body = journalWork()
 			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "cites:") {
 				target := strings.TrimPrefix(filter, "cites:")
 				if target == "W100" {
@@ -61,11 +61,11 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = `{"meta":{"count":1},"results":[` + body + `]}`
 			}
 		case "api.crossref.org":
-			notice := ""
-			if f.Refresh {
-				notice = `,"updated-by":[{"type":"correction","DOI":"10.0000/notice","updated":{"date-parts":[[2026,12,10]]},"source":"publisher"}]`
+			if path == "/works/10.0000/notice" {
+				body = journalCorrection
+				break
 			}
-			item := `{"DOI":"10.0000/plot-a","title":["Shade and canopy temperature in plot A"],"published":{"date-parts":[[2025,12,9]]},"language":"en","URL":"https://example.org/article/a"` + notice + `}`
+			item := journalDeposit(f.Refresh)
 			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "from-index-date:") {
 				date := filter[len(filter)-10:]
 				stamp := `,"indexed":{"date-time":"` + date + `T06:00:00Z"}`

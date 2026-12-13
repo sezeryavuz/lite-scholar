@@ -343,7 +343,7 @@ func (p cachePlan) hit(t Template, now time.Time) Response {
 		Fingerprint: library.Digest(t), Loss: t.Loss, Cache: "fresh" + p.age(now), Page: t.Query.Page + 1,
 		Started: when, Finished: when, From: t.Query.From, To: t.Query.To, Status: p.view.Status,
 		Validator: library.Hash([]byte(p.validator)), Observed: len(p.view.Items), Total: p.view.Total, Checkpoint: "unchanged"}
-	return Response{Coverage: c, Page: p.view}
+	return Response{Coverage: c, Page: p.view, CacheCapture: p.stored.UTC().Format(time.RFC3339Nano)}
 }
 
 func (c *MetadataCache) RemoveOwner(owner string) {
@@ -426,6 +426,7 @@ func cachedWork(w *OpenWork) *OpenWork {
 		return nil
 	}
 	x := &OpenWork{RawID: w.RawID, RawDate: w.RawDate, Precision: w.Precision, Year: w.Year, Kind: w.Kind, PMID: w.PMID, PMCID: w.PMCID,
+		RawPMID: w.RawPMID, RawPMCID: w.RawPMCID, AlternateTitle: w.AlternateTitle, AlternateDOI: w.AlternateDOI,
 		PDF: w.PDF, TEI: w.TEI, Searchable: w.Searchable, Retracted: w.Retracted, Pulled: w.Pulled, AbstractIndex: w.AbstractIndex,
 		Primary: cachedLocation(w.Primary), Best: cachedLocation(w.Best), LocationCount: w.LocationCount, Authors: w.Authors}
 	for _, loc := range w.Locations {
