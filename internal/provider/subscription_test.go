@@ -211,3 +211,26 @@ func TestLateIndexAndTies(t *testing.T) {
 	}
 	t.Log("One late deposit, 48-hour overlap, all three high-water identifiers saved")
 }
+
+func TestChangedPolicyNeedsAnotherReview(t *testing.T) {
+	st, l, c, v := scheduledExample(t)
+	policyBefore := registry
+	t.Cleanup(func() { registry = policyBefore })
+	registry = strings.Replace(registry, "No abstracts or Plus", "Changed terms", 1)
+	if v.Policy == "" || v.Policy == ScopeDigest(v.Allowed, c.t) {
+		t.Fatal("changed policy went unnoticed")
+	}
+	initial, _ := l.Status()
+	if _, e := Step(t.Context(), st, l, v.ID, "one", time.Time{}, nil, c.advance); e == nil {
+		t.Fatal("silently reused grant")
+	}
+	after, _ := l.Status()
+	reloaded, e := st.Subscription(v.ID, "one")
+	if e != nil || initial.Used != after.Used || reloaded.Next != v.Next || reloaded.Flight != "" {
+		t.Fatal("shifted counters", e)
+	}
+	registry = policyBefore
+	if _, e = Step(t.Context(), st, l, v.ID, "one", time.Time{}, nil, c.advance); e != nil {
+		t.Fatal("same policy", e)
+	}
+}

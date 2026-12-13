@@ -104,3 +104,18 @@ func nextDelay(h http.Header, now time.Time) time.Time {
 	}
 	return time.Time{}
 }
+
+// ScopeDigest binds saved consent to a specific ordered set of operation
+// profiles. An editorial, rights, mapper, cost or availability change calls
+// for a new preview. The installation still rechecks every dispatch.
+func ScopeDigest(sources []string, at time.Time) string {
+	parts := []string{Version}
+	for _, id := range sources {
+		d, e := Describe(id, at)
+		if e != nil {
+			return ""
+		}
+		parts = append(parts, id, d.Fingerprint)
+	}
+	return library.Digest(parts)
+}

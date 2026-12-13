@@ -14,6 +14,7 @@ type Subscription struct {
 	Owner      string    `json:"owner,omitempty"`
 	Library    string    `json:"library,omitempty"`
 	Lineage    string    `json:"lineage,omitempty"`
+	Policy     string    `json:"source_policy,omitempty"`
 	SourceRun  string    `json:"source_run,omitempty"`
 	Last       string    `json:"last,omitempty"`
 	Period     string    `json:"period,omitempty"`

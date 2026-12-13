@@ -207,7 +207,11 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	if e != nil {
 		return errResult(e)
 	}
-	digest := library.Digest([]any{p.Library, p.Actor, in.Scenario, plan})
+	scope := provider.ScopeDigest(in.Scenario.Sources, s.Store.Now())
+	if scope == "" {
+		return errResult(library.Denied)
+	}
+	digest := library.Digest([]any{p.Library, p.Actor, in.Scenario, plan, scope})
 	if in.Confirm == "" {
 		p.plan = digest
 		p.planTTL = s.Store.Now().Add(5 * time.Minute)
@@ -219,7 +223,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	p.plan = ""
 	var q library.Question
 	sc := in.Scenario
-	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
+	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"source_policy": scope, "basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
 	sim.Variants = []library.Variant{{Language: "en", Query: sim.Query}}
 	if sc.Bilingual {
 		sim.Variants = append(sim.Variants, library.Variant{Language: "tr", Query: "gölgeleme yaprak sıcaklığı"})
@@ -233,7 +237,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 		if e != nil {
 			return errResult(e)
 		}
-		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] {
+		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] {
 			if sc.Resume {
 				return errResult(library.Conflict)
 			}

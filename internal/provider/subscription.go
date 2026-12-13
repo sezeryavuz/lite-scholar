@@ -59,7 +59,7 @@ func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor st
 		validUntil, err := time.Parse(time.DateOnly, p.Expires)
 		reason := ""
 		switch {
-		case !ok || err != nil || !v.Expires.Before(validUntil) || p.Retention == "blocked":
+		case !ok || err != nil || !v.Expires.Before(validUntil) || !now.Before(validUntil) || p.Retention == "blocked":
 			reason = "profile expired or blocked"
 		case state.Operator.Routes[source].Disabled || state.Preferences[source].Disabled:
 			reason = "switched off"
@@ -74,9 +74,13 @@ func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor st
 			v.Excluded = append(v.Excluded, source+" · "+reason)
 			continue
 		}
+		if validUntil.Before(v.ValidUntil) {
+			v.ValidUntil = validUntil
+		}
 		v.Allowed = append(v.Allowed, source)
 	}
-	if len(v.Allowed) == 0 {
+	v.Policy = ScopeDigest(v.Allowed, now)
+	if len(v.Allowed) == 0 || v.Policy == "" {
 		return out, library.Denied
 	}
 	sc := scheduleScenario(v, q)
@@ -96,7 +100,7 @@ func Step(ctx context.Context, st *library.Store, l *policy.Ledger, id, actor st
 		return empty, err
 	}
 	r, err := st.Run(v.Last)
-	if err != nil || v.Lineage != r.Lineage || r.Mode != "simulation" {
+	if err != nil || v.Lineage != r.Lineage || r.Mode != "simulation" || v.Policy == "" || v.Policy != ScopeDigest(v.Allowed, st.Now()) {
 		return empty, library.Denied
 	}
 	q, err := st.Question(r.Question)
@@ -130,6 +134,6 @@ func Step(ctx context.Context, st *library.Store, l *policy.Ledger, id, actor st
 	sc.tick = &tick
 	sc.AttemptLimit = n
 	sc.excluded = v.Excluded
-	sc.allowed = func() bool { return st.Authorized(v, tick) }
+	sc.allowed = func() bool { return st.Authorized(v, tick) && v.Policy == ScopeDigest(v.Allowed, st.Now()) }
 	return sc.Discover(ctx, st, l, q, st.Now, sleep)
 }
