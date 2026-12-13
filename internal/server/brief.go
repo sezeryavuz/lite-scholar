@@ -47,5 +47,9 @@ func (s *Server) brief(w http.ResponseWriter, r *http.Request, p *Principal, id 
 		return
 	}
 	w.Header().Set("ETag", tag)
+	if r.Header.Get("If-None-Match") == tag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
 	send(w, 200, v)
 }

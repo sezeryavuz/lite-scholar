@@ -209,6 +209,9 @@ func describeOperation(op operation) M {
 		}
 		responses[code] = M{"description": op.Summary, "content": M{media: M{"schema": result}}}
 	}
+	if op.Name == "events" {
+		responses["200"].(M)["headers"] = M{"X-Review-Revision": M{"description": "Current event revision for optimistic review writes.", "schema": M{"type": "integer", "minimum": 0}}}
+	}
 	if op.Name == "hits" {
 		responses["503"] = M{"description": "No origin succeeded or the request could not be served.", "content": M{"application/json": M{"schema": M{"anyOf": []M{schema("Run"), schema("failure")}}}}}
 	}

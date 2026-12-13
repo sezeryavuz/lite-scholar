@@ -240,6 +240,9 @@ func (s *Store) Record(v Event) (Event, error) {
 		if e != nil {
 			return v, e
 		}
+		if v.Kind == "decision" && v.Rule != string(JSON(r.Revision)) {
+			return v, Conflict
+		}
 		ok := v.Edition == ""
 		for _, h := range r.Hits {
 			if h.Edition == v.Edition {
@@ -252,7 +255,7 @@ func (s *Store) Record(v Event) (Event, error) {
 	}
 	if v.Prior != "" {
 		old, e := s.Event(v.Prior)
-		if e != nil || old.Kind != v.Kind || old.Edition != v.Edition || old.Run != v.Run || old.Reviewer != v.Reviewer || old.Blind != v.Blind {
+		if e != nil || old.Kind != v.Kind || old.Edition != v.Edition || old.Run != v.Run || old.Reviewer != v.Reviewer || old.Blind != v.Blind || old.Stage != v.Stage || old.Rule != v.Rule {
 			return v, Conflict
 		}
 	}
@@ -303,7 +306,12 @@ func (s *Store) Record(v Event) (Event, error) {
 		if one(v.Stance, "supports", "challenges", "mixed") && (len(v.Evidence) == 0 || v.Edition == "" || m.Lane() != "research" && m.Lane() != "data") {
 			return v, Invalid
 		}
+		seen := map[string]bool{}
 		for _, ref := range v.Evidence {
+			if seen[ref] {
+				return v, Conflict
+			}
+			seen[ref] = true
 			ev, er := s.Event(ref)
 			if er != nil || ev.Kind != "evidence" || v.Run != "" && ev.Run != v.Run || v.Edition != "" && ev.Edition != v.Edition {
 				return v, Conflict
@@ -364,6 +372,34 @@ func (s *Store) Record(v Event) (Event, error) {
 		return v, e
 	}
 	defer tx.Rollback()
+	// A revision has at most one successor. A corrected quotation never
+	// replaces the original target of an earlier interpretation.
+	for _, ref := range append([]string{v.Prior}, v.Evidence...) {
+		if ref == "" {
+			continue
+		}
+		var replaced bool
+		if e = tx.QueryRow("select exists(select 1 from event where json_extract(cast(content as text),'$.prior')=?)", ref).Scan(&replaced); e != nil {
+			return v, e
+		}
+		if replaced {
+			return v, Conflict
+		}
+	}
+	if v.Kind == "decision" && !v.Blind && v.Run != "" {
+		var current string
+		e = tx.QueryRow(`select coalesce((select id from event where kind='decision' and edition=?
+ and json_extract(cast(content as text),'$.run')=?
+ and json_extract(cast(content as text),'$.reviewer')=?
+ and json_extract(cast(content as text),'$.stage')=?
+ and coalesce(json_extract(cast(content as text),'$.blind'),0)=0 order by seq desc limit 1),'')`, v.Edition, v.Run, v.Reviewer, v.Stage).Scan(&current)
+		if e != nil {
+			return v, e
+		}
+		if current != v.Prior {
+			return v, Conflict
+		}
+	}
 	if _, e = tx.Exec("insert into event(id,kind,edition,content) values(?,?,?,?)", v.ID, v.Kind, v.Edition, JSON(v)); e != nil {
 		return v, Conflict
 	}

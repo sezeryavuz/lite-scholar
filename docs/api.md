@@ -48,6 +48,24 @@ range and original and superseded hashes. It never prints the login or tokens.
    settings or schedule anything. [Lab roles](screening.md) require a separate
    launch option and explicit grants.
 
+## Correct a review without losing history
+
+Read the visible history at `GET /v1/runs/{id}/reviews` and keep its
+`X-Review-Revision` response header. It tracks the event history, separately
+from the snapshot's screening rule revision. Use the quoted decimal value in
+`If-Match` for review writes. The browser does this on decisions, notices,
+evidence, relationships and claims. On 412, preserve the draft, reload the
+review and compare changes before creating a new action. Retry an ambiguous
+request with its original key and payload.
+
+Supply the exact active event ID in `prior` for an edit. A decision must match
+the snapshot rule and its own stage. A title decision cannot replace a
+full-text decision. Concurrent edits of the same event have one successor.
+A changed quotation leaves the original interpretation linked to its old
+target. Its verification is suspended in the current findings. Reinspect the
+new quotation and explicitly revise the claim to use it. Historical readings
+of `/findings?revision=…` keep the earlier citation, subject to current access.
+
 ## Inspect a local cited summary
 
 The local `--briefs` switch defaults off. A personal owner browser session reads `GET /v1/owner/brief/{run}?revision={current}` when `session.briefs` is true. Bearer clients, other roles and hosted libraries cannot use it. Recheck with the quoted ETag in `If-Match`. A stale revision returns 409 and a changed fingerprint returns 412. Discard the old contents on failure. The digest covers the canonical response with `digest` omitted. It provides no signature.

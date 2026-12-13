@@ -161,7 +161,11 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				fail(w, 403, "scope")
 				return
 			}
-			v, e = st.Events(id, st.Revision())
+			revision := st.Revision()
+			v, e = st.Events(id, revision)
+			if e == nil {
+				w.Header().Set("X-Review-Revision", strconv.Itoa(revision))
+			}
 		case "hits", "":
 			limit := 25
 			if q.Has("limit") {

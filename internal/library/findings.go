@@ -186,7 +186,7 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 	out.StudyCount = len(roots)
 	evidence := map[string]Event{}
 	for _, ev := range events {
-		if ev.Kind == "evidence" {
+		if ev.Kind == "evidence" && !prior[ev.ID] {
 			evidence[ev.ID] = ev
 		}
 	}
@@ -204,7 +204,7 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 		}
 		for _, id := range ev.Evidence {
 			v := evidence[id]
-			if v.ID != "" && v.Edition == ev.Edition && v.Confirm {
+			if v.ID != "" && v.Edition == ev.Edition && v.Confirm && v.Run == ev.Run {
 				f.Verified = append(f.Verified, id)
 			}
 		}

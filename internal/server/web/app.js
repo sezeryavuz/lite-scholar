@@ -42,6 +42,11 @@ function resetReading(){
 }
 async function request(path,body,method,signal,expected) {
   const headers={'X-CSRF':csrf}
+  const reviewWrite=body!==undefined&&['decisions','evidence','claims','relations','notices'].includes(path)
+  if(reviewWrite){
+    if(!Number.isSafeInteger(events.revision))throw Error('Missing review revision. Reopen the snapshot.')
+    headers['If-Match']='"'+events.revision+'"'
+  }
   if(expected)headers['If-Match']='"'+expected+'"'
   if (body!==undefined) {
     headers['Idempotency-Key']=crypto.randomUUID()
@@ -52,11 +57,29 @@ async function request(path,body,method,signal,expected) {
     const v=await r.json()
     const retry=r.headers.get('Retry-After')
     if(r.status===429&&v.error?.code==='rate'&&retry)throw Error('Local session limit reached. Retry in '+retry+' seconds.')
+    if(reviewWrite&&r.status===412){
+      const target=$('modal').open?$('panel'):$('reader')
+      if(!target.querySelector('.reopen-review')){
+        const refresh=button('Discard draft and reload review',async()=>{
+          $('modal').close()
+          await openRun(run.id)
+        })
+        refresh.className='reopen-review'
+        target.append(refresh)
+      }
+      throw Error('Another review was saved. Copy any unsaved work before reloading. Check current rights, notices and decisions.')
+    }
     const problem=Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
     problem.status=r.status
     throw problem
   }
-  return r.json()
+  const value=await r.json()
+  if(path.endsWith('/reviews')){
+    const revision=r.headers.get('X-Review-Revision')
+    if(!Array.isArray(value)||!revision||!/^\d+$/.test(revision))throw Error('The review history has no revision. Check the server version.')
+    Object.defineProperty(value,'revision',{value:Number(revision)})
+  }
+  return value
 }
 function eraseInputs(root) {
   for(const input of root.querySelectorAll('input[type="password"]'))input.value=''
@@ -395,9 +418,15 @@ function showOriginalLists(){
 function decision(h) {
   const stage=field('Stage',['title','full text']),choice=field('Decision',['uncertain','include','exclude','awaiting text'])
   const reason=field('Reason',['','wrong setting','wrong outcome','simulation only','other']),note=field('Details','textarea')
-  const prior=events.filter(v=>v.kind==='decision'&&v.reviewer==='owner'&&v.run===run.id&&v.edition===h.edition).at(-1)
-  panel('Screening',el('h2',h.title),stage.label,choice.label,reason.label,note.label,button('Save decision',async()=>{
-    await request('decisions',{run:run.id,edition:h.edition,stage:stage.value,action:choice.value,reason:reason.value,note:note.value,rule:String(question.revision),prior:prior?.id})
+  const previous=()=>events.filter(v=>v.kind==='decision'&&v.reviewer==='owner'&&v.run===run.id&&v.edition===h.edition&&v.stage===stage.value).at(-1)
+  const current=el('p')
+  stage.input.onchange=()=>{
+    const prior=previous()
+    current.textContent=prior?'Current '+stage.value+' decision · '+[prior.action,prior.reason,prior.note].filter(Boolean).join(' · '):'No decision yet for this stage.'
+  }
+  stage.input.onchange()
+  panel('Screening',el('h2',h.title),stage.label,current,choice.label,reason.label,note.label,button('Save decision',async()=>{
+    await request('decisions',{run:run.id,edition:h.edition,stage:stage.value,action:choice.value,reason:reason.value,note:note.value,rule:String(run.revision),prior:previous()?.id})
     await edited(h)
   },true))
 }
@@ -413,7 +442,7 @@ function claim(h,related){
   const stance=field('Stance',['unresolved','supports','challenges','mixed','unsupported','abstract only','discussion'])
   const form=field('Writing mode',['interpretation','paraphrase'])
   const words=field('Your interpretation','textarea'),reason=field('Rationale and limitations','textarea')
-  const ref=field('Verified evidence',['',...related.filter(v=>v.kind==='evidence').map(v=>v.id)])
+  const ref=field('Verified evidence',['',...related.filter(v=>v.kind==='evidence'&&v.run===run.id).map(v=>v.id)])
   panel('Finding',el('h2',h.title),form.label,words.label,stance.label,ref.label,reason.label,button('Save interpretation',async()=>{
     await request('claims',{run:run.id,edition:h.edition,form:form.value,stance:stance.value,claim:words.value,reason:reason.value,evidence:ref.value?[ref.value]:[]})
     await edited(h)
@@ -431,8 +460,9 @@ function closeQueue(){
 function renderQueue(){
   const view=$('queue')
   const history=new Map()
+  const superseded=new Set(events.map(v=>v.prior).filter(Boolean))
   for(const v of events) {
-    if(v.blind||!v.edition||!['claim','decision'].includes(v.kind))continue
+    if(superseded.has(v.id)||v.blind||!v.edition||!['claim','decision'].includes(v.kind))continue
     if(!history.has(v.edition))history.set(v.edition,[])
     history.get(v.edition).push(v)
   }
@@ -1193,7 +1223,15 @@ async function showBrief(revision,expected) {
   back.focus({preventScroll:true})
 }
 async function findings(){
+  const token=navigation
   const report=await request('runs/'+run.id+'/findings')
+  if(token!==navigation)return
+  if(events.revision!==report.revision){
+    const current=await request('runs/'+run.id+'/reviews')
+    if(token!==navigation)return
+    if(current.revision!==report.revision)throw Error('Review changed. Please reopen Findings.')
+    events=current
+  }
   panel('Findings',el('h2','What does the evidence say?'),
     el('p',quantity(report.linked_study_units,'linked study unit')+' · '+quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
     el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
@@ -1208,6 +1246,7 @@ async function findings(){
       const meta=el('dl')
       for(const [key,value] of [['Topic match',h.why],['Source',h.source+' · '+h.lane],['Date',h.date||'undated'],['Review',[f.method,f.warning].join(' · ')],['Popularity','No count recorded']])meta.append(el('dt',key),el('dd',value))
       article.append(meta)
+      if((v.evidence?.length||0)!==(f.verified?.length||0))article.append(el('p','Citation revised or unavailable. Inspect the evidence history before using this statement.','warning'))
       for (const id of f.verified||[]){
         const ev=events.find(e=>e.id===id)
         if(!ev)continue

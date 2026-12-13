@@ -62,6 +62,17 @@ func TestLocalBriefScope(t *testing.T) {
 		t.Fatal("unstable material")
 	}
 	call(full, "\"incorrect\"", 412)
+	cached := func(want int) {
+		req := httptest.NewRequest("GET", origin+"/v1/"+full, nil)
+		req.Header.Set("If-None-Match", tag)
+		req.AddCookie(owner.cookie)
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, req)
+		if w.Code != want || want == 304 && w.Body.Len() != 0 {
+			t.Fatal("conditional response", w.Code)
+		}
+	}
+	cached(304)
 	st, e := app.Ledger.Status()
 	if e != nil || st.Used.Attempts != 0 || app.Store.Revision() != 15 {
 		t.Fatal("unexpected side effect")
@@ -70,6 +81,7 @@ func TestLocalBriefScope(t *testing.T) {
 		t.Fatal(e)
 	}
 	call(full, tag, 409)
+	cached(409)
 	call(route+"?revision=16", tag, 412)
 	after := call(route+"?revision=16", "", 200)
 	if !bytes.Contains(after.Body.Bytes(), []byte("insufficient evidence")) || bytes.Contains(after.Body.Bytes(), []byte("plot A")) {
