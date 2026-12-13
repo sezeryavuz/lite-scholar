@@ -44,4 +44,4 @@ const exampleJATS = `<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
 <p>Shade reduced noon canopy temperature by <bold>2 C</bold> in plot A.</p>
 </sec></body></article></metadata></record></GetRecord></OAI-PMH>`
 
-const pmcJATSHash = "05743c2a802d58b87a02c45e6af8e4c8c7685f0f504754b0d01b4280f2b101a7"
+const pmcJATSHash = "a4cbe2c1da006099dfd10ef561f5b0e9c5176b0430759ad0a035dcc67556fa0d"

@@ -133,6 +133,9 @@ func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
 		}
 	}
 	sc.kept = preservedPages(previous.Sources, s.Now(), sc.Action == "continue")
+	if sc.Action == "" {
+		recheckPendingCopies(plan, sc.kept)
+	}
 	return sc, nil
 }
 

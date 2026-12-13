@@ -169,9 +169,6 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 			prev.Reason = "preserved from " + sc.Base
 		}
 		prev.Receipts = nil
-		if id == "pmc_id" || id == "pmc_cloud" {
-			x.checked[id] = true
-		}
 		return prev
 	}
 	stop := func(reason string) library.Coverage { return library.Coverage{Status: "denied", Reason: reason} }
@@ -203,13 +200,20 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 		if id == "pmc_cloud" && (!x.checked["pmc_cloud"] || !document.Available()) {
 			return stop("location rights or isolated reader missing")
 		}
-		if old, ok := x.originals[id]; ok && !sc.ChangedPDF {
-			if _, err := x.store.Read(old.ID, true); err != nil {
+		a.expectedHash = pmcFileApproval(t, sc.ChangedPDF)
+		if !a.allowsFile(t) {
+			return stop("file outside approved selection")
+		}
+		x.expectedHash = a.expectedHash
+		defer func() { x.expectedHash = "" }()
+		if old, ok := x.originals[id]; ok && old.Original == a.expectedHash {
+			r, err := x.storedPMC(t, old, a.expectedHash)
+			if err != nil {
 				return stop("stored digest failed")
 			}
 			route := routeFor(id)
 			x.lists[route] = append(x.lists[route], library.HitFor(old, "authorized stored file", "", now()))
-			x.run.Observations = append(x.run.Observations, observation(t, old, Record{ID: old.Native, Version: old.Version, Type: old.Kind, Title: old.Title}, 0, now()))
+			x.run.Observations = append(x.run.Observations, observation(t, old, r, 0, now()))
 			return library.Coverage{Status: "ok", Reason: "authorized matching digest, no download", Observed: 1}
 		}
 		release, e := x.store.Reserve(library.Growth{Staging: 25 * library.MiB, Saved: 49 * library.MiB, Journal: 32 * library.MiB, Scratch: 128 * library.MiB})
@@ -223,6 +227,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	}
 	reply := b.Call(ctx, a, t)
 	c := reply.Coverage
+	if id == "pmc_id" || id == "pmc_cloud" && t.Query.Op == "locate" {
+		return x.archiveReceipt(t, reply, sc.ChangedPDF)
+	}
 	if id == "hn_official" && t.Query.Op == "item" {
 		c.Selection = []string{t.Query.ID}
 		x.hnOutage(&c, t)
@@ -257,7 +264,7 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 		}
 	}
 	if c.Status == "ok" || c.Status == "empty" || c.Status == "partial" || c.Status == "truncated" {
-		if err := x.keep(t, reply); err != nil {
+		if err := x.keepContext(ctx, t, reply); err != nil {
 			c.Status, c.Reason = "partial", "local import, rights or reader failure"
 			if err == library.Capacity {
 				c.Reason = "capacity or observation cap"

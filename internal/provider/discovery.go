@@ -113,7 +113,8 @@ func (sc Scenario) Preview() ([]Template, error) {
 			if !sc.Copy {
 				return nil, library.Denied
 			}
-			q = Query{Provider: id, Op: "jats", ID: "PMC100.2"}
+			// File grants follow all identifier and metadata checks.
+			continue
 		case "pmc_cloud":
 			q = Query{Provider: id, Op: "locate", ID: "PMC100.2"}
 		case "arxiv":
@@ -202,6 +203,9 @@ func (sc Scenario) Preview() ([]Template, error) {
 			out = append(out, tr)
 		}
 	}
+	if sc.Copy {
+		out = append(out, mustTemplate(Query{Provider: "pmc", Op: "jats", ID: pmcObjectKey}))
+	}
 	if sc.CloudCopy {
 		out = append(out, mustTemplate(Query{Provider: "pmc_cloud", Op: "pdf", ID: "PMC100.2"}))
 	}
@@ -231,7 +235,12 @@ func mustTemplate(q Query) Template {
 	}
 	return t
 }
-func grant(t Template, g Grant) Grant { g.Plan = library.Digest(t); g.File = t.File; return g }
+func grant(t Template, g Grant) Grant {
+	g.Plan = library.Digest(t)
+	g.File = t.File
+	g.expectedHash = pmcFileApproval(t, false)
+	return g
+}
 func routeFor(id string) string {
 	switch id {
 	case "hn_official":
@@ -243,6 +252,8 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
+	cloud          Record
+	expectedHash   string
 	pendingNotices map[string]map[string][]library.DepositChange
 	hnRemoved      []string
 	hnLast         map[string]library.Observation
@@ -290,6 +301,9 @@ func (x *simulationState) restore(previous library.Run, prior map[string]library
 	}
 }
 func (x *simulationState) keep(t Template, reply Response) error {
+	return x.keepContext(context.Background(), t, reply)
+}
+func (x *simulationState) keepContext(ctx context.Context, t Template, reply Response) error {
 	q, id := t.Query, t.Query.Provider
 	if id == "oai_demo" && instituteControl(q.Op) {
 		return nil
@@ -307,27 +321,32 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	if q.Op == "resolve" && id == "openalex" && q.ID == "W100" {
 		return nil
 	}
-	if id == "pmc_id" && len(reply.Page.Items) == 1 {
-		x.checked["pmc_id"] = reply.Page.Items[0].Version == "PMC100.2" && !reply.Page.Items[0].Manuscript
-		return nil
-	}
-	if id == "pmc_cloud" && q.Op == "locate" {
-		if len(reply.Page.Items) == 1 {
-			m := reply.Page.Items[0]
-			x.checked["pmc_cloud"] = m.License == "CC0" && !m.Manuscript && m.ID+"."+m.Version == q.ID
-		}
-		return nil
+	if id == "pmc_id" || id == "pmc_cloud" && q.Op == "locate" {
+		return library.Denied
 	}
 	if q.Op == "notices" {
 		return x.checkNotices(t, reply.Page.Items)
 	}
-	if q.Op == "pdf" && len(reply.Original) > 0 {
-		d, e := document.Read(context.Background(), document.Binary(), reply.Original, 0)
+	if t.File && (ctx.Err() != nil || x.expectedHash == "" || library.Hash(reply.Original) != x.expectedHash) {
+		return library.Denied
+	}
+	if q.Op == "jats" {
+		if len(reply.Page.Items) != 1 || !approvedPMCArticle(reply.Page.Items[0]) || x.expectedHash != pmcJATSHash {
+			return library.Denied
+		}
+	}
+	if q.Op == "pdf" {
+		if !x.checked["pmc_cloud"] || !approvedPMCLocation(x.cloud, x.expectedHash == pmcChangedHash) {
+			return library.Denied
+		}
+		d, e := document.Read(ctx, document.Binary(), reply.Original, 0)
 		if e != nil {
 			return e
 		}
 		reply.Page.Text = d.Text
-		reply.Page.Items = []Record{{ID: "PMC100", Version: "2", Title: "Shade and canopy temperature in plot A", License: "CC0", Language: "en", Type: "article"}}
+		copy := x.cloud
+		copy.Language = "en"
+		reply.Page.Items = []Record{copy}
 	}
 	var batch []library.Input
 	var items []Record
@@ -370,6 +389,12 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			continue
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if item.Archive != nil {
+			meta.Note = "Synthetic archive copy · verify this edition independently"
+			if q.Op == "jats" {
+				meta.Basis = "publication"
+			}
+		}
 		if item.Work != nil || item.Crossref != nil {
 			keepWork(&meta, item)
 		}
@@ -461,6 +486,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		}
 		return nil
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	saved, e := x.store.Import(batch)
 	if e != nil {
 		return e
@@ -547,6 +575,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if item.Archive != nil {
+		archiveFields(&o, t, m, item)
+	}
 	if item.Work != nil || item.Crossref != nil {
 		workFields(&o, q, item)
 	}
@@ -671,6 +702,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 					a.Raw = item.Citation.Languages[0]
 				}
 			}
+		}
+		if item.Archive != nil {
+			archiveAssertion(&a, k, q, item)
 		}
 		if item.Work != nil || item.Crossref != nil {
 			workAssertion(&a, k, q, item, i)

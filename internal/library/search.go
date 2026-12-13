@@ -65,7 +65,24 @@ type CatalogHeader struct {
 	Deleted    bool   `json:"deleted"`
 }
 
+// PMCCheck records bibliographic facts from a synthetic version or
+// location check. It is evidence of an observation, never a grant.
+type PMCCheck struct {
+	PMCID      string `json:"pmcid"`
+	PMID       string `json:"pmid,omitempty"`
+	DOI        string `json:"doi,omitempty"`
+	MID        string `json:"manuscript_id,omitempty"`
+	Manuscript bool   `json:"manuscript"`
+	Current    string `json:"current,omitempty"`
+	License    string `json:"license,omitempty"`
+	Retracted  bool   `json:"retracted,omitempty"`
+	Historical bool   `json:"historical_ocr,omitempty"`
+	Permit     string `json:"scope"`
+	Expected   string `json:"expected_sha256,omitempty"`
+}
+
 type Coverage struct {
+	PMC            *PMCCheck       `json:"pmc_check,omitempty"`
 	CatalogRecords []CatalogHeader `json:"catalog_records,omitempty"`
 	Feed           *FeedStamp      `json:"feed_stamp,omitempty"`
 	FeedKeys       []string        `json:"feed_key_hashes,omitempty"`

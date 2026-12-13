@@ -15,6 +15,7 @@ import (
 )
 
 type Grant struct {
+	expectedHash                                   string
 	feed                                           library.FeedStamp
 	releaseModified                                time.Time
 	Rights, Freshness                              string
@@ -84,7 +85,7 @@ func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
 		return fail
 	}
 	canonical, e := Translate(t.Query)
-	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || g.Probe && g.File || g.ReviewedContact && t.Query.Provider != "crossref_polite" || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
+	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || !g.allowsFile(t) || g.Probe && g.File || g.ReviewedContact && t.Query.Provider != "crossref_polite" || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
 		return fail
 	}
 	v := b.request(ctx, g, t, fail)
@@ -332,7 +333,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				x.Status = "invalid"
 				c.Reason = "decoded or wire limit"
 			default:
-				p, err := Parse(t, data)
+				p, err := g.parseVerified(t, data)
 				if err != nil {
 					x.Status = "invalid"
 					c.Reason = "schema or rights"
