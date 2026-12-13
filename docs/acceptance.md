@@ -231,3 +231,12 @@ release.
 | Request window | be65b35 | passed | Independent catalog and dataset studies passed in separate temporary libraries. The 241st call in one minute remains blocked |
 | API schemas | 8358686 | failed | 27 generic operation responses and a rejected null scope list on an owner session |
 | API schemas | 35a6ee4 | passed | [Handler checks](../internal/server/response_models_test.go) for 65 responses and four negative controls, three race runs, 64 paths and 150 components validated with openapi-spec-validator 0.8.5 and jsonschema 4.26.0. Draft 2020-12 validation also passed on all 65 responses |
+| Integrated checks | ba090e5 | passed | 16 local groups. [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49158507759) and [draft](https://github.com/sezeryavuz/lite-scholar/actions/runs/49158511539) each passed all four jobs |
+| Graph product selection | ba090e5 | failed | Accepted four out-of-scope inputs and lacked an explicit projection and year selector |
+| Graph product selection | 29514c4 | passed | [Product tests](../internal/provider/openaire_test.go) for 15 invalid requests, 18 inconsistent responses, record 51, independent copy dates and a delayed DOI lookup. Preview and recheck at 320 px. Samples retain no daily coverage watermark |
+| Project scope | 29514c4 | failed | Accepted six unrelated project selectors |
+| Project scope | 5c98825 | passed | [Request and response tests](../internal/provider/project_test.go) including 28 conflicting responses. Shared matrix exercised 50 operations and 600 failures |
+| Project recovery | 5c98825 | failed | Interrupted refresh resumed as an initial sample |
+| Project recovery | b40a401 | passed | [Initial, refresh and unknown phase recovery](../internal/provider/project_refresh_test.go) in three runs under the race detector |
+| Release and issue history | bab387e | passed | [Release and activity tests](../internal/provider/project_recheck_test.go) exercised six charged starts, a validated 304, tag movement, an overlapping activity window, withdrawn access and zero transfers. Three race runs. [Narrow layout](../scripts/project.cjs) exposed the one pending tag lookup |
+| Graph and project live eligibility | bab387e | blocked | Terms, field permissions, operational compatibility, anonymous quota sharing and independent review |
