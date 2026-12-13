@@ -12,6 +12,12 @@ import (
 )
 
 func schema(name string) M {
+	if target, ok := strings.CutSuffix(name, "?"); ok {
+		return M{"anyOf": []M{schema(target), {"type": "null"}}}
+	}
+	if value, ok := strings.CutPrefix(name, "map:"); ok {
+		return M{"type": "object", "additionalProperties": schema(value)}
+	}
 	if strings.HasSuffix(name, "[]") {
 		return M{"type": "array", "items": schema(strings.TrimSuffix(name, "[]"))}
 	}
@@ -75,6 +81,9 @@ func describe(t reflect.Type, models M) M {
 		return M{"type": "object", "additionalProperties": describe(t.Elem(), models)}
 	case reflect.Struct:
 		name := t.Name()
+		if t == reflect.TypeFor[provider.Profile]() {
+			name = "SourceProfile"
+		}
 		if models[name] != nil {
 			return schema(name)
 		}
@@ -85,14 +94,29 @@ func describe(t reflect.Type, models M) M {
 			if !f.IsExported() {
 				continue
 			}
-			key, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			key, options, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if f.Anonymous && key == "" && f.Type.Kind() == reflect.Struct {
+				// encoding/json promotes fields of untagged embedded structs.
+				describe(f.Type, models)
+				for k, v := range models[f.Type.Name()].(M)["properties"].(M) {
+					props[k] = v
+				}
+				continue
+			}
 			if key == "-" {
 				continue
 			}
 			if key == "" {
 				key = f.Name
 			}
-			props[key] = describe(f.Type, models)
+			field := describe(f.Type, models)
+			switch f.Type.Kind() {
+			case reflect.Map, reflect.Slice, reflect.Pointer:
+				if !strings.Contains(options, "omitempty") && len(field) > 0 {
+					field = M{"anyOf": []M{field, {"type": "null"}}}
+				}
+			}
+			props[key] = field
 		}
 		return schema(name)
 	default:
@@ -105,7 +129,7 @@ func models() M {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
-		"session":     "library=string csrf?=string briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]",
+		"session":     "library=string csrf?=string briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
 		"client":      "run=string role?=string passages?=boolean alias?=string",
 		"clientGrant": "token=string actor=string expires=string scopes=string[] role=string run=string",
 		"binding":     "provider=string operation=string value?=string handle?=string confirm?=string",
@@ -114,27 +138,38 @@ func models() M {
 		"local": "mode?=string revision?=integer plan?=string base?=string",
 		"job":   "job?=string state=string run?=string status_url?=string",
 		"empty": "", "literal": "literal=string fold_layout?=boolean", "bounds": "start=integer end=integer",
-		"alertPage": "items=Alert[] next_cursor?=string",
-		"notices":   "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
+		"expiredArtifact": "id=string state=string",
+		"alertPage":       "items=Alert[] next_cursor?=string",
+		"notices":         "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
 		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",
 		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
 		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[]", "imported": "edition=string count=integer",
 		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
-		"streamPreview": "digest=string hashes=object omissions?=any request=Export saved=boolean",
-		"exportPreview": "id=string digest=string hashes=object omissions?=any request=Export",
-		"failure":       "request_id?=string error?=object state?=string",
+		"streamPreview": "digest=string hashes=map:string omissions=string[]? request=Export saved=boolean",
+		"exportPreview": "id=string digest=string hashes=map:string omissions=string[]? request=Export",
+		"errorDetail":   "code=string retryable?=boolean",
+		"failure":       "request_id?=string error=errorDetail",
 		"upload":        "file=string metadata=string",
 	} {
 		definitions[name] = fields(params)
 	}
+	responseModels(definitions)
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
 	definitions["upload"].(M)["properties"] = M{
 		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},
 		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (text, csl, pdf, bibtex or ris), title, version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
 	}
+	// JSON Schema oneOf requires exactly one matching shape. A preview
+	// has no payload and a confirmed bundle always has a manifest.
+	definitions["Bundle"].(M)["required"] = []string{"schema", "request", "payloads", "hashes", "manifest"}
 	definitions["artifact"] = M{"oneOf": []M{schema("exportPreview"), schema("Bundle")}}
-	definitions["page"] = M{"allOf": []M{schema("Run"), fields("total=integer next_cursor?=string")}}
+	page := fields("total=integer next_cursor?=string")
+	for key, prop := range definitions["Run"].(M)["properties"].(M) {
+		page["properties"].(M)[key] = prop
+	}
+	page["required"] = []string{"total", "coverage_complete", "hits"}
+	definitions["page"] = page
 	return definitions
 }
 func parameter(name, where, kind string, required bool) M {
@@ -202,12 +237,15 @@ func describeOperation(op operation) M {
 	responses := M{"default": M{"description": "Denied, invalid or unavailable. Inspect the HTTP status and error code.", "content": M{"application/json": M{"schema": schema("failure")}}}}
 	for _, code := range strings.Fields(op.Status) {
 		media := "application/json"
-		result := schema(op.Output)
+		result := schema(outputFor(op, code))
 		if op.Output == "png" {
 			media = "image/png"
 			result = M{"type": "string", "format": "binary"}
 		}
 		responses[code] = M{"description": op.Summary, "content": M{media: M{"schema": result}}}
+	}
+	if op.Name == "confirmExport" || op.Name == "download" || op.Name == "export" {
+		responses["410"] = M{"description": "An earlier export has expired.", "content": M{"application/json": M{"schema": M{"oneOf": []M{schema("expiredArtifact"), schema("failure")}}}}}
 	}
 	if op.Name == "events" {
 		responses["200"].(M)["headers"] = M{"X-Review-Revision": M{"description": "Current event revision for optimistic review writes.", "schema": M{"type": "integer", "minimum": 0}}}

@@ -6,6 +6,25 @@ Check the version and the required paths before processing data. Unsupported
 versions and operations return 404. This build has no arbitrary network,
 credential read-back or remote retrieval endpoint.
 
+A preview and a confirmation can return different schemas. For simulated
+search, context, citation expansion and scheduling, read the HTTP 200 preview
+first. Use the same request plus its confirmation digest under a fresh
+idempotency key. Read HTTP 201 as a saved run or registration. Source controls
+use HTTP 200 for both steps. A confirmed export has a manifest and payloads.
+Treat an expired artifact as unavailable. Owner session scopes can be null.
+Grant access from the effective operation permissions, never from missing fields.
+
+Run the handler checks after [building from source](../README.md#build-from-source).
+
+```sh
+go test -tags=sqlite_fts5,sqlite_omit_load_extension ./internal/server -run '^Test(OpenAPI|StructuredResponses)$'
+```
+The [response checks](../internal/server/response_models_test.go)
+cover success, denial, previews and confirmed changes. They reject unexpected
+fields in named objects. The schema itself allows additive changes. Keep
+session responses, tokens, transient lookup links and client grants out of
+logs and exported material.
+
 ## Try the disposable consumer
 
 Run `make build`, then `python3 scripts/client.py`. The [script](../scripts/client.py)
