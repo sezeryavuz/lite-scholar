@@ -10,8 +10,11 @@ import (
 )
 
 type Fixture struct {
-	Failures map[string]int
-	Refresh  bool
+	Failures   map[string]int
+	Refresh    bool
+	ChangedPDF bool
+	TwoPages   bool
+	Gap        string
 }
 
 func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -20,7 +23,10 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 	h := http.Header{}
 	path := r.URL.Path
 	host := r.URL.Hostname()
-	if bad := f.Failures[host]; bad > 0 {
+	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued") {
+		code = 429
+		h.Set("Retry-After", "120")
+	} else if bad := f.Failures[host]; bad > 0 {
 		code = bad
 		h.Set("Retry-After", "120")
 	} else {
@@ -39,6 +45,18 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			item := `{"DOI":"10.0000/plot-a","title":["Shade and canopy temperature in plot A"],"published":{"date-parts":[[2025,12,9]]},"language":"en","URL":"https://example.org/article/a"` + notice + `}`
 			if path == "/works" {
 				body = `{"status":"ok","message":{"total-results":2,"items":[` + item + `,{"DOI":"10.0000/plot-b","title":["No noon temperature difference under shade in plot B"],"language":"en","published":{"date-parts":[[2025]]},"URL":"https://example.org/article/b"}]}}`
+				if f.TwoPages {
+					if r.URL.Query().Get("cursor") == "continued" {
+						body = `{"status":"ok","message":{"total-results":51,"items":[{"DOI":"10.0000/plot-c","title":["Canopy shading at noon, late deposit"],"published":{"date-parts":[[2025,12,1]]}}]}}`
+					} else {
+						body = strings.Replace(body, `"total-results":2`, `"total-results":51,"next-cursor":"continued"`, 1)
+						var additional strings.Builder
+						for i := 0; i < 48; i++ {
+							fmt.Fprintf(&additional, `,{"DOI":"10.0000/control-%02d","title":["Shade controls for an indoor simulator %02d"],"published":{"date-parts":[[2025]]},"abstract":"%s"}`, i, i, strings.Repeat("Indoor electronics. ", 95))
+						}
+						body = strings.TrimSuffix(body, "]}}") + additional.String() + "]}}"
+					}
+				}
 			} else {
 				body = `{"status":"ok","message":` + item + "}"
 			}
@@ -50,12 +68,21 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		case "pmc-oa-opendata.s3.amazonaws.com":
 			body = `{"pmcid":"PMC100","version":2,"is_manuscript":false,"license_code":"CC0"}`
+			if strings.HasSuffix(path, ".pdf") {
+				body = string(examplePDF(f.ChangedPDF))
+			}
 		case "hn.algolia.com":
 			item := `{"objectID":"701","title":"Shade canopy field readings","url":"https://example.org/news/1","created_at_i":1796893200}`
 			if r.URL.Query().Get("tags") == "comment" {
 				item = `{"objectID":"702","story_id":701,"created_at_i":1796894100}`
 			}
 			body = `{"page":0,"nbPages":1,"hits":[` + item + "]}"
+			if f.TwoPages {
+				body = strings.Replace(body, `"nbPages":1`, `"nbPages":2`, 1)
+				if r.URL.Query().Get("page") == "1" {
+					body = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(body, `"page":0`, `"page":1`), `"701"`, `"801"`), `"702"`, `"802"`)
+				}
+			}
 		case "hacker-news.firebaseio.com":
 			if strings.Contains(path, "newstories") {
 				body = "[701,703,704,705,706,707,708,709,710,711,712,713,714,715,716]"
@@ -67,14 +94,53 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 					body = fmt.Sprintf(`{"id":%s,"parent":701,"type":"comment","time":1796894100}`, id)
 				}
 			}
-		case "www.nasa.gov", "news.mit.edu", "www.trthaber.com", "www.w3.org":
+		case "www.nasa.gov", "news.mit.edu", "www.trthaber.com", "www.w3.org", "journals.tubitak.gov.tr":
 			lang, title := "en", "Shade trial and noon canopy temperatures"
 			if host == "www.trthaber.com" {
 				lang, title = "tr", "Gölgeleme ve öğle sıcaklığı"
 			}
 			body = fmt.Sprintf(`<rss version="2.0"><channel><language>%s</language><item><guid>n1</guid><title>%s</title><pubDate>Thu, 10 Dec 2026 09:00:00 +0000</pubDate><link>https://example.org/news/%s</link></item></channel></rss>`, lang, title, host)
+		case "export.arxiv.org":
+			body = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/2601.00001v2</id><title>Shade sensor benchmark</title><link href="https://example.org/preprint/2"/><published>2026-01-02T00:00:00Z</published><updated>2026-12-09T12:00:00Z</updated></entry></feed>`
+		case "eutils.ncbi.nlm.nih.gov":
+			body = `{"esearchresult":{"count":"1","idlist":["31001"]}}`
+			if strings.HasSuffix(path, "esummary.fcgi") {
+				body = `{"result":{"31001":{"uid":"31001","title":"Noon heat exposure under shade"}}}`
+			}
+		case "search.trdizin.gov.tr":
+			body = `{"items":[{"id":"61","language":"tr","title":"Gölge altında yaprak sıcaklığı","year":2025,"url":"https://example.org/tr/61"}]}`
+		case "zenodo.org":
+			body = `{"id":321,"doi":"10.0000/plot-dataset","metadata":{"title":"Shade canopy measurements","publication_date":"2026-12-07","access_right":"open","version":"2"}}`
+			if path == "/api/records" {
+				body = `{"hits":{"total":1,"hits":[` + body + `]}}`
+			}
+		case "www.ebi.ac.uk":
+			body = `{"resultList":{"result":[{"id":"31001","title":"Exposure to canopy heat","firstPublicationDate":"2025-08-01"}]}}`
+		case "api.unpaywall.org":
+			body = `{"doi":"10.0000/plot-a","best_oa_location":{"license":"cc-by","url_for_pdf":"https://example.org/plot.pdf","version":"publishedVersion"}}`
+		case "api.opencitations.net":
+			body = `[{"oci":"010-020","citing":"doi:10.0000/plot-b","cited":"doi:10.0000/plot-a","creation":"2025-06-07"}]`
+		case "api.github.com":
+			body = `{"incomplete_results":false,"total_count":1,"items":[{"id":31,"private":false,"title":"Shade data logger","created_at":"2026-12-05T14:10:00Z","html_url":"https://example.org/logger"}]}`
+			if strings.HasSuffix(path, "releases") {
+				body = `[{"id":32,"name":"Logger release","tag_name":"v1","draft":false,"published_at":"2026-12-05T14:11:00Z","html_url":"https://example.org/logger/v1"}]`
+			}
+		case "api.stackexchange.com":
+			body = `{"items":[{"question_id":103,"title":"Shielding a sensor from noon sun","link":"https://example.org/q/103","creation_date":1796893200,"last_activity_date":1796894100}],"quota_remaining":250,"has_more":false}`
+		case "www.openml.org":
+			body = `{"data":{"dataset":[{"did":12,"name":"Canopy demo","version":2,"status":"active"}]}}`
+			if strings.HasSuffix(path, "/12") {
+				body = `{"data_set_description":{"id":"12","name":"Canopy demo","version":"2","status":"active"}}`
+			}
+		case "doaj.org":
+			body = `<OAI-PMH><ListRecords><record><header><identifier>oai:example:15</identifier><datestamp>2026-11-11</datestamp></header></record></ListRecords></OAI-PMH>`
+		case "api.openaire.eu":
+			body = `{"results":[{"id":"ex16","mainTitle":"Outdoor shade measurements","publicationDate":"2026-06-01"}]}`
 		case "api.datacite.org":
 			body = `{"data":[{"id":"10.0000/sensor.2","attributes":{"doi":"10.0000/sensor.2","titles":[{"title":"Noon sensor readings"}],"version":"2","publicationYear":2026,"url":"https://example.org/sensor"}}]}`
+			if path != "/dois" {
+				body = strings.Replace(strings.Replace(body, `"data":[`, `"data":`, 1), `}]}`, `}}`, 1)
+			}
 		default:
 			code = 503
 		}

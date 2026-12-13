@@ -1,0 +1,349 @@
+package provider
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
+)
+
+func fixtureTemplate(t *testing.T, provider, op string) Template {
+	t.Helper()
+	q := Query{Provider: provider, Op: op, Terms: "shade"}
+	switch provider {
+	case "openalex":
+		q.ID = "W100"
+	case "crossref", "crossref_polite", "unpaywall", "opencitations", "pmc_id":
+		q.ID = "10.0000/plot-a"
+	case "datacite":
+		q.ID = "10.0000/sensor.2"
+	case "pmc", "pmc_cloud":
+		q.ID = "PMC100.2"
+	case "hn_search":
+		q.Tag = "story"
+	case "hn_official":
+		q.ID = "701"
+	case "zenodo":
+		q.ID = "321"
+	case "openml":
+		q.ID = "12"
+	case "pubmed":
+		q.ID = "31001"
+	case "arxiv":
+		q.ID = "2601.00001v2"
+	case "github":
+		q.ID = "example/demo"
+	}
+	if op == "feed" {
+		q.Terms = ""
+	}
+	tm, e := Translate(q)
+	if e != nil {
+		t.Fatal(provider, op, e)
+	}
+	return tm
+}
+
+func TestOfflineContract(t *testing.T) {
+	when := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	total := 0
+	for _, profile := range Profiles() {
+		d, e := Describe(profile.ID, when)
+		if e != nil || d.Fingerprint == "" || d.Mapper == "" || d.Owner == "" || d.Revocation == "" || len(d.Operations) == 0 {
+			t.Fatal(profile.ID)
+		}
+		expired, e := Describe(profile.ID, when.AddDate(1, 0, 0))
+		if e != nil {
+			t.Fatal(e)
+		}
+		for i, op := range d.Operations {
+			if !op.Fixture || op.State == "local" {
+				continue
+			}
+			if expired.Operations[i].Fixture {
+				t.Fatal("expired policy", profile.ID)
+			}
+			total++
+			t.Run(profile.ID+"/"+op.Name, func(t *testing.T) {
+				tm := fixtureTemplate(t, profile.ID, op.Name)
+				if tm.Host != profile.Host || !strings.HasPrefix(tm.URL(), "https://"+profile.Host+"/") {
+					t.Fatal("destination")
+				}
+				req, _ := http.NewRequest("GET", tm.URL(), nil)
+				response, e := Fixture{}.RoundTrip(req)
+				if e != nil || response.StatusCode != 200 {
+					t.Fatal("fixture response")
+				}
+				data, _ := io.ReadAll(response.Body)
+				response.Body.Close()
+				p, e := Parse(tm, data)
+				if e != nil || p.Status != "ok" || len(p.Items) == 0 && !tm.File {
+					t.Fatal("valid fixture", p.Status, e)
+				}
+				again, _ := Parse(tm, data)
+				if library.Digest(again) != library.Digest(p) {
+					t.Fatal("nondeterministic parser")
+				}
+				for _, bad := range []string{"", `{"invalid":[}`, "<html>trap</html>", "<missing>", `{"id":1,"id":2}`} {
+					if _, e = Parse(tm, []byte(bad)); e == nil {
+						t.Fatal("unexpected success", bad)
+					}
+				}
+				if _, e := Follow(tm, "https://example.org/wrong"); e == nil {
+					t.Fatal("cursor changed authority")
+				}
+				b, c, g := harness(t)
+				// Price discovery is itself accounted separately.
+				if tm.Credits > 0 {
+					check := mustTemplate(Query{Provider: "openalex", Op: "resolve", ID: "W100"})
+					if b.Call(t.Context(), grant(check, g), check).Coverage.Status != "ok" {
+						t.Fatal("balance")
+					}
+					c.t = c.t.Add(time.Second)
+				}
+				initial, _ := b.Ledger.Status()
+				ctx, stop := context.WithCancel(t.Context())
+				stop()
+				if b.Call(ctx, grant(tm, g), tm).Coverage.Attempts != 0 {
+					t.Fatal("cancel")
+				}
+				v := b.Call(t.Context(), grant(tm, g), tm)
+				if v.Coverage.Status != "ok" || v.Coverage.Attempts != 1 || v.Coverage.Bytes != len(data) || v.Coverage.HTTP != 200 || len(v.Receipts) != 1 || v.Coverage.Cache != "not cached" {
+					t.Fatal(v.Coverage)
+				}
+				final, _ := b.Ledger.Status()
+				if final.Used.Credits-initial.Used.Credits != tm.Credits || final.Used.Attempts+final.Used.Files-initial.Used.Attempts-initial.Used.Files != 1 {
+					t.Fatal("balance delta")
+				}
+			})
+		}
+	}
+	t.Logf("%d registered fixture operations", total)
+}
+
+func TestContractFailureMatrix(t *testing.T) {
+	if testing.Short() {
+		t.Skip("full adapter conformance")
+	}
+	sc := Scenario{Sources: []string{"openalex", "crossref", "pmc", "pmc_id", "pmc_cloud", "hn_search", "hn_official", "mit", "trt", "nasa", "arxiv", "pubmed", "trdizin", "tubitak", "w3c", "datacite", "zenodo", "europepmc", "unpaywall", "opencitations", "doaj", "openml", "openaire", "github", "stack"}, Copy: true}
+	routes, e := sc.Preview()
+	if e != nil {
+		t.Fatal(e)
+	}
+	seen := map[string]bool{}
+	for _, tm := range routes {
+		if seen[tm.Query.Provider] || tm.Credits > 0 {
+			continue
+		}
+		seen[tm.Query.Provider] = true
+		t.Run(tm.Query.Provider, func(t *testing.T) {
+			for _, status := range []int{200, 301, 304, 403, 429, 500, 0} {
+				b, clock, g := harness(t)
+				b.Transport = round(func(r *http.Request) (*http.Response, error) {
+					if status == 0 {
+						return nil, context.DeadlineExceeded
+					}
+					return &http.Response{StatusCode: status, Header: http.Header{"Retry-After": []string{"2"}, "Location": []string{"https://example.org/ignored"}}, Body: io.NopCloser(strings.NewReader("<not-data/>"))}, nil
+				})
+				v := b.Call(t.Context(), grant(tm, g), tm)
+				if v.Coverage.Status == "ok" || v.Coverage.Status == "empty" || v.Coverage.Attempts == 0 || v.Coverage.Checkpoint != "unchanged" || clock.now().Sub(g.Start) > time.Minute {
+					t.Fatal(status, v.Coverage)
+				}
+				u, e := b.Ledger.Status()
+				if e != nil || u.Used.Attempts+u.Used.Files != v.Coverage.Attempts || len(v.Receipts) != v.Coverage.Attempts || u.Used.Credits != 0 {
+					t.Fatal("budget")
+				}
+				if status == 429 && (v.Coverage.Status != "throttled" || u.Hosts[tm.Host].Pause <= g.Start.UnixMilli()) {
+					t.Fatal("retry window")
+				}
+				if status == 304 && v.Coverage.Status != "partial" {
+					t.Fatal("unusable cached response")
+				}
+			}
+		})
+	}
+}
+
+func simulator(t *testing.T, sources []string) (*library.Store, *policy.Ledger, *fakeTime, library.Question) {
+	t.Helper()
+	b, c, _ := harness(t)
+	dir := t.TempDir()
+	if os.Chmod(dir, 0700) != nil {
+		t.Fatal("temp")
+	}
+	st, e := library.Open(dir, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(st.Close)
+	st.Now = c.now
+	q, e := st.Save(library.Question{Original: "synthetic study", Query: "shade", Language: "en", Sources: sources})
+	if e != nil {
+		t.Fatal(e)
+	}
+	return st, b.Ledger, c, q
+}
+func TestInterruptedSecondPage(t *testing.T) {
+	sc := Scenario{Sources: []string{"crossref", "hn_search", "trt"}, TwoPages: true, PageGap: "crossref"}
+	st, l, c, q := simulator(t, sc.Sources)
+	a, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if e != nil || a.Status != "partial" || a.Sources[0].Next != "continued" || a.Sources[1].HTTP != 429 {
+		t.Fatal(e, a.Status)
+	}
+	var n int
+	if e := st.DB.QueryRow("select count(*) from checkpoint where instr(content,'crossref')").Scan(&n); e != nil || n != 0 {
+		t.Fatal("advanced checkpoint", n)
+	}
+	before, _ := l.Status()
+	c.t = c.t.Add(121 * time.Second)
+	sc.Resume = true
+	sc.Base = a.ID
+	sc.PageGap = ""
+	b, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if e != nil || !b.Complete {
+		t.Fatal("recovery", e, b.Status)
+	}
+	after, _ := l.Status()
+	if after.Used.Attempts-before.Used.Attempts != 1 || len(b.Hits) != len(a.Hits)+1 {
+		t.Fatal("repeated work", before.Used, after.Used, len(a.Hits), len(b.Hits))
+	}
+	if b.Sources[1].Page != 2 || b.Sources[1].HTTP != 200 || b.Sources[0].Attempts != 0 {
+		t.Fatal("page order")
+	}
+	sc.Sources = []string{"crossref"}
+	if _, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance); e == nil {
+		t.Fatal("changed continuation")
+	}
+}
+
+func TestThirtyTimedTrials(t *testing.T) {
+	if os.Getenv("LITE_TIMING") != "1" {
+		t.Skip("set LITE_TIMING=1 for the simulated 30-run matrix")
+	}
+	var first, total, finalization []time.Duration
+	var attempts, decoded int
+	for i := range 30 {
+		sc := Scenario{Sources: []string{"openalex", "crossref", "hn_search", "hn_official", "mit", "trt", "nasa", "datacite", "pmc_cloud", "pmc_id", "pmc"}, TwoPages: true, Copy: true, Bilingual: true, delay: 200 * time.Millisecond}
+		st, l, c, q := simulator(t, sc.Sources)
+		start := c.t
+		real := time.Now()
+		r, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+		finalization = append(finalization, time.Since(real))
+		if e != nil || !r.Complete {
+			t.Fatalf("trial %d %v %s", i, e, r.Status)
+		}
+		t0, _ := time.Parse(time.RFC3339Nano, r.Sources[0].Finished)
+		first = append(first, t0.Sub(start))
+		total = append(total, c.t.Sub(start))
+		u, _ := l.Status()
+		attempts += u.Used.Attempts
+		decoded += u.Used.Bytes
+		if u.Used.Attempts > 48 || u.Used.Bytes > 12*library.MiB || u.Used.Files != 1 {
+			t.Fatal("budget")
+		}
+	}
+	for _, v := range []struct {
+		name  string
+		d     []time.Duration
+		limit time.Duration
+	}{
+		{"first page", first, 3 * time.Second}, {"snapshot", total, 30 * time.Second}, {"local wall", finalization, 2 * time.Second},
+	} {
+		slices.Sort(v.d)
+		t.Logf("%s p50=%v p95=%v max=%v", v.name, v.d[14], v.d[28], v.d[29])
+		if v.d[28] > v.limit {
+			t.Fatal(v.name)
+		}
+	}
+	t.Log(fmt.Sprintf("30 trials, %d metadata starts, %d decoded metadata bytes, 30 confirmed files in separate installations", attempts, decoded))
+}
+
+func TestVersionedCloudArtifact(t *testing.T) {
+	if os.Getenv("LITE_CELLS") != "1" {
+		t.Skip("run scripts/cells.sh for the contained cloud scenario")
+	}
+	sc := Scenario{Sources: []string{"pmc_id", "crossref", "pmc_cloud"}, CloudCopy: true}
+	st, l, c, q := simulator(t, sc.Sources)
+	first, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if e != nil || !first.Complete {
+		t.Fatal("cloud", e, first.Sources)
+	}
+	var pdf library.Edition
+	for _, h := range first.Hits {
+		if h.Source == "pmc_cloud" {
+			pdf, e = st.Edition(h.Edition)
+		}
+	}
+	if e != nil || pdf.Media != "application/pdf" || pdf.Original != library.Hash(examplePDF(false)) || pdf.Hash == pdf.Original {
+		t.Fatal("original")
+	}
+	text, e := st.Read(pdf.ID, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	a := strings.Index(string(text), "−2")
+	cell, e := st.Passage(pdf.ID, "Results", a, a+len("−2"))
+	if e != nil || cell.Locator.Page != 4 || cell.Locator.Printed != "3" {
+		t.Fatal("page", e)
+	}
+	check, e := st.Record(library.Event{Kind: "evidence", Run: first.ID, Edition: pdf.ID, Reviewer: "fixture", Hash: pdf.Hash, Original: pdf.Original, Quote: cell.Quote, QuoteHash: cell.QuoteHash, Locator: &cell.Locator, Confirm: true})
+	if e != nil {
+		t.Fatal("confirmation", e)
+	}
+	sc.Base = first.ID
+	reused, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if e != nil || !reused.Complete {
+		t.Fatal("reuse", e)
+	}
+	u, _ := l.Status()
+	if u.Used.Files != 1 {
+		t.Fatal("redownload")
+	}
+	sc.Base = reused.ID
+	sc.ChangedPDF = true
+	fresh, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+	if e != nil || !fresh.Complete {
+		t.Fatal("change", e)
+	}
+	var changed library.Edition
+	for _, h := range fresh.Hits {
+		if h.Source == "pmc_cloud" {
+			changed, e = st.Edition(h.Edition)
+		}
+	}
+	if e != nil || changed.ID == pdf.ID || changed.Original != library.Hash(examplePDF(true)) || changed.Status != "changed" {
+		t.Fatal("version lost")
+	}
+	check.Edition = changed.ID
+	if st.CheckQuote(check) == nil {
+		t.Fatal("anchor transfer")
+	}
+	original, _ := st.Edition(pdf.ID)
+	if original.Status != "changed" {
+		t.Fatal("earlier edition lacks a warning")
+	}
+	u, _ = l.Status()
+	if u.Used.Files != 2 {
+		t.Fatal("file slots", u.Used.Files)
+	}
+	t.Log("confirmed initial Cloud file and changed bytes, identical digest reused without transfer")
+}
+func TestRequiredIdentifierAndAccess(t *testing.T) {
+	for _, id := range []string{"pmc_id", "pmc_cloud"} {
+		sc := Scenario{Sources: []string{"pmc_id", "pmc_cloud"}, CloudCopy: true, Offline: []string{id}}
+		st, l, c, q := simulator(t, sc.Sources)
+		r, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)
+		u, _ := l.Status()
+		if e != nil || r.Complete || u.Used.Files != 0 {
+			t.Fatal("failed prerequisite", id, e)
+		}
+	}
+}

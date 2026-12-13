@@ -101,7 +101,7 @@ async function main(){
     await click('Search locally')
     await page.getByText('No local matches').waitFor()
     await click('Simulate discovery')
-    await page.getByLabel(/Confirm one CC0/).check()
+    await page.getByLabel(/Confirm one CC0 synthetic JATS/).check()
     await click('Preview selected routes')
     await click('Run simulation')
     await page.locator('#modal').waitFor({state:'hidden',timeout:20000})

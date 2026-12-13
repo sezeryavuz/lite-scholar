@@ -1,0 +1,103 @@
+package provider
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+)
+
+// Description is public, read-only and transport-free. The simulator is a
+// separate capability from a reviewed live operation.
+type Description struct {
+	Schema      string      `json:"schema,omitempty"`
+	Mapper      string      `json:"mapper,omitempty"`
+	Policy      string      `json:"policy,omitempty"`
+	Owner       string      `json:"owner,omitempty"`
+	Retention   string      `json:"retention_rule,omitempty"`
+	Revocation  string      `json:"revocation,omitempty"`
+	Scope       string      `json:"scope,omitempty"`
+	Operations  []Operation `json:"operations,omitempty"`
+	Fingerprint string      `json:"fingerprint,omitempty"`
+}
+type Operation struct {
+	Name    string `json:"name,omitempty"`
+	State   string `json:"state,omitempty"`
+	Reason  string `json:"reason,omitempty"`
+	Fixture bool   `json:"fixture"`
+}
+
+func Describe(id string, now time.Time) (Description, error) {
+	p, ok := Lookup(id)
+	if !ok {
+		return Description{}, library.Missing
+	}
+	d := Description{Schema: Version, Mapper: id + "/1", Policy: id + "/" + p.Review, Owner: "LiteScholar maintainers", Scope: "shared egress · provider balance unknown", Retention: map[string]string{
+		"open":      "attributed metadata within the earlier rights and installation deadline",
+		"facts":     "authorized bibliographic facts only · disposable cache up to 24 hours",
+		"link":      "approved link and observation time only · no persistent snippet",
+		"transient": "memory only for the authorized operation",
+		"blocked":   "no provider data",
+	}[p.Retention], Revocation: "block access, remove affected material and apply tombstones before restore"}
+	if d.Retention == "" {
+		d.Retention = "no retention without review"
+	}
+	if p.Access == "key" || p.Access == "contact" {
+		d.Scope = "owner only · independent account and egress limits"
+	}
+	expiry, e := time.Parse(time.DateOnly, p.Expires)
+	for _, op := range p.Ops {
+		x := Operation{Name: op, State: "conditional", Reason: p.Condition}
+		switch {
+		case p.ID == "notice_csv":
+			x.State = "local"
+			x.Fixture = true
+		case op == "link":
+			x.State = "manual"
+		case p.ID == "pmc_legacy":
+			x.State = "deprecated"
+		case p.Retention == "blocked" || p.Host == "manual" || p.Access == "key":
+			x.State = "unsupported"
+		case e != nil || !now.Before(expiry):
+			x.State = "expired"
+			x.Reason = "policy review expired"
+		default:
+			x.Fixture = true
+		}
+		d.Operations = append(d.Operations, x)
+	}
+	d.Fingerprint = library.Digest([]any{d, p})
+	return d, nil
+}
+
+func (p Profile) feed() bool { return slices.Contains(p.Ops, "feed") }
+
+// Follow consumes only the named adapter's paging token. A token can never
+// introduce a destination, operation or new search term.
+func Follow(t Template, next string) (Template, error) {
+	q := t.Query
+	if next == "" || len(next) > 2048 || strings.ContainsAny(next, "\r\n\x00") || strings.Contains(next, "://") || next == q.Cursor || q.Page >= 3 {
+		return Template{}, library.Invalid
+	}
+	q.Page++
+	switch q.Provider {
+	case "crossref", "crossref_polite", "europepmc", "doaj":
+		q.Cursor = next
+	case "hn_search", "openalex", "arxiv", "pubmed", "datacite", "zenodo", "trdizin", "github", "stack", "openaire", "openml":
+		if next != string(library.JSON(q.Page)) {
+			return Template{}, library.Invalid
+		}
+	default:
+		return Template{}, library.Denied
+	}
+	return Translate(q)
+}
+
+func nextDelay(h http.Header, now time.Time) time.Time {
+	if raw := h.Get("Retry-After"); raw != "" {
+		return retryAfter(now, raw)
+	}
+	return time.Time{}
+}

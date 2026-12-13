@@ -114,6 +114,9 @@ func scrubRun(r *library.Run) {
 	for i := range r.Sources {
 		c := &r.Sources[i]
 		c.Request = ""
+		c.Receipts = nil
+		c.Fingerprint = ""
+		c.Validator = ""
 		c.Next = ""
 		c.Frontier = nil
 	}

@@ -123,9 +123,7 @@ func Parse(t Template, b []byte) (Page, error) {
 func parseJSON(t Template, b []byte) (Page, error) {
 	q := t.Query
 	var raw any
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
-	if d.Decode(&raw) != nil || d.Decode(new(any)) != io.EOF {
+	if library.Decode(b, &raw) != nil {
 		return Page{}, library.Invalid
 	}
 	m := dict(raw)
@@ -138,7 +136,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			items = m["results"]
 			if n, e := strconv.Atoi(str(dict(m["meta"])["count"])); e == nil {
 				p.Total = &n
-				if n > 50*(q.Page+1) {
+				if n > pageSize(q)*(q.Page+1) {
 					p.Next = strconv.Itoa(q.Page + 1)
 				}
 			}
@@ -220,6 +218,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		}
 	case "openml":
 		items = dict(m["data"])["dataset"]
+		if q.Op == "resolve" {
+			items = []any{m["data_set_description"]}
+		}
 	case "openaire":
 		items = m["results"]
 	default:
@@ -228,10 +229,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	if arr(items) == nil {
 		return p, bad
 	}
-	limit := 50
-	if q.Provider == "hn_search" || q.Provider == "zenodo" {
-		limit = 25
-	}
+	limit := pageSize(q)
 	if q.Op == "recent" {
 		limit = 500
 	}
@@ -375,6 +373,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				return p, library.Denied
 			}
 			r.Type = q.Op
+			if r.Title == "" {
+				r.Title = str(a["name"])
+			}
 			r.Link = str(a["html_url"])
 			r.Date = str(a["created_at"])
 			r.Updated = str(a["updated_at"])
@@ -390,6 +391,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Updated = unix(a["last_activity_date"])
 		case "openml":
 			r.ID = str(a["did"])
+			if q.Op == "resolve" {
+				r.ID = str(a["id"])
+			}
 			r.Title = str(a["name"])
 			r.Version = str(a["version"])
 			r.Status = str(a["status"])
@@ -397,6 +401,22 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		case "openaire":
 			r.Title = str(a["mainTitle"])
 			r.Date = str(a["publicationDate"])
+		}
+		if q.Op == "resolve" || q.Op == "notices" {
+			switch q.Provider {
+			case "crossref", "crossref_polite", "datacite":
+				if r.ID != library.DOI(q.ID) {
+					return p, bad
+				}
+			case "openalex":
+				if work.MatchString(q.ID) && q.ID != r.ID || library.DOI(q.ID) != "" && library.DOI(q.ID) != library.DOI(r.DOI) {
+					return p, bad
+				}
+			case "pubmed", "openml", "zenodo":
+				if q.ID != r.ID {
+					return p, bad
+				}
+			}
 		}
 		if r.External != "" && !library.SafeLink(r.External) {
 			r.External = ""
@@ -408,6 +428,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 func xmlSafe(b []byte) error {
 	d := xml.NewDecoder(bytes.NewReader(b))
 	depth := 0
+	roots := 0
 	for {
 		v, e := d.Token()
 		if e == io.EOF {
@@ -424,6 +445,12 @@ func xmlSafe(b []byte) error {
 				return library.Denied
 			}
 		case xml.StartElement:
+			if depth == 0 {
+				roots++
+				if roots > 1 {
+					return library.Invalid
+				}
+			}
 			depth++
 			if depth > 16 || x.Name.Local == "script" || x.Name.Local == "iframe" {
 				return library.Invalid
@@ -490,7 +517,7 @@ func parseXML(t Template, b []byte) (Page, error) {
 		return p, library.Invalid
 	}
 	for i, item := range entries {
-		if i >= 100 {
+		if i >= 100 || t.Query.Provider == "arxiv" && i >= 50 {
 			p.Status = "truncated"
 			p.Warning = "entry cap"
 			break
@@ -524,6 +551,12 @@ func parseXML(t Template, b []byte) (Page, error) {
 		typ := "news"
 		if t.Query.Provider == "arxiv" {
 			typ = "preprint"
+			if !strings.HasPrefix(id, "https://arxiv.org/abs/") && !strings.HasPrefix(id, "http://arxiv.org/abs/") {
+				return p, library.Invalid
+			}
+			if t.Query.Op == "resolve" && !strings.HasSuffix(id, "/"+t.Query.ID) && !strings.Contains(id, "/"+t.Query.ID+"v") {
+				return p, library.Invalid
+			}
 		}
 		if item.Title == "" {
 			return p, library.Invalid
@@ -595,4 +628,16 @@ func jats(t Template, b []byte) (Page, error) {
 	p.Items = []Record{r}
 	p.Text = []byte(text.String())
 	return p, nil
+}
+
+func pageSize(q Query) int {
+	switch q.Provider {
+	case "hn_search", "zenodo":
+		return 25
+	case "openalex":
+		if q.Op == "incoming" {
+			return 10
+		}
+	}
+	return 50
 }

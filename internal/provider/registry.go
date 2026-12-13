@@ -103,6 +103,15 @@ func Translate(q Query) (Template, error) {
 	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > 256 || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
 		return t, library.Invalid
 	}
+	if p.feed() && (q.From != "" || q.To != "" || q.ID != "" || q.Terms != "") {
+		return t, library.Denied
+	}
+	if q.Cursor != "" && !slices.Contains([]string{"crossref", "crossref_polite", "europepmc", "doaj"}, p.ID) {
+		return t, library.Invalid
+	}
+	if q.Page > 0 && (q.Op == "resolve" || q.Op == "locate" || q.Op == "jats" || q.Op == "pdf" || q.Op == "item" || q.Op == "recent") {
+		return t, library.Invalid
+	}
 	if (q.Op == "search" || q.Op == "newest") && strings.TrimSpace(q.Terms) == "" {
 		return t, library.Invalid
 	}
@@ -138,6 +147,7 @@ func Translate(q Query) (Template, error) {
 			}
 			put("filter", "cites:"+id)
 			put("per_page", "10")
+			put("page", page)
 			t.Credits = 1
 		default:
 			if work.MatchString(id) {
@@ -230,6 +240,9 @@ func Translate(q Query) (Template, error) {
 	case "arxiv":
 		t.Cadence = 3 * time.Second
 		if q.Op == "resolve" {
+			if !regexp.MustCompile("^[0-9]{4}[.][0-9]{4,5}(v[1-9][0-9]*)?$").MatchString(id) {
+				return t, library.Invalid
+			}
 			put("id_list", id)
 		} else {
 			put("search_query", "all:"+q.Terms)
@@ -337,7 +350,14 @@ func Translate(q Query) (Template, error) {
 		put("pagesize", "50")
 		t.Cadence = time.Minute
 	case "openml":
-		t.Path += "/limit/50/offset/" + strconv.Itoa(q.Page*50)
+		if q.Op == "resolve" {
+			if !number.MatchString(id) {
+				return t, library.Invalid
+			}
+			t.Path = strings.TrimSuffix(p.Path, "/list") + "/" + id
+		} else {
+			t.Path += "/limit/50/offset/" + strconv.Itoa(q.Page*50)
+		}
 		t.Cadence = 5 * time.Second
 	case "openaire":
 		put("search", q.Terms)

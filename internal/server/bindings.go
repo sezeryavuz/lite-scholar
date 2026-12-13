@@ -6,6 +6,8 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -165,6 +167,12 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	}
 	p.plan = ""
 	var q library.Question
+	sc := in.Scenario
+	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
+	sim.Variants = []library.Variant{{Language: "en", Query: sim.Query}}
+	if sc.Bilingual {
+		sim.Variants = append(sim.Variants, library.Variant{Language: "tr", Query: "gölgeleme yaprak sıcaklığı"})
+	}
 	if in.Scenario.Base != "" {
 		prev, e := s.Store.Run(in.Scenario.Base)
 		if e != nil || prev.Mode != "simulation" {
@@ -174,8 +182,18 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 		if e != nil {
 			return errResult(e)
 		}
+		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] {
+			if sc.Resume {
+				return errResult(library.Conflict)
+			}
+			sim.Previous = q.ID
+			q, e = s.Store.Save(sim)
+			if e != nil {
+				return errResult(e)
+			}
+		}
 	} else {
-		q, e = s.Store.Save(library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: in.Scenario.Sources, Protocol: map[string]string{"basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources"}})
+		q, e = s.Store.Save(sim)
 		if e != nil {
 			return errResult(e)
 		}

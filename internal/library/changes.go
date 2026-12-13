@@ -52,7 +52,7 @@ func (s *Store) commitRun(r Run) error {
 		}
 	}
 	for _, c := range r.Sources {
-		if c.Status == "ok" || c.Status == "empty" {
+		if (c.Status == "ok" || c.Status == "empty") && c.Next == "" && c.Checkpoint != "unchanged" {
 			if _, e = tx.Exec("insert or replace into checkpoint values(?,?)", Digest([]string{r.Lineage, c.Source, c.Request}), JSON(map[string]any{"run": r.ID, "coverage": c, "checked": r.Created})); e != nil {
 				return e
 			}

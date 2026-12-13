@@ -22,6 +22,7 @@ type Grant struct {
 	Manual, Probe, File                            bool
 }
 type Response struct {
+	Original []byte
 	Page     Page
 	Coverage library.Coverage
 	Receipts []string
@@ -87,6 +88,14 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 	c := &out.Coverage
 	c.Source = t.Query.Provider
 	c.Request = t.URL()
+	c.Operation = t.Query.Op
+	c.Connector = Version
+	c.Fingerprint = library.Digest(t)
+	c.Loss = t.Loss
+	c.Cache = "not cached"
+	c.Page = t.Query.Page + 1
+	c.Started = b.Now().UTC().Format(time.RFC3339Nano)
+	defer func() { c.Finished = b.Now().UTC().Format(time.RFC3339Nano); c.Receipts = out.Receipts }()
 	c.From = t.Query.From
 	c.To = t.Query.To
 	c.Status = "unavailable"
@@ -170,6 +179,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 		if err == nil && res != nil {
 			// Only allowlisted rate information survives. Never log the response or follow Location.
 			now := b.Now()
+			c.HTTP = res.StatusCode
 			if res.Header.Get("X-RateLimit-Remaining-USD") != "" {
 				if n, ok := credits(res.Header.Get("X-RateLimit-Remaining-USD")); ok {
 					x.Remaining = &n
@@ -188,6 +198,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			}
 			data, e := bounded(res, v.Bytes)
 			res.Body.Close()
+			now = b.Now()
 			x.Bytes = len(data)
 			if e != nil {
 				x.Bytes = v.Bytes
@@ -198,7 +209,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 				x.Status = "cancelled"
 			case res.StatusCode == 429:
 				x.Status = "throttled"
-				x.Pause = retryAfter(now, res.Header.Get("Retry-After"))
+				if proposed := retryAfter(now, res.Header.Get("Retry-After")); proposed.After(x.Pause) {
+					x.Pause = proposed
+				}
 				if x.Reset.After(x.Pause) {
 					x.Pause = x.Reset
 				}
@@ -211,6 +224,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 				x.Status = "partial"
 				c.Reason = "not modified · retained snapshot required"
 			case res.StatusCode >= 500:
+				if pause := nextDelay(res.Header, now); !pause.IsZero() {
+					x.Pause = pause
+				}
 				retry = true
 			case res.StatusCode != 200:
 				x.Status = "denied"
@@ -231,6 +247,16 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 					c.Observed = len(p.Items)
 					c.Total = p.Total
 					out.Page = p
+					if t.File {
+						out.Original = data
+					}
+					if c.Next != "" {
+						c.NextExpiry = b.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)
+					}
+					if et := res.Header.Get("ETag"); len(et) > 0 && len(et) <= 128 && !strings.ContainsAny(et, "\r\n") {
+						c.Validator = library.Hash([]byte(et))
+					}
+
 				}
 			}
 		}
@@ -239,6 +265,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			c.Status = "partial"
 			c.Reason = "unsettled"
 			out.Page = Page{}
+			out.Original = nil
 			return
 		}
 		c.Status = x.Status

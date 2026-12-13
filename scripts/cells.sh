@@ -6,3 +6,5 @@ exe=$(mktemp "$PWD/bin/cellcheck.XXXXXXXX")
 trap 'rm -f "$exe"' EXIT
 go test -c -o "$exe" ./internal/library
 (cd internal/library && LITE_CELLS=1 "$exe" -test.run '^TestPageLinkedCells$' -test.v)
+go test -c -o "$exe" ./internal/provider
+(cd internal/provider && LITE_CELLS=1 "$exe" -test.run '^TestVersionedCloudArtifact$' -test.v)

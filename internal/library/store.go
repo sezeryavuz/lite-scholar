@@ -105,6 +105,7 @@ func Decode(b []byte, v any) error {
 		return Invalid
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
 	d.DisallowUnknownFields()
 	if d.Decode(v) != nil {
 		return Invalid

@@ -10,7 +10,11 @@ import (
 )
 
 func (s *Server) providers() any {
-	return M{"network": "off", "sources": provider.Profiles(), "payable_usd": 0}
+	details := map[string]provider.Description{}
+	for _, p := range provider.Profiles() {
+		details[p.ID], _ = provider.Describe(p.ID, s.Store.Now())
+	}
+	return M{"network": "off", "operations": details, "sources": provider.Profiles(), "payable_usd": 0}
 }
 func (s *Server) settings(p *Principal) M {
 	v, e := s.Ledger.Status()

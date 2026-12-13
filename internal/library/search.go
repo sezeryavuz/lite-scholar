@@ -53,6 +53,20 @@ type Hit struct {
 	Votes    map[string]int `json:"votes,omitempty"`
 }
 type Coverage struct {
+	Operation   string   `json:"operation,omitempty"`
+	Connector   string   `json:"connector,omitempty"`
+	Fingerprint string   `json:"request_fingerprint,omitempty"`
+	Started     string   `json:"started,omitempty"`
+	Finished    string   `json:"finished,omitempty"`
+	Cache       string   `json:"cache,omitempty"`
+	Page        int      `json:"page,omitempty"`
+	HTTP        int      `json:"http,omitempty"`
+	Receipts    []string `json:"receipts,omitempty"`
+	Loss        string   `json:"translation_loss,omitempty"`
+	Skipped     int      `json:"omitted,omitempty"`
+	Validator   string   `json:"validator,omitempty"`
+	NextExpiry  string   `json:"cursor_expires,omitempty"`
+
 	Source     string   `json:"source,omitempty"`
 	Status     string   `json:"status,omitempty"`
 	Reason     string   `json:"reason,omitempty"`
@@ -84,7 +98,23 @@ type Run struct {
 	Hits         []Hit         `json:"hits"`
 	Observations []Observation `json:"observations,omitempty"`
 }
+type Assertion struct {
+	Raw        string `json:"raw"`
+	Normal     string `json:"normalized,omitempty"`
+	Path       string `json:"path"`
+	Origin     string `json:"origin"`
+	Transform  string `json:"transform"`
+	Confidence string `json:"confidence"`
+	Omission   string `json:"omission,omitempty"`
+}
 type Observation struct {
+	Assertions map[string]Assertion `json:"assertions,omitempty"`
+	Route      string               `json:"route,omitempty"`
+	Rights     string               `json:"rights_profile,omitempty"`
+	Basis      string               `json:"time_basis,omitempty"`
+	Precision  string               `json:"date_precision,omitempty"`
+	Kind       string               `json:"kind,omitempty"`
+
 	ID       string            `json:"id,omitempty"`
 	Edition  string            `json:"edition,omitempty"`
 	Provider string            `json:"provider,omitempty"`

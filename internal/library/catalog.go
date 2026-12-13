@@ -73,11 +73,11 @@ type Edition struct {
 
 func (m Edition) Lane() string {
 	switch m.Kind {
-	case "story", "comment", "issue":
+	case "story", "comment", "issue", "issues", "question":
 		return "discussion"
-	case "news", "release":
+	case "news", "release", "releases":
 		return "news"
-	case "dataset":
+	case "dataset", "repositories", "software":
 		return "data"
 	}
 	return "research"

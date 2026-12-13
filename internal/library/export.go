@@ -62,6 +62,9 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		r.Index = ""
 		for i := range r.Sources {
 			r.Sources[i].Request = ""
+			r.Sources[i].Receipts = nil
+			r.Sources[i].Fingerprint = ""
+			r.Sources[i].Validator = ""
 			r.Sources[i].Next = ""
 			r.Sources[i].Frontier = nil
 		}
