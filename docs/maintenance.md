@@ -30,6 +30,8 @@ python3 -B scripts/audit.py --history --require-clean
 
 The [runtime check](../scripts/runtime_audit.py) accepts a single-platform image save on standard input. The container exercise passes the built image ID and checks platform, known uncompressed base digest, configuration, layer order, file modes, notice set and native library hash before rehearsal. It rejects unexpected files, including a hidden or subsequently replaced copy in an earlier application layer. Native archive generation uses the same content scan. The scanner checks the pinned macOS PDFium publisher build before recognizing its automation directory. A fixed digest distinguishes an adjacent sequence of Go constants from an apparent credential-bearing URL. Treat any change as a reason to inspect the binary from a clean rebuild. Review the base separately, along with source history and image metadata. A content scan cannot prove absence of every credential or vulnerability.
 
+Build only the application tree and an empty private data directory into one layer above the pinned base. Keep commands, caches and writable temporary directories in the builder. Exercise the isolated helper during the offline build and inside the final container. Reject any other layer, unknown directory, duplicate path or unsafe ownership of the mount. Run `PYTHONPATH=scripts python3 -B -c 'import runtime_audit as r; r.self_test()'` for negative archive checks before inspecting an actual build.
+
 On an image inspection error, locate the reported function and line in
 `scripts/runtime_audit.py` at the exact tested commit. The suffix distinguishes
 an archive, encoding, structure, policy or input error. It contains no image

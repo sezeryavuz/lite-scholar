@@ -105,6 +105,12 @@ def verify():
     require(len(images) >= 2, "missing build stages")
     for image in images:
         require(image == "build" or re.fullmatch(r"[^ ]+@sha256:[a-f0-9]{64}", image), "unpinned image")
+    runtime = docker.rsplit(" AS runtime\n", 1)[-1]
+    require([line for line in runtime.splitlines() if line and not line.startswith("#")] == [
+        "COPY --from=offline-check /runtime/ /", "USER 10001:10001",
+        "ENV HOME=/data GOMEMLIMIT=384MiB GOMAXPROCS=4",
+        'ENTRYPOINT ["/opt/lite/lite-scholar"]', 'CMD ["serve","--data","/data"]',
+    ], "unexpected final stage")
     allow = Path(".dockerignore").read_text().splitlines()
     require(allow[0] == "**" and "!**" not in allow and "!." not in allow, "unsafe context")
     require("COPY . " not in docker, "unbounded context copy")

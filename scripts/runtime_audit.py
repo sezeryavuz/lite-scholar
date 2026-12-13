@@ -68,7 +68,7 @@ def safe_name(raw):
     return str(p)
 
 
-def layer(data):
+def layer(data, directories=None):
     if data.startswith(b"\x1f\x8b"):
         with gzip.GzipFile(fileobj=io.BytesIO(data)) as src:
             data = src.read(192*MIB+1)
@@ -85,8 +85,13 @@ def layer(data):
             if f.isdir():
                 require(name in (".", "opt", "opt/lite", "opt/lite/licenses", "data"),
                         "unexpected runtime directory")
+                if directories is not None:
+                    require(name not in directories, "duplicate runtime directory")
+                    directories.add(name)
                 if name == "data":
-                    require(f.uid == f.gid == 10001 and f.mode & 0o777 == 0o700, "data directory permissions")
+                    require(f.uid == f.gid == 10001 and f.mode & 0o7777 == 0o700, "data directory permissions")
+                else:
+                    require(f.uid == f.gid == 0 and not f.mode & 0o7022, "unsafe runtime directory")
                 continue
             require(f.isfile() and name in EXPECTED and name not in files and f.size > 0,
                     "unapproved runtime file")
@@ -112,7 +117,7 @@ def policy(config):
 
 
 def inspect(stream):
-    layers, metadata = {}, {}
+    layers, metadata, directories = {}, {}, set()
     total = 0
     with tarfile.open(fileobj=stream, mode="r|") as tf:
         for index, f in enumerate(tf):
@@ -130,12 +135,13 @@ def inspect(stream):
                 check_content(data)
                 metadata[name] = data
             else:
-                layers[name] = layer(data)
+                layers[name] = layer(data, directories)
     manifest, = json.loads(metadata["manifest.json"])
     config = json.loads(metadata[manifest["Config"]])
     target = policy(config)
     order = manifest["Layers"]
-    require(set(order) == set(layers) and len(order) == len(layers) and
+    require("data" in directories, "missing private mount directory")
+    require(set(order) == set(layers) and len(order) == len(layers) == 2 and
             layers[order[0]][0] == BASE[target], "unexpected base or unreferenced layer")
     require(config["rootfs"]["diff_ids"] == ["sha256:" + layers[name][0] for name in order],
             "layer digest mismatch")
@@ -215,12 +221,16 @@ def self_test():
     rejected(inspect, io.BytesIO(b"truncated"), expected=tarfile.ReadError)
     rejected(layer, gzip.compress(data)[:-2], expected=EOFError)
     rejected(layer, one(file, mode=0o666))
+    rejected(layer, one("etc", tarfile.DIRTYPE, 0o755))
+    rejected(layer, one("opt/lite", tarfile.DIRTYPE, 0o777))
+    rejected(layer, one("data", tarfile.DIRTYPE, 0o700))
+    rejected(layer, one("opt/lite", tarfile.DIRTYPE, 0o755), {"opt/lite"})
     try:
         raise ValueError("untrusted-name-or-value")
     except ValueError as error:
         require(re.fullmatch(r"self_test-[0-9]+/check", failure_code(error)),
                 "unsafe diagnostic")
-    print("Image checks rejected 14 unsafe variants and verified layer digests and diagnostic redaction.")
+    print("Image checks rejected 18 unsafe variants and verified layer digests and diagnostic redaction.")
 
 
 if __name__ == "__main__":
