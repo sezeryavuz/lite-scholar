@@ -252,20 +252,31 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 			if at := lastSuccess[h.Source]; at != "" {
 				cutoff = at
 			}
+			through := b.Created
+			if b.Tick != nil {
+				through = b.Tick.At.UTC().Format(time.RFC3339)
+			}
+			// A journal publication can belong to an already known study.
+			// Keep the family for counting, but report its publication date.
 			switch {
-			case families[h.Family]:
+			case len(h.Date) >= 10 && len(through) >= 10 && h.Date[:10] > through[:10]:
+				kind = "newly observed · future date"
+			case len(h.Date) >= 10 && len(cutoff) >= 10 && h.Date[:10] > cutoff[:10]:
+				kind = "new publication"
+			case h.Family != "" && families[h.Family]:
 				kind = "new edition"
 			case h.Date == "":
 				kind = "newly observed · undated"
 			case len(h.Date) < 10:
 				kind = "newly observed · coarse date"
-			case len(cutoff) >= 10 && h.Date[:10] > cutoff[:10]:
-				kind = "new publication"
 			default:
 				kind = "older newly found"
 			}
 			if h.Lane == "data" {
 				kind = "dataset linked"
+			}
+			if h.Lane == "news" {
+				kind = "news item"
 			}
 			if h.Lane == "discussion" {
 				kind = "thread activity"

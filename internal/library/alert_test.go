@@ -95,3 +95,35 @@ func TestFailedSourceDoesNotAnnounceEveryHitMissing(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestEditionAndPublicationAreDifferentChanges(t *testing.T) {
+	s := setup(t)
+	b, err := s.Example()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Run("s0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := map[string]string{
+		"e1": "superseded", "e2": "new edition", "ej": "new publication", "eb": "older newly found",
+		"n7": "news item", "h7": "thread activity", "m702": "thread activity", "d2": "dataset linked",
+		"": "coverage gap",
+	}
+	for _, c := range Diff(a, b) {
+		if c.Kind != wanted[c.Edition] {
+			t.Fatalf("unexpected change %#v", c)
+		}
+		delete(wanted, c.Edition)
+	}
+	if len(wanted) > 0 {
+		t.Fatal(wanted)
+	}
+	// Day precision bounds a publication claim. Coarse or future dates stay separate.
+	observed := Run{Created: Capture, Hits: []Hit{{Edition: "ahead", Date: "2027-01-01"}, {Edition: "coarse", Date: "2026-12"}, {Edition: "unknown"}}}
+	diff := Diff(Run{Created: Before}, observed)
+	if len(diff) != 3 || diff[0].Kind != "newly observed · future date" || diff[1].Kind != "newly observed · coarse date" || diff[2].Kind != "newly observed · undated" {
+		t.Fatal(diff)
+	}
+}
