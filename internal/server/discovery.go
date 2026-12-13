@@ -59,7 +59,7 @@ func (s *Server) arrivals(p *Principal) M {
 
 // Quote every operation against the same ledger snapshot. Route windows
 // cannot be added together. The approved pool limits are shared.
-func (s *Server) reviewDiscovery(p *Principal, sc provider.Scenario, plan []provider.Template, scope string, sim library.Question) (int, M) {
+func (s *Server) reviewDiscovery(p *Principal, sc provider.Scenario, plan []provider.Template, scope string, sim library.Question, preserved int) (int, M) {
 	requests := make([]policy.Request, 0, len(plan))
 	var first, files, units int
 	for _, t := range plan {
@@ -93,7 +93,7 @@ func (s *Server) reviewDiscovery(p *Principal, sc provider.Scenario, plan []prov
 		"run_attempts": maxCalls, "run_bytes": maxBytes, "file_limit": min(status.Limits.FileBytes, status.FileBytes),
 		"file_slots": status.Remaining.Downloads, "daily_attempts": status.Remaining.Daily, "daily_bytes": status.Remaining.DailyBytes,
 		"included_units": status.Remaining.Credits, "reset": status.Reset, "metadata_seconds": 60, "confirmation_seconds": 60}
-	return 200, M{"digest": digest, "templates": plan, "windows": windows, "budget": budget, "external_requests": 0, "simulation": true, "payable_usd": 0}
+	return 200, M{"digest": digest, "templates": plan, "preserved_pages": preserved, "windows": windows, "budget": budget, "external_requests": 0, "simulation": true, "payable_usd": 0}
 }
 
 func disclosureDigest(p *Principal, sc provider.Scenario, plan []provider.Template, scope string, v policy.Status) string {

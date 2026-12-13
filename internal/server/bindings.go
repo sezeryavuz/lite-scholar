@@ -251,7 +251,12 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	if library.Decode(b, &in) != nil {
 		return errResult(library.Invalid)
 	}
-	plan, e := in.Scenario.Preview()
+	bound, e := in.Scenario.ForRecovery(s.Store)
+	if e != nil {
+		return errResult(e)
+	}
+	in.Scenario = bound
+	plan, preserved, e := in.Scenario.Pending()
 	if e != nil {
 		return errResult(e)
 	}
@@ -270,7 +275,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 		sim.Variants = append(sim.Variants, library.Variant{Language: "tr", Query: "gölgeleme yaprak sıcaklığı"})
 	}
 	if in.Confirm == "" {
-		return s.reviewDiscovery(p, sc, plan, scope, sim)
+		return s.reviewDiscovery(p, sc, plan, scope, sim, preserved)
 	}
 	status, e := s.Ledger.Status()
 	if e != nil {

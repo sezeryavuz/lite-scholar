@@ -46,6 +46,7 @@ function discoveryPreview(profiles,scenario,plan,local){
   },true)
   panel('Disclosure preview',el('h2','Fixture transport only'),
     el('p','Authored responses only. No payment or external requests. Check the fixed search terms, identifiers and disclosure losses below.'),
+    ...(scenario.resume?[el('p',quantity(plan.preserved_pages,'saved page')+' retained without another request. Check the first unread page for each remaining route. If its cursor expires, review a new preview before restarting the interval.')]:[]),
     el('p',b.initial_metadata+' initial metadata operations · '+b.initial_units+' requested included units · '+quantity(b.confirmed_files,'confirmed file')),
     el('p','At most '+b.run_attempts+' metadata attempts and '+b.run_bytes+' decoded bytes within '+b.metadata_seconds+' seconds. Up to '+quantity(maxPages,'page')+' per approved query, two retries for eligible transient failures and no automatic file retry.'),
     el('p','Today · '+b.daily_attempts+' attempts, '+b.daily_bytes+' bytes, '+b.included_units+' included units and '+quantity(b.file_slots,'file slot')+' left. Reset '+b.reset+'.'),
@@ -57,7 +58,7 @@ function discoveryPreview(profiles,scenario,plan,local){
   for(const [i,t] of plan.templates.entries()){
     const w=plan.windows[i]
     const q=t.query
-    const route=detail((i+1)+' · '+q.provider+' · '+q.operation+(q.language?' · '+q.language:'')+(q.tag?' · '+q.tag:''),
+    const route=detail((i+1)+' · '+q.provider+' · '+q.operation+' · page '+((q.page||0)+1)+(q.language?' · '+q.language:'')+(q.tag?' · '+q.tag:''),
       el('p',suggestion(q.provider)),
       el('code','https://'+t.host+t.path+'\n'+JSON.stringify(t.parameters||{},null,2)),
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),

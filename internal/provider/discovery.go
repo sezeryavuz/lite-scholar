@@ -17,6 +17,8 @@ import (
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
 	Cache        bool `json:"cache,omitempty"`
+	kept         map[string]library.Coverage
+	retryNotices bool
 	limits       *policy.Limits
 	arrival      func(library.Coverage, []string)
 	due          time.Time
@@ -74,7 +76,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 			q.From, q.To = "2024-01-01", "2026-12-10"
 		case "crossref":
 			q.From, q.To = "2024-01-01", "2026-12-10"
-			if sc.Base != "" && !sc.Resume {
+			if sc.Base != "" && (!sc.Resume || sc.retryNotices) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "notices", ID: "10.0000/plot-a"}))
 			}
 		case "datacite":
@@ -168,7 +170,7 @@ type simulationState struct {
 	now       func() time.Time
 }
 
-func (x *simulationState) restore(previous library.Run, resume bool) {
+func (x *simulationState) restore(previous library.Run, prior map[string]library.Coverage) {
 	for _, h := range previous.Hits {
 		if h.Source == "pmc" || h.Source == "pmc_cloud" {
 			if m, e := x.store.Edition(h.Edition); e == nil && m.Original != "" {
@@ -176,20 +178,19 @@ func (x *simulationState) restore(previous library.Run, resume bool) {
 			}
 		}
 	}
-	if !resume {
+	if prior == nil {
 		return
 	}
-	for _, c := range previous.Sources {
-		if c.Status == "ok" || c.Status == "empty" {
-			x.prior[c.Fingerprint] = c
-		}
-	}
+	x.prior = prior
 	// Retain successful observations in original source order.
 	byID := map[string]library.Hit{}
 	for _, h := range previous.Hits {
 		byID[h.Edition] = h
 	}
 	for _, o := range previous.Observations {
+		if _, ok := x.prior[o.Route]; !ok {
+			continue
+		}
 		h, ok := byID[o.Edition]
 		if !ok {
 			continue
@@ -425,6 +426,13 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 }
 
 func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Ledger, q library.Question, now func() time.Time, sleep func(context.Context, time.Duration) error) (library.Run, error) {
+	if sc.Resume && sc.kept == nil {
+		bound, e := sc.ForRecovery(st)
+		if e != nil {
+			return library.Run{}, e
+		}
+		sc = bound
+	}
 	templates, e := sc.Preview()
 	if e != nil {
 		return library.Run{}, e
@@ -435,7 +443,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		fail[p.Host] = 429
 	}
 	gap, _ := Lookup(sc.PageGap)
-	fixture := Fixture{Failures: fail, Refresh: sc.Base != "" && !sc.Resume, TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
+	fixture := Fixture{Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.retryNotices), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
@@ -455,7 +463,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		if e != nil || prev.Mode != "simulation" || sc.Resume && (prev.Question != q.ID || !slices.Equal(q.Sources, sc.Sources)) {
 			return x.run, library.Invalid
 		}
-		x.restore(prev, sc.Resume)
+		x.restore(prev, sc.kept)
 	}
 	x.passes(ctx, sc, &b, g, templates)
 	for _, reason := range sc.excluded {

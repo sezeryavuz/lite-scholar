@@ -130,6 +130,22 @@ GOPROXY=off go test -count=1 -timeout 10m ./internal/provider ./internal/policy 
 GOPROXY=off go test -race -count=1 -timeout 10m ./internal/provider -run 'Test(FeedExtension|PerOperationFailureAccounting|MismatchedResponseKeepsGap|OfflineContract|ChangedPolicyNeedsAnotherReview)$' -v
 ```
 
+## Recover a failed operation
+
+Open a manual simulated run and choose **Simulate discovery → Preview gap
+recovery**. Keep the same source order, variants and page scope. Check the
+count of retained pages and each first unread request. A consumed token in a
+finished chain does not force the source to start again. A missing page
+needs an unexpired continuation. When it expires, review the restart of
+that particular interval. The earlier snapshot remains available for
+comparison. A failed DOI status check on refresh stays in the recovery
+request. Calendar occurrences use their separate checkpoint path.
+
+A change between review and confirmation can invalidate the preview.
+Retrieve current rights before trying again. A withdrawn edition blocks
+continuation of the affected run. The [API regression](../internal/server/recovery_test.go)
+uses a synthetic clock to check both refusals.
+
 ## Checking a continuation
 
 A second page needs an explicit disclosure preview. The simulated study offers

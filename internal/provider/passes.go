@@ -105,6 +105,12 @@ func (x *simulationState) passes(ctx context.Context, sc Scenario, b *Broker, g 
 				case !sc.TwoPages || q.Page >= 1:
 					c.Status, c.Reason = "partial", "outside approved page range"
 				default:
+					// Replaying a chain that already closed needs no new cursor grant.
+					if _, saved := x.prior[library.Digest(next)]; saved {
+						p.current = next
+						queue = append(queue, p)
+						break
+					}
 					until, e := time.Parse(time.RFC3339, c.NextExpiry)
 					if e != nil || !until.After(x.now()) {
 						c.Status, c.Reason = "partial", "continuation expired · restart the date window"
@@ -138,7 +144,7 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	id := t.Query.Provider
 	now := x.now
 	key := library.Digest(t)
-	if prev, ok := x.prior[key]; ok && (prev.Next == "" || now().UTC().Format(time.RFC3339) < prev.NextExpiry) {
+	if prev, ok := x.prior[key]; ok {
 		prev.Attempts, prev.Bytes, prev.Credits = 0, 0, 0
 		prev.Reason = "preserved from " + sc.Base
 		prev.Receipts = nil
