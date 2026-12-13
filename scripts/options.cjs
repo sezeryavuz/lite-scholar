@@ -20,7 +20,11 @@ module.exports=async function routeOptions(page,click,shot){
     await click('Compare sources')
     await panel.getByText('Where could this search miss evidence?').waitFor()
   }
-  const get=async path=>(await page.request.get(base+path)).json()
+  const get=async path=>{
+    const response=await page.request.get(base+path)
+    assert.equal(response.status(),200)
+    return response.json()
+  }
   const initial=(await get('owner/providers')).ledger
   await page.fill('#query','confidentialalpha')
   await page.locator('#protocol>summary').click()

@@ -29,7 +29,22 @@ async function main(){
     const shot=async name=>{if(shots)await page.screenshot({path:path.join(shots,name+'.png')})}
     await page.goto(origin)
     await page.fill('#code',code)
+    // Hold the write until a separate client has verified the unauthenticated boundary.
+    const testingLogin=process.argv.includes('--options')
+    let release
+    if(testingLogin){
+      const gate=new Promise(resolve=>{release=resolve})
+      await page.route(origin+'/v1/session',async route=>{
+        if(route.request().method()==='POST')await gate
+        await route.fallback()
+      })
+    }
     await page.press('#code','Enter')
+    if(testingLogin){
+      try{assert.equal((await page.request.get(origin+'/v1/owner/providers')).status(),401)}
+      finally{release()}
+    }
+    await page.locator('#workspace').waitFor()
     if(process.argv.includes('--windows')){
       await require('./windows.cjs')(page,click,shot)
       assert.equal(external,0)
