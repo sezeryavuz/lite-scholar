@@ -136,7 +136,7 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			return
 		}
 		switch p.ID {
-		case "openalex", "crossref", "datacite", "pmc_id":
+		case "openalex", "crossref", "datacite", "pmc_id", "trdizin":
 			o.Operation = "resolve"
 		case "unpaywall":
 			o.Operation = "locate"
@@ -202,6 +202,9 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			}
 			if s.PublicationDays && (p.ID == "openalex" || p.ID == "crossref") {
 				shape.Date = "publication · inclusive days"
+			}
+			if s.PublicationDays && p.ID == "trdizin" {
+				shape.Date = "publication · inclusive years"
 			}
 			if s.EventDays && p.ID == "hn_search" {
 				shape.Date = "creation · UTC days"

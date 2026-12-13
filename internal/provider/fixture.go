@@ -154,7 +154,19 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "eutils.ncbi.nlm.nih.gov":
 			body = biomedicalFixture(path, r.URL.Query())
 		case "search.trdizin.gov.tr":
-			body = `{"total":1,"items":[{"id":"61","language":"tr","title":"Gölge altında yaprak sıcaklığı","year":2025,"url":"https://example.org/tr/61"}]}`
+			item := `{"id":"61","language":"TUR","title":"Gölge altında yaprak sıcaklığı","otherTitles":["Leaf temperature in shade"],"year":2025,"publicationType":"RESEARCH","doi":"10.0000/kent"}`
+			if f.Refresh {
+				item = strings.Replace(item, "RESEARCH", "RETRACTED", 1)
+			}
+			switch path {
+			case "/api/public/yayin/doi/":
+				body = item
+			case "/api/defaultSearch/publication/":
+				body = `{"page":1,"total":1,"items":[` + item + `]}`
+				if f.Refresh {
+					body = `{"page":1,"total":2,"items":[` + item + `,{"id":62,"language":"TUR","year":"2026","title":"Düzeltme · ölçüm saati","publicationType":"CORRECTION","doi":"10.0000/kent-fix"}]}`
+				}
+			}
 		case "zenodo.org":
 			body = `{"id":321,"doi":"10.0000/plot-dataset","metadata":{"title":"Shade canopy measurements","publication_date":"2026-12-07","access_right":"open","version":"2"}}`
 			if path == "/api/records" {

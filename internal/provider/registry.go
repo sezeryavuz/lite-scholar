@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv":
 		return id + "/4"
-	case "datacite", "doaj", "pubmed":
+	case "datacite", "doaj", "pubmed", "trdizin":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo":
+	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "github", "stack", "openml", "openaire", "europepmc", "zenodo":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -72,17 +72,18 @@ func Lookup(id string) (Profile, bool) {
 }
 
 type Query struct {
-	Clock    string `json:"clock,omitempty"`
-	Provider string `json:"provider,omitempty"`
-	Op       string `json:"operation,omitempty"`
-	Terms    string `json:"terms,omitempty"`
-	ID       string `json:"id,omitempty"`
-	From     string `json:"from,omitempty"`
-	To       string `json:"to,omitempty"`
-	Page     int    `json:"page,omitempty"`
-	Cursor   string `json:"cursor,omitempty"`
-	Tag      string `json:"tag,omitempty"`
-	Language string `json:"language,omitempty"`
+	RecordLanguage string `json:"record_language,omitempty"`
+	Clock          string `json:"clock,omitempty"`
+	Provider       string `json:"provider,omitempty"`
+	Op             string `json:"operation,omitempty"`
+	Terms          string `json:"terms,omitempty"`
+	ID             string `json:"id,omitempty"`
+	From           string `json:"from,omitempty"`
+	To             string `json:"to,omitempty"`
+	Page           int    `json:"page,omitempty"`
+	Cursor         string `json:"cursor,omitempty"`
+	Tag            string `json:"tag,omitempty"`
+	Language       string `json:"language,omitempty"`
 }
 type Template struct {
 	Mapper     string        `json:"mapper,omitempty"`
@@ -133,6 +134,9 @@ func Translate(q Query) (Template, error) {
 	limits := limitsFor(p, q.Op)
 	t.Cadence = time.Duration(limits.Cadence) * time.Millisecond
 	t.Cap, t.Credits, t.File, t.MaxBytes = limits.Cap, limits.Credits, limits.File, limits.Decoded
+	if q.RecordLanguage != "" && q.Provider != "trdizin" {
+		return t, library.Invalid
+	}
 	if q.Clock != "" && (q.From == "" || q.To == "" || !supportsClock(q)) {
 		return t, library.Invalid
 	}
@@ -293,11 +297,9 @@ func Translate(q Query) (Template, error) {
 			return t, err
 		}
 	case "trdizin":
-		put("q", q.Terms)
-		put("order", "relevance-DESC")
-		put("page", page)
-		put("limit", "50")
-		t.Loss = "year precision · review full dates locally"
+		if e := nationalRequest(&t); e != nil {
+			return t, e
+		}
 	case "datacite":
 		if q.Op == "resolve" {
 			if library.DOI(id) == "" {

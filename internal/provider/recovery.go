@@ -99,12 +99,12 @@ func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
 			return sc, library.Invalid
 		}
 	}
-	sc.retryNotices = slices.ContainsFunc(previous.Sources, func(c library.Coverage) bool {
-		return c.Source == "crossref" && c.Operation == "notices"
-	})
-	sc.retryPreprint = slices.ContainsFunc(previous.Sources, func(c library.Coverage) bool {
-		return c.Source == "arxiv" && c.Operation == "resolve"
-	})
+	sc.rechecks = map[string]bool{}
+	for _, c := range previous.Sources {
+		if c.Source == "crossref" && c.Operation == "notices" || (c.Source == "arxiv" || c.Source == "trdizin") && c.Operation == "resolve" {
+			sc.rechecks[c.Source] = true
+		}
+	}
 	plan, e := sc.Preview()
 	if e != nil {
 		return sc, e

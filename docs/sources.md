@@ -248,6 +248,32 @@ and redistribution require [separate review](https://www.nlm.nih.gov/databases/d
 The [fixture cases](../internal/provider/pubmed_test.go) and
 [mobile walkthrough](../scripts/biomed.cjs) use invented facts and identifiers.
 
+### Checking a national journal record
+
+Use `trdizin` alone in **Simulate discovery** and select both languages.
+The example matches the same publication twice. Inspect **Original result
+lists** for both observations. Each route contributes at most one vote per
+family. Repeat discovery to recheck the known DOI. The retraction updates
+the warning on the existing edition. The correction has its own publication
+code and makes no assertion about the affected paper without a verified link.
+
+The [integration guide](https://development.trdizin.gov.tr/) describes
+publication searches, language and type facets, publication years and
+a single-DOI query. Keep query and publication languages independent.
+The adapter maps inclusive years, up to twelve per template, with 50
+results per page. Repeated year parameters include both boundary years.
+Check partial dates separately. Treat a mismatch in the DOI, year,
+publication language or record type as a gap.
+
+An IP outside Türkiye shares a 60-request minute. The domestic limit is
+300. The local simulator uses one start per five seconds and applies
+the installation budget. IP blocking and other services using the same
+egress remain operator concerns. The available [terms page](https://trdizin.gov.tr/kullanim-sartlari.html)
+establishes no permission to republish these records. Keep real access off.
+The [authored response contract](../internal/provider/trdizin_test.go)
+tests a small synthetic schema only. Approved link and observation time
+are the proposed ceiling for a future route until retention is reviewed.
+
 ### Checking a directory
 
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
@@ -272,7 +298,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|National|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

@@ -47,7 +47,7 @@ func emptyCollection(tm Template) string {
 	case "stack":
 		return `{"items":[],"has_more":false,"quota_remaining":250}`
 	case "trdizin":
-		return `{"items":[]}`
+		return `{"items":[],"page":1,"total":0}`
 	case "datacite":
 		return `{"data":[]}`
 	case "zenodo":

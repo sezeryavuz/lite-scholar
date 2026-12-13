@@ -14,11 +14,12 @@ import (
 )
 
 type Record struct {
-	Citation                                                                                        *Citation `json:"citation,omitempty"`
-	Preprint                                                                                        *Preprint `json:"Preprint,omitempty"`
-	Journal                                                                                         string    `json:"Journal,omitempty"`
-	Serials                                                                                         []string  `json:"Serials,omitempty"`
-	OtherTitles                                                                                     []string  `json:"OtherTitles,omitempty"`
+	Index                                                                                           *NationalIndex `json:"national_index,omitempty"`
+	Citation                                                                                        *Citation      `json:"citation,omitempty"`
+	Preprint                                                                                        *Preprint      `json:"Preprint,omitempty"`
+	Journal                                                                                         string         `json:"Journal,omitempty"`
+	Serials                                                                                         []string       `json:"Serials,omitempty"`
+	OtherTitles                                                                                     []string       `json:"OtherTitles,omitempty"`
 	ID, Title, Type, Language, Date, Updated, Link, DOI, Version, Status, Parent, External, License string
 	Kids, References, Related                                                                       []string
 	Manuscript                                                                                      bool
@@ -233,7 +234,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			items = []any{m}
 		}
 	case "trdizin":
-		items = m["items"]
+		return nationalPage(q, m)
 	case "pubmed":
 		if q.Op == "search" {
 			return pubmedSearch(q, m)
@@ -388,8 +389,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			if d["access_right"] != "open" {
 				return p, library.Denied
 			}
-		case "trdizin":
-			r.Date = str(a["year"])
 		case "europepmc":
 			source := str(a["source"])
 			if r.ID == "" || len(source) < 2 || len(source) > 12 || strings.Trim(source, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != "" {

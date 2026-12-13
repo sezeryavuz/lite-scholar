@@ -37,6 +37,10 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 		q.ID = "321"
 	case "openml":
 		q.ID = "12"
+	case "trdizin":
+		if op == "resolve" {
+			q.ID, q.Terms = "10.0000/kent", ""
+		}
 	case "pubmed":
 		if op == "resolve" {
 			q.ID, q.Terms = "32001", ""

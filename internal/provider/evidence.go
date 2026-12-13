@@ -82,7 +82,7 @@ func review(p Profile) ReviewNotes {
 			"https://pubmed.ncbi.nlm.nih.gov/help/", "https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/",
 			"https://www.ncbi.nlm.nih.gov/sites/books/NBK25497/", "https://www.nlm.nih.gov/databases/download/terms_and_conditions.html")
 	case "trdizin":
-		source("Turkish journals", "Turkish and English", "publication query with relevance order, page and limit",
+		source("Turkish journals", "Turkish and English", "publication query by language, year or type with relevance order, page and limit, or one DOI",
 			"https://trdizin.gov.tr/kullanim-sartlari.html")
 	case "datacite":
 		source("research data", "multilingual", "metadata query, updated order and DOI lookup",

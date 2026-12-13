@@ -17,34 +17,33 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
-	Extended      bool   `json:"extended,omitempty"`
-	Action        string `json:"window_action,omitempty"`
-	depth         int
-	older         bool
-	Cache         bool `json:"cache,omitempty"`
-	kept          map[string]library.Coverage
-	retryNotices  bool
-	retryPreprint bool
-	limits        *policy.Limits
-	arrival       func(library.Coverage, []string)
-	due           time.Time
-	progress      func(string) (library.Progress, error)
-	excluded      []string
-	Sources       []string `json:"sources,omitempty"`
-	Offline       []string `json:"outages,omitempty"`
-	Copy          bool     `json:"copy,omitempty"`
-	CloudCopy     bool     `json:"cloud_copy,omitempty"`
-	ChangedPDF    bool     `json:"changed_pdf,omitempty"`
-	Base          string   `json:"base,omitempty"`
-	Resume        bool     `json:"resume,omitempty"`
-	TwoPages      bool     `json:"two_pages,omitempty"`
-	PageGap       string   `json:"page_gap,omitempty"`
-	Bilingual     bool     `json:"bilingual,omitempty"`
-	Scheduled     bool     `json:"-"`
-	AttemptLimit  int      `json:"-"`
-	tick          *library.Tick
-	allowed       func() bool
-	delay         time.Duration
+	Extended     bool   `json:"extended,omitempty"`
+	Action       string `json:"window_action,omitempty"`
+	depth        int
+	older        bool
+	Cache        bool `json:"cache,omitempty"`
+	kept         map[string]library.Coverage
+	rechecks     map[string]bool
+	limits       *policy.Limits
+	arrival      func(library.Coverage, []string)
+	due          time.Time
+	progress     func(string) (library.Progress, error)
+	excluded     []string
+	Sources      []string `json:"sources,omitempty"`
+	Offline      []string `json:"outages,omitempty"`
+	Copy         bool     `json:"copy,omitempty"`
+	CloudCopy    bool     `json:"cloud_copy,omitempty"`
+	ChangedPDF   bool     `json:"changed_pdf,omitempty"`
+	Base         string   `json:"base,omitempty"`
+	Resume       bool     `json:"resume,omitempty"`
+	TwoPages     bool     `json:"two_pages,omitempty"`
+	PageGap      string   `json:"page_gap,omitempty"`
+	Bilingual    bool     `json:"bilingual,omitempty"`
+	Scheduled    bool     `json:"-"`
+	AttemptLimit int      `json:"-"`
+	tick         *library.Tick
+	allowed      func() bool
+	delay        time.Duration
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
@@ -85,7 +84,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 			q.From, q.To = "2024-01-01", "2026-12-10"
 		case "crossref":
 			q.From, q.To = "2024-01-01", "2026-12-10"
-			if sc.Base != "" && (!sc.Resume || sc.retryNotices) {
+			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "notices", ID: "10.0000/plot-a"}))
 			}
 		case "datacite":
@@ -111,13 +110,21 @@ func (sc Scenario) Preview() ([]Template, error) {
 		case "arxiv":
 			// A bounded re-read sorted by last change overlaps the previous
 			// sample. Revisit the exact authored version as a separate lookup.
-			if sc.Base != "" && (!sc.Resume || sc.retryPreprint) {
+			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "2601.00001v2"}))
 			}
 			q.Terms = `(ti:shade OR abs:"shaded canopy") AND cat:cs.LG`
 		case "zenodo", "europepmc", "openaire", "openml", "stack":
 		case "trdizin":
+			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) {
+				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "10.0000/kent"}))
+			}
+			q.From, q.To = "2024-01-01", "2026-12-31"
 			q.Terms, q.Language = "gölge yaprak sıcaklığı", "tr"
+			if sc.Bilingual {
+				out = append(out, mustTemplate(q))
+				q.Terms, q.Language = "shade leaf temperature", "en"
+			}
 		case "pubmed":
 			out = append(out, biomedicalPlan(sc.Bilingual)...)
 			continue
@@ -291,6 +298,12 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if id == "trdizin" && item.Index != nil {
+			meta.Work = "trdizin:" + item.ID
+			meta.Link = "https://example.org/tr/" + item.ID
+			meta.Basis = "publication year"
+			meta.Note = "TR Dizin · " + item.ID + " · " + strings.Join(item.OtherTitles, " · ")
+		}
 		if id == "pubmed" && item.Citation != nil {
 			keepCitation(&meta, item)
 		}
@@ -305,7 +318,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		// observation. Do not mint a fresh edition for a status-only update.
 		if id == "crossref" {
 			meta.Note = "Authored response · "
-		} else if id != "pubmed" {
+		} else if id != "pubmed" && id != "trdizin" {
 			meta.Status = noticeAction(item.Status)
 		}
 		// Only these authored fixture relations have reviewed family links.
@@ -357,11 +370,14 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	}
 	for i, m := range saved {
 		item, rank := items[i], ranks[i]
-		if id == "crossref" || id == "pubmed" {
+		if id == "crossref" || id == "pubmed" || id == "trdizin" {
 			if action := noticeAction(item.Status); action != "" && action != m.Status {
 				reporter, note := "Crossref simulation", strings.Join(item.References, ", ")
 				if id == "pubmed" {
 					reporter, note = "PubMed simulation", "PMID "+item.ID+" · Retracted Publication"
+				}
+				if id == "trdizin" {
+					reporter, note = "TR Dizin simulation", "Publication "+item.ID+" · RETRACTED"
 				}
 				if _, e = x.store.Record(library.Event{Edition: m.ID, Kind: "notice", Action: action, Reviewer: "fixture", Reporter: reporter, Note: note}); e != nil {
 					return e
@@ -434,6 +450,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if p.ID == "trdizin" && item.Index != nil {
+		nationalObservation(&o, item)
+	}
 	if p.ID == "pubmed" && item.Citation != nil {
 		citationAssertions(&o, item)
 	}
@@ -481,6 +500,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 			path = titlePath
 		}
 		a := library.Assertion{Raw: v, Normal: strings.TrimSpace(v), Origin: o.ID, Path: path, Transform: mapper(p.ID), Confidence: "parsed fixture"}
+		if p.ID == "trdizin" && item.Index != nil {
+			nationalAssertion(&a, k, q, item)
+		}
 		if p.ID == "arxiv" {
 			switch k {
 			case "link":
@@ -531,7 +553,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		fail[p.Host] = 429
 	}
 	gap, _ := Lookup(sc.PageGap)
-	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.retryNotices || sc.retryPreprint), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
+	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || len(sc.rechecks) > 0), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
