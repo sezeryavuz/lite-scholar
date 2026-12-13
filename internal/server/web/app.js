@@ -827,7 +827,13 @@ async function scoped(path,body,revision,method) {
   }
   const response=await fetch('/v1/'+path,{headers,credentials:'omit',cache:'no-store',redirect:'error',
     method:method||(body?'POST':'GET'),body:body?JSON.stringify(body):undefined})
-  if(response.status===401){access='';$('limited').replaceChildren();$('welcome').hidden=false}
+  if([401,403,404].includes(response.status)){
+    access=''
+    $('limited').replaceChildren()
+    $('limited').hidden=true
+    $('welcome').hidden=false
+    throw Error('Shared view closed. Check current permissions and sign in again.')
+  }
   if(response.status===412)throw Error('The review changed. Reload decisions and compare before submitting again.')
   if(!response.ok)throw Error('This token cannot perform the requested action ('+response.status+').')
   return response.json()

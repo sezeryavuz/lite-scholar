@@ -392,8 +392,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if p.Audience != "" {
 		// A newly issued grant may reuse a lab alias on another snapshot.
 		// Recheck the current audience before consulting a durable receipt.
-		var x struct{ Run, Edition string }
-		if json.Unmarshal(b, &x) != nil || x.Run != p.Audience || !s.visible(p, x.Edition) {
+		var x struct{ Run, Edition, Stage string }
+		if json.Unmarshal(b, &x) != nil || x.Run != p.Audience || x.Stage == "full text" && !p.allows("passages:read") || !s.visible(p, x.Edition) {
 			fail(w, 403, "scope")
 			return
 		}

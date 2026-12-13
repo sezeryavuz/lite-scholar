@@ -3,7 +3,6 @@ package server
 import (
 	"net/http"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/sezeryavuz/lite-scholar/internal/library"
@@ -25,13 +24,9 @@ func (s *Server) issueClient(w http.ResponseWriter, p *Principal, b []byte) {
 		failure(w, e)
 		return
 	}
-	// A snapshot with narrower permissions cannot be projected as a shared collection.
-	for _, h := range run.Hits {
-		m, err := s.Store.Edition(h.Edition)
-		if err != nil || !m.Rights.Lab {
-			fail(w, 403, "private_snapshot")
-			return
-		}
+	if !s.shareable(run) {
+		fail(w, 403, "private_snapshot")
+		return
 	}
 	scopes := []string{"records:read"}
 	actor := library.ID("reader")
@@ -109,33 +104,56 @@ func permittedWrite(p *Principal, path string) bool {
 	}
 	return path == "/v1/decisions" && p.allows("screen:write") || path == "/v1/adjudications" && p.allows("adjudicate:write")
 }
+
+// A grant is for an approved snapshot. An omission or one narrower
+// edition invalidates the projection, even for a conditional re-read.
+func (s *Server) shareable(r library.Run) bool {
+	for _, c := range r.Sources {
+		if c.Source == "rights" && c.Status == "denied" {
+			return false
+		}
+	}
+	for _, h := range r.Hits {
+		m, err := s.Store.Edition(h.Edition)
+		if err != nil || !m.Rights.Lab {
+			return false
+		}
+	}
+	return true
+}
+
+// Construct the projection from allowed fields so additions to a private
+// record cannot silently expand a client grant.
 func scrubRun(r *library.Run) {
-	r.Base, r.Lineage, r.Index, r.Question = "", "", "", ""
-	for i := range r.Sources {
-		c := &r.Sources[i]
-		c.Request = ""
-		c.Route = ""
-		if strings.HasPrefix(c.Reason, "preserved from ") || strings.HasPrefix(c.Reason, "carried from ") {
-			c.Reason = "from an earlier snapshot"
-		}
-		c.Receipts = nil
-		c.Fingerprint = ""
-		c.Validator = ""
-		c.Next = ""
-		c.Frontier = nil
+	out := library.Run{ID: r.ID, Created: r.Created, Revision: r.Revision, Mode: r.Mode, Status: r.Status, Complete: r.Complete, Hits: []library.Hit{}}
+	for _, c := range r.Sources {
+		out.Sources = append(out.Sources, library.Coverage{
+			Source: c.Source, Status: c.Status, Operation: c.Operation, Clock: c.Clock, Page: c.Page,
+			HTTP: c.HTTP, Attempts: c.Attempts, Observed: c.Observed, Skipped: c.Skipped, Total: c.Total,
+		})
 	}
-	for i := range r.Hits {
-		h := &r.Hits[i]
-		h.Local = nil
-		h.Native = ""
-		h.MatchedDate, h.DateReview, h.DateBasis = "", "", ""
-		if !strings.HasPrefix(h.Why, "synthetic route") {
-			h.Why = "approved snapshot match"
-		}
+	for _, h := range r.Hits {
+		out.Hits = append(out.Hits, library.Hit{
+			Edition: h.Edition, Lane: h.Lane, Title: h.Title, Date: h.Date, Language: h.Language,
+			Why: "approved snapshot match", Status: h.Status, Source: h.Source, Link: h.Link, Hash: h.Hash,
+		})
 	}
-	r.Observations = nil
-	r.Context = nil
-	r.Tick = nil
-	r.Windows = nil
-	r.Graph = nil
+	*r = out
+}
+
+func sharedEdition(m library.Edition, passages bool) library.Edition {
+	out := library.Edition{ID: m.ID, Version: m.Version, Title: m.Title, Kind: m.Kind, Language: m.Language, Date: m.Date, Basis: m.Basis, Link: m.Link, DOI: m.DOI, Source: m.Source, Status: m.Status, Checked: m.Checked, Retrieved: m.Retrieved, Hash: m.Hash, Original: m.Original, Media: m.Media, Bytes: m.Bytes, Rights: library.Rights{Basis: m.Rights.Basis, Attribution: m.Rights.Attribution}}
+	if passages {
+		out.Abstract = m.Abstract
+	}
+	return out
+}
+
+func sharedEvidence(v library.Event) library.Event {
+	out := library.Event{ID: v.ID, Run: v.Run, Edition: v.Edition, Kind: v.Kind, Original: v.Original, Hash: v.Hash, Quote: v.Quote, QuoteHash: v.QuoteHash, Confirm: v.Confirm}
+	if v.Locator != nil {
+		l := v.Locator
+		out.Locator = &library.Locator{Section: l.Section, Page: l.Page, Printed: l.Printed, Paragraph: l.Paragraph, Bytes: l.Bytes, Box: l.Box, Glyphs: l.Glyphs}
+	}
+	return out
 }

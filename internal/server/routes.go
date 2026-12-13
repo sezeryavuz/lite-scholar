@@ -90,7 +90,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		if e != nil {
 			break
 		}
-		if p.Audience != "" && id != p.Audience {
+		if p.Audience != "" && (id != p.Audience || !s.shareable(run)) {
 			fail(w, 404, "not_found")
 			return
 		}
@@ -127,6 +127,15 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				return
 			}
 			items, err := st.Screening(id, p.Actor, p.Role == "reviewer")
+			if !p.allows("passages:read") {
+				titles := []library.Screening{}
+				for _, item := range items {
+					if item.Stage == "title" {
+						titles = append(titles, item)
+					}
+				}
+				items = titles
+			}
 			e = err
 			v = M{"revision": st.Revision(), "items": items}
 		case "findings":
@@ -268,10 +277,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m.Note = ""
 			}
 			if p.Role != "owner" {
-				m.Rights = library.Rights{Basis: m.Rights.Basis, Attribution: m.Rights.Attribution}
-				m.Note = ""
-				m.Native = ""
-				m.AttachedTo = ""
+				m = sharedEdition(m, p.allows("passages:read"))
 			}
 			metadata := M{"edition": m, "warning": m.Warning(st.Now())}
 			if len(authors) > 0 {
@@ -299,14 +305,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			e = library.Missing
 		}
 		if p.Audience != "" {
-			if ev.Run != p.Audience {
+			if e != nil || ev.Run != p.Audience {
 				e = library.Missing
 			}
-			ev.Regions = nil
-			if ev.Locator != nil {
-				ev.Locator.Note = ""
-			}
-			ev.Reviewer, ev.Note, ev.Reason, ev.Scope, ev.Prior = "", "", "", "", ""
+			ev = sharedEvidence(ev)
 		}
 		v = ev
 	case "exports":
@@ -368,13 +370,12 @@ func (s *Server) visible(p *Principal, id string) bool {
 		return true
 	}
 	r, e := s.Store.Run(p.Audience)
-	if e != nil {
+	if e != nil || !s.shareable(r) {
 		return false
 	}
 	for _, h := range r.Hits {
 		if h.Edition == id {
-			m, e := s.Store.Edition(id)
-			return e == nil && m.Rights.Lab
+			return true
 		}
 	}
 	return false

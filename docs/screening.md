@@ -38,6 +38,14 @@ for assigning unique aliases to different people and for safeguarding access.
 | Reviewer | Snapshot and own decisions | Append an independent decision |
 | Adjudicator | Snapshot and both decision streams | Resolve a current conflict |
 
+The server rechecks sharing across the snapshot when a client reads records
+or submits a decision. If a single edition loses permission, the snapshot
+closes to restricted readers, including cached reads and vote retries.
+The next denied browser action clears the shared view. Previously disclosed
+copies cannot be recalled. Title-only access excludes full-text decisions
+even after reissuing the same alias. Recheck the publication basis and
+attribution fields before granting access. Keep sensitive notes elsewhere.
+
 Readers cannot search hidden records. Restricted sessions get no search
 strategy, query routes or personal reviewer fields. Stage, edition, rule
 revision and snapshot must match. An adjudicator alias that participated
