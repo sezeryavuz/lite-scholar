@@ -1,0 +1,50 @@
+name: Missing source coverage
+description: Report a gap in an authored example or a public route definition.
+title: "[Coverage] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use the bundled synthetic study or a made-up example.
+        Never include private queries, credentials, provider bodies, documents,
+        screenshots of real work, identifying paths or confidential logs.
+  - type: input
+    id: revision
+    attributes:
+      label: LiteScholar commit and platform
+      placeholder: Short commit, operating system and architecture
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Public source name and operation
+      placeholder: For example, the Crossref search simulation
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Reported coverage
+      options:
+        - Partial or truncated
+        - Disabled or unavailable
+        - Wrong language or interval
+        - Missing result without a visible gap
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Synthetic reproduction and expected behavior
+      description: Include the selected lane, date precision, visible limit and status. Avoid request URLs.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public input check
+      options:
+        - label: I used only public metadata and fictional inputs and included no attachments.
+          required: true

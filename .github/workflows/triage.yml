@@ -1,0 +1,41 @@
+name: Issue classification
+on:
+  issues:
+    types: [opened, edited]
+permissions: {}
+jobs:
+  classify:
+    if: github.repository == 'sezeryavuz/lite-scholar' && !github.event.issue.pull_request
+    permissions:
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Add an existing label from a fixed list
+        env:
+          LABEL_TOKEN: ${{ github.token }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs')
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
+          const issue = event.issue
+          if (process.env.GITHUB_EVENT_NAME !== 'issues' ||
+              event.repository?.full_name !== 'sezeryavuz/lite-scholar' ||
+              !['opened', 'edited'].includes(event.action) ||
+              !issue || issue.pull_request || issue.state !== 'open' ||
+              !Number.isSafeInteger(issue.number) || issue.number < 1 ||
+              typeof issue.title !== 'string') process.exit(0)
+          const title = issue.title.slice(0, 32)
+          const label = title.startsWith('[Coverage] ') ? 'enhancement'
+            : title.startsWith('[Evidence] ') ? 'bug'
+            : title.startsWith('[Accessibility] ') ? 'accessibility' : ''
+          if (!label || issue.labels?.some(x => x.name === label)) process.exit(0)
+          const url = 'https://api.github.com/repos/sezeryavuz/lite-scholar/issues/' + issue.number + '/labels'
+          fetch(url, {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+            headers: {Authorization: 'Bearer ' + process.env.LABEL_TOKEN, 'Content-Type': 'application/json'},
+            body: JSON.stringify({labels: [label]})
+          }).then(r => {
+            if (!r.ok) throw Error('Label request failed')
+          }).catch(() => { process.exitCode = 1 })
+          JS
