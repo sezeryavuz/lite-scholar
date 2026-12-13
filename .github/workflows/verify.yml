@@ -29,13 +29,22 @@ jobs:
           GOPROXY: 'off'
           REQUIRE_PDF: '1'
       - run: npm test
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/container.sh
   required:
     if: always()
-    needs: [native]
+    needs: [native, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: All mandatory jobs completed
         env:
           NATIVE: ${{ needs.native.result }}
-        run: test "$NATIVE" = success
+          PACKAGE: ${{ needs.package.result }}
+        run: test "$NATIVE" = success && test "$PACKAGE" = success
