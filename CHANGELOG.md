@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+- Added the loopback Go application, SQLite FTS5 library and embedded UI
+  with saved questions, immutable snapshots and literal or ranked search.
+- Added edition-bound passage verification, original and extracted hashes,
+  warning history, contrary cases, study links, finding cards and diff views.
+- Added fixture-only source adapters, budget receipts, paused continuations,
+  manual calendar simulations and a separate citation suggestion pool.
+- Added the scoped v1 interface, disposable client, optional blinded screening,
+  contained PDF inspection, optional local transcription and bibliography sidecars.
+- Added evidence bundles, offline verification, storage pressure handling,
+  isolated backup and restore checks, native CI and container smoke tests.
+
+No tagged version, signing, package publication, hosted service or live source
+acceptance is implied by this development record.
