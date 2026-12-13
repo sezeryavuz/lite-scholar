@@ -144,3 +144,55 @@ func TestBindingPrincipalAndOperation(t *testing.T) {
 		t.Fatal("memory not cleared")
 	}
 }
+
+func TestResetRetiresGrantsPreservesHistory(t *testing.T) {
+	s := setup(t).app
+	a := manage(t, s)
+	before := s.Store.Profile
+	revision := s.Store.Revision()
+	add := func(name string) library.Subscription {
+		now := s.Store.Now()
+		sub, e := s.Store.Register(library.Subscription{Owner: "owner", Library: s.Store.Library, Lineage: name, Period: "daily", Zone: "UTC", Attempts: 1, Allowed: []string{"crossref"}, Next: now.Add(time.Hour), Expires: now.Add(10 * 24 * time.Hour), ValidUntil: now.Add(time.Hour)})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return sub
+	}
+	inactive := add("saved")
+	if _, e := s.Store.ControlSubscription(inactive.ID, "owner", "pause"); e != nil {
+		t.Fatal(e)
+	}
+	if e := s.Ledger.SetRoute("crossref", true, 0); e != nil {
+		t.Fatal(e)
+	}
+	v := a.call("provider-bindings", M{"provider": "openalex", "operation": library.ID("op"), "value": "fixture-" + library.ID("canary")}, 200)
+	preview := a.call("provider-test", M{"provider": "openalex", "handle": v["handle"], "operation": library.ID("op")}, 200)
+	a.call("provider-test", M{"provider": "openalex", "handle": v["handle"], "operation": library.ID("op"), "confirm": preview["confirm"]}, 200)
+	pending := a.call("provider-test", M{"provider": "openalex", "handle": v["handle"], "operation": library.ID("op")}, 200)
+	edit := a.call("limits", M{"reset": true}, 200)
+	active := add("pending")
+	a.call("limits", M{"reset": true, "confirm": edit["digest"]}, 409)
+	edit = a.call("limits", M{"reset": true}, 200)
+	if edit["revoke_schedules"] != float64(2) {
+		t.Fatal("withdrawal count")
+	}
+	result := a.call("limits", M{"reset": true, "confirm": edit["digest"]}, 200)
+	if result["binding"].(map[string]any)["handle"] != v["handle"] {
+		t.Fatal("reset deleted session value")
+	}
+	a.call("limits", M{"reset": true, "confirm": edit["digest"]}, 409)
+	a.call("provider-test", M{"provider": "openalex", "handle": v["handle"], "operation": library.ID("op"), "confirm": pending["confirm"]}, 409)
+	for _, id := range []string{active.ID, inactive.ID} {
+		row, e := s.Store.Subscription(id, "owner")
+		if e != nil || row.State != "revoked" || row.Grant != "" {
+			t.Fatal("grant survived")
+		}
+		if _, e := s.Store.ControlSubscription(id, "owner", "resume"); e != library.Denied {
+			t.Fatal("resumed after reset")
+		}
+	}
+	state, e := s.Ledger.Status()
+	if e != nil || state.Used.Attempts != 1 || state.Used.Auto != 1 || len(state.Preferences) != 0 || s.Store.Revision() != revision || s.Store.Profile != before {
+		t.Fatal("history changed", e)
+	}
+}

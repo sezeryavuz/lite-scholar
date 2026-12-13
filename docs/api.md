@@ -156,3 +156,15 @@ the quoted digest. A missing precondition returns 428 and changed material
 returns 412. Check the downloaded bytes independently. The service serializes
 one payload at a time. The consumer still needs memory or its own output
 space. Both operations require export permission.
+
+## Resetting preferences
+
+A preferences reset requires recent owner authentication. Preview it first.
+It lists existing source preferences, limits and the number of scheduled
+grants affected. Confirmation retires both paused and active authorizations,
+invalidates pending previews and bars further dispatches from earlier
+operations. Existing consumption, operator restrictions, storage policy,
+research and a session value survive. Erase the latter with Disconnect.
+A changed schedule or preference invalidates an older preview. If preference
+storage fails after revocation, grants stay retired and the error reports
+that the prior limits remain.

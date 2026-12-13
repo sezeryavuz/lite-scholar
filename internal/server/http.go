@@ -52,17 +52,18 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
-	pending   map[string]chan struct{}
-	Lab       bool
-	Store     *library.Store
-	Ledger    *policy.Ledger
-	Origin    string
-	Bootstrap string
-	signing   []byte
-	sessions  map[string]*Principal
-	mu        sync.Mutex
-	clients   chan struct{}
-	uploads   chan struct{}
+	generation uint64
+	pending    map[string]chan struct{}
+	Lab        bool
+	Store      *library.Store
+	Ledger     *policy.Ledger
+	Origin     string
+	Bootstrap  string
+	signing    []byte
+	sessions   map[string]*Principal
+	mu         sync.Mutex
+	clients    chan struct{}
+	uploads    chan struct{}
 }
 
 func New(st *library.Store, l *policy.Ledger, origin string) *Server {
@@ -308,7 +309,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	now = s.Store.Now()
 	if p.Role == "owner" && p.CSRF != "" {
-		r = r.WithContext(provider.WithCallerCheck(r.Context(), valid))
+		generation := s.generation
+		r = r.WithContext(provider.WithCallerCheck(r.Context(), func() bool { return generation == s.generation && valid() }))
 	}
 	if e != nil {
 		fail(w, 413, "body_limit")

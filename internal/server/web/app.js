@@ -383,7 +383,7 @@ $('settings').onclick=act(async()=>{
 })
 async function providers(){
   const x=await request('owner/providers')
-  panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. A self-hosted operator can inspect server memory.'),
+  panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
     el('p',!x.history_available?'Ledger unavailable · simulations blocked.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
   if(!x.history_available)return
@@ -429,7 +429,9 @@ function providerControls(x){
   }
   const limits=async (values,reset=false)=>{
     const plan=await request('owner/limits',{limits:values,reset})
-    panel('Review limits',el('pre',JSON.stringify(plan,null,2)),button('Confirm limits',async()=>{
+    panel('Review limits',el('h2',reset?'Restore installation preferences':'Check your limits'),
+      el('p',plan.reason),el('p',reset?'This cancels pending grants and revokes '+plan.revoke_schedules+' schedules. Network access stays off. Use Disconnect separately to erase a session value.':'A lower ceiling may stop an active search.'),
+      detail('Current and proposed values',el('pre',JSON.stringify(plan,null,2))),button('Confirm limits',async()=>{
       await request('owner/limits',{limits:values,reset,confirm:plan.digest})
       await providers()
     },true))
@@ -452,10 +454,13 @@ function providerControls(x){
     const args={provider:bound.provider,handle:bound.handle}
     controls.append(button('Preview test',async()=>{
       const plan=await request('owner/provider-test',{...args,operation:crypto.randomUUID()})
-      panel('Confirm one simulated request',el('p',plan.destination+' · '+plan.probe+' · '+plan.private_field+' · '+plan.bytes+' bytes maximum · zero payable spend'),
+      panel('Confirm one simulated request',el('h2',plan.operation+' · '+plan.probe),
+        el('p',plan.destination+' · '+plan.private_field+' · 1 attempt · '+plan.bytes+' bytes maximum · '+plan.units+' units · zero payable spend'),
+        el('p',plan.automatic_attempts_left+' test or background attempts and '+plan.automatic_bytes_left+' bytes remaining. Resets '+plan.reset+'. No external requests.'),
+        detail('Installation limits',el('pre',JSON.stringify(plan.limits,null,2))),
       button('Confirm test',async()=>{
         const result=await request('owner/provider-test',{...args,confirm:plan.confirm,operation:crypto.randomUUID()})
-        panel('Simulated result',el('p',result.status+' · '+result.attempts+' attempts · '+result.authentication))
+        panel('Simulated result',el('p',result.status+' · '+result.attempts+(result.attempts===1?' attempt · ':' attempts · ')+result.authentication))
       },true))
     }),button('Disconnect',async()=>{
       await request('owner/provider-bindings',{...args,operation:crypto.randomUUID()},'DELETE')

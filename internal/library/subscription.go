@@ -206,3 +206,37 @@ func (s *Store) Acknowledge(id string) error {
 	}
 	return nil
 }
+
+// RetireSubscriptions invalidates every outstanding authorization selected by
+// the preview. Keep an in-flight step's identity until it records its gap.
+func (s *Store) RetireSubscriptions(owner, expected string) error {
+	list, err := s.Subscriptions(owner)
+	if err != nil {
+		return err
+	}
+	if owner == "" || Digest(list) != expected {
+		return Conflict
+	}
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, before := range list {
+		if before.Grant == "" || before.State == "revoked" {
+			continue
+		}
+		next := before
+		next.State = "revoked"
+		next.Grant = ""
+		next.Detail = "authorization retired on preference reset"
+		res, err := tx.Exec("update checkpoint set content=? where k=? and content=?", JSON(next), before.ID, JSON(before))
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return Conflict
+		}
+	}
+	return tx.Commit()
+}

@@ -138,18 +138,48 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			fail(w, 503, "ledger_unavailable")
 			return
 		}
-		preview := library.Digest([]any{p.Library, x.Limits, x.Reset, v.Limits, v.Operator, v.Preferences})
+		var grants string
+		var count int
+		if x.Reset {
+			subs, err := s.Store.Subscriptions(p.Actor)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			grants = library.Digest(subs)
+			for _, sub := range subs {
+				if sub.Grant != "" && sub.State != "revoked" {
+					count++
+				}
+			}
+		}
+		preview := library.Digest([]any{p.Library, p.Actor, x.Limits, x.Reset, v.Limits, v.Operator, v.Preferences, grants, s.generation})
 		effective := x.Limits.Clamp(policy.Default())
 		if v.Operator.Limits != nil {
 			effective = effective.Clamp(*v.Operator.Limits)
 		}
 		if x.Confirm == "" {
-			send(w, 200, M{"digest": preview, "requested": x.Limits, "effective": effective, "reset_preferences": x.Reset, "reason": "product and provider ceilings, no usage reset"})
+			send(w, 200, M{"digest": preview, "requested": x.Limits, "effective": effective, "reset_preferences": x.Reset, "revoke_schedules": count, "current": v.Limits, "existing_preferences": v.Preferences, "network": "off", "reason": "Product, operator and provider ceilings remain. Current usage, credentials, storage policy and research are preserved."})
 			return
 		}
 		if preview == x.Confirm {
 			if x.Reset {
-				e = s.Ledger.ResetPreferences()
+				// Fail closed across the two stores. Stop pending grants before
+				// relaxing any preference. Never revive a grant after a failure.
+				if e = s.Store.RetireSubscriptions(p.Actor, grants); e != nil {
+					failure(w, e)
+					return
+				}
+				s.generation++
+				for _, session := range s.sessions {
+					session.plan = ""
+					session.preview = ""
+					session.thread = provider.ThreadPreview{}
+				}
+				if e = s.Ledger.ResetPreferences(); e != nil {
+					fail(w, 503, "grants_revoked_preferences_unchanged")
+					return
+				}
 			} else {
 				e = s.Ledger.Set(x.Limits)
 			}

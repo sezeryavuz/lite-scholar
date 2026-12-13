@@ -126,7 +126,17 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 				return
 			}
 			if in.Confirm == "" {
+				limits, err := s.Ledger.Status()
+				if err != nil {
+					fail(w, 503, "ledger_unavailable")
+					return
+				}
 				p.preview = library.ID("probe")
+				result["automatic_attempts_left"] = limits.Automatic
+				result["automatic_bytes_left"] = limits.AutomaticBytes
+				result["reset"] = limits.Reset
+				result["limits"] = limits.Limits
+				result["external_requests"] = 0
 				result["confirm"] = p.preview
 				result["destination"] = t.Host
 				result["operation"] = "resolve"
