@@ -47,6 +47,9 @@ func (s *Store) Revoke(id string) error {
 	if _, e = tx.Exec("update edition set meta=?,family='',source='',native='' where id=?", JSON(Edition{ID: id, Status: "revoked"}), id); e != nil {
 		return e
 	}
+	if e = rememberOriginal(tx, m); e != nil {
+		return e
+	}
 	if e = redactAlerts(tx, id, m.Work); e != nil {
 		return e
 	}
