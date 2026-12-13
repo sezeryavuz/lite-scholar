@@ -23,6 +23,7 @@ const detail = (title, ...nodes) => { const e = el('details'); e.append(el('summ
 const field = (name, type='input') => {
   const label = el('label',name)
   const input = Array.isArray(type) ? el('select') : el(type)
+  input.setAttribute("aria-label",name)
   if (Array.isArray(type)) for (const x of type) input.add(new Option(x,x))
   label.append(input)
   return {label, input, get value(){return input.value}}
@@ -178,11 +179,13 @@ async function inspect(h,jump){
       const loc=p.locator
       span.replaceChildren(el('small',label),quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
         detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),el('pre',(p.before||'')+p.quote+(p.after||'')))
+      let confirm,region
       if(m.media==='application/pdf') {
         const canvas=el('canvas')
         const img=new Image()
         canvas.setAttribute('aria-label','Physical page '+loc.page+', printed '+(loc.printed||'unknown')+'. Selected text: '+p.quote)
         img.onload=()=>{
+          if(confirm)confirm.disabled=false
           canvas.width=img.width;canvas.height=img.height
           const c=canvas.getContext('2d')
           c.drawImage(img,0,0)
@@ -200,12 +203,34 @@ async function inspect(h,jump){
           f.input.oninput=()=>{loc[k]=f.value}
           table.append(f.label)
         }
-        span.append(table)
+        const previous=related.filter(v=>v.kind==='evidence'&&v.locator.table&&v.locator.page!==loc.page)
+        if(previous.length){
+          region=field('Link another page region',['',...previous.map(v=>v.id)])
+          table.append(region.label)
+        }
+        if(verified?.locator.table){
+          const t=verified.locator
+          span.append(el('h3',t.caption),el('p',[t.row,t.column,t.unit,t.note].join(' · ')))
+        }else if(!verified)span.append(table)
+        const page=field('Jump to physical page')
+        page.input.type='number';page.input.min=1;page.input.max=200;page.input.value=loc.page
+        const adjacent=el('div')
+        span.append(detail('Inspect another page',page.label,button('Open page',()=>{
+          const n=Number(page.value)
+          if(!Number.isInteger(n)||n<1||n>200)throw Error('Choose a physical page from 1 to 200.')
+          const image=el('img')
+          image.alt='Physical page '+n+'. Visual comparison only.'
+          image.onerror=()=>adjacent.replaceChildren(el('p','No page available. Check the number or permissions.'))
+          image.src='/v1/editions/'+m.id+'/page?number='+n
+          adjacent.replaceChildren(image)
+        }),adjacent))
       }
-      if(!verified)span.append(button('I compared these words in context',async()=>{
-        await request('evidence',{kind:'evidence',run:run.id,edition:m.id,sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
+      if(!verified){confirm=button('I compared these words in context',async()=>{
+        await request('evidence',{kind:'evidence',run:run.id,edition:m.id,original_sha256:m.original,related_regions:region?.value?[region.value]:[],sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
         events=await request('runs/'+run.id+'/reviews');await inspect(h,false)
-      }))
+      })
+      confirm.disabled=m.media==='application/pdf'
+      span.append(confirm)}
     }
     const span=el('div')
     const section=field('Section heading'),a=field('Start byte'),z=field('End byte'),literal=field('Unique literal in this edition')

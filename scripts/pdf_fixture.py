@@ -27,9 +27,9 @@ def fixture(index=0):
             lines.append("0.3 0.45 0.36 RG 52 518 m 555 518 l S 52 474 m 555 474 l S 52 416 m 555 416 l S")
             show(64, 490, 14, "Site")
             show(313, 490, 14, "Noon difference (C)")
-            show(64, 438, 18, "Plot A")
+            show(64, 438, 18, "Plot A" if index < 30 else "Plot "+chr(65+index-30))
             show(350, 438, 20, "-", "S")
-            show(361, 438, 20, "2")
+            show(361, 438, 20, "2" if index < 30 else str(index-29))
             show(52, 376, 13, "Negative values indicate cooling. No yield measurements were taken.")
         else:
             show(52, 670, 26, "Plot observations")

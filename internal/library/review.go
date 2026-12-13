@@ -24,6 +24,8 @@ type Locator struct {
 	Note      string    `json:"note,omitempty"`
 }
 type Event struct {
+	Original  string   `json:"original_sha256,omitempty"`
+	Regions   []string `json:"related_regions,omitempty"`
 	Occurred  string   `json:"occurred,omitempty"`
 	Blind     bool     `json:"blind,omitempty"`
 	Resolves  []string `json:"resolves,omitempty"`
@@ -164,6 +166,12 @@ func (s *Store) CheckQuote(v Event) error {
 	if e != nil {
 		return e
 	}
+	if m.Original != v.Original {
+		return Conflict
+	}
+	if m.Media != "application/pdf" && (len(l.Box) > 0 || len(l.Glyphs) > 0 || l.Printed != "" || l.Table != "" || l.Caption != "" || l.Row != "" || l.Column != "" || l.Unit != "" || l.Note != "" || len(v.Regions) > 0) {
+		return Conflict
+	}
 	if m.Original != "" {
 		if _, e = s.Read(m.ID, true); e != nil {
 			return e
@@ -241,7 +249,7 @@ func (s *Store) Record(v Event) (Event, error) {
 			return v, Conflict
 		}
 	}
-	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil || v.Hash != "" || v.QuoteHash != "" || v.Confirm || v.Scope != "") ||
+	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil || v.Original != "" || len(v.Regions) > 0 || v.Hash != "" || v.QuoteHash != "" || v.Confirm || v.Scope != "") ||
 		v.Kind != "claim" && (v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
 		v.Kind != "decision" && v.Kind != "adjudication" && (v.Blind || len(v.Resolves) > 0 || v.Stage != "" || v.Rule != "") ||
 		v.Kind != "relation" && v.Target != "" || v.Kind != "notice" && (v.Reporter != "" || v.Link != "" || v.Occurred != "") ||
@@ -250,6 +258,18 @@ func (s *Store) Record(v Event) (Event, error) {
 	}
 	switch v.Kind {
 	case "evidence":
+		if v.Original == "" {
+			v.Original = m.Original
+		}
+		if len(v.Regions) > 8 || len(v.Regions) > 0 && (v.Locator == nil || v.Locator.Table == "") {
+			return v, Invalid
+		}
+		for _, ref := range v.Regions {
+			linked, err := s.Event(ref)
+			if err != nil || linked.Kind != "evidence" || linked.Edition != v.Edition || linked.Locator.Page == v.Locator.Page || linked.Locator.Table != v.Locator.Table {
+				return v, Conflict
+			}
+		}
 		if e := s.CheckQuote(v); e != nil {
 			return v, e
 		}

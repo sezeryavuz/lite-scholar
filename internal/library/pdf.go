@@ -57,7 +57,7 @@ func (s *Store) checkPDF(id string, l Locator, ref Locator) error {
 		return Conflict
 	}
 	if l.Table == "" {
-		if l.Row != "" || l.Column != "" {
+		if l.Row != "" || l.Column != "" || l.Caption != "" || l.Unit != "" || l.Note != "" {
 			return Conflict
 		}
 		return nil
@@ -70,6 +70,13 @@ func (s *Store) checkPDF(id string, l Locator, ref Locator) error {
 		return e
 	}
 	before := string(b[:l.Bytes[0]])
+	after := string(b[l.Bytes[1]:])
+	if strings.HasSuffix(strings.TrimRight(before, " \t"), "−") || strings.HasSuffix(strings.TrimRight(before, " \t"), "-") {
+		return Conflict
+	}
+	if len(before) > 0 && strings.ContainsAny(before[len(before)-1:], "0123456789.,") || len(after) > 0 && strings.ContainsAny(after[:1], "0123456789.,") {
+		return Conflict
+	}
 	_, last, _ := strings.Cut(before[strings.LastIndex(before, "\f")+1:], l.Caption)
 	if !strings.Contains(l.Caption, l.Table) || !strings.Contains(l.Column, l.Unit) || !strings.Contains(last, l.Column) || !strings.Contains(last, l.Row) || strings.Index(last, l.Row) < strings.Index(last, l.Column) {
 		return Conflict

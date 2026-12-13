@@ -28,6 +28,10 @@ jobs:
         env:
           GOPROXY: 'off'
           REQUIRE_PDF: '1'
+      - run: scripts/cells.sh
+        env:
+          GOPROXY: 'off'
+      - run: python3 scripts/client.py
       - run: npm test
   package:
     runs-on: ubuntu-24.04
