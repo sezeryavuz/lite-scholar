@@ -111,6 +111,13 @@ async function main(){
       assert.deepEqual(errors,[])
       return
     }
+    if(process.argv.includes('--pmc')||process.argv.includes('--pmc-fallback')){
+      await require('./pmc.cjs')(page,click,process.argv.includes('--pmc-fallback'))
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--academic')){
       await require('./academic.cjs')(page,click)
       assert.equal(limited,0)

@@ -118,3 +118,7 @@ dialog:has(.source-order){width:min(850px,95vw)}
 .cost-summary{border-left:4px solid var(--action);padding:12px 16px;background:var(--wash);margin:15px 0 10px}
 #panel .source-order~div>.row{margin:10px 0}
 @media(max-width:440px){.source-order li{padding:12px}.source-order button{padding:7px 9px}}
+.copy-review{padding:14px 18px;margin:18px 0;border-radius:14px;background:var(--wash)}
+.copy-review h3{margin-top:0}
+.copy-review p{margin:7px 0}
+.copy-review code,.archive-facts code{display:block;overflow-wrap:anywhere}

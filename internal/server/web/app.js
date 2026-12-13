@@ -234,7 +234,7 @@ async function openRun(id,target){
   if(ticket!==navigation)return
   run=snapshot;hits=items
   for(const b of $('tools').querySelectorAll('button'))b.disabled=false
-  $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('mode').textContent=(run.mode==='copy'?'Simulated copy inspection':run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base && $('runs').options.length<2
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
@@ -265,6 +265,7 @@ async function openRun(id,target){
     $('coverage').append(actions)
   }
   const seeds=hits.filter(h=>['openalex','crossref'].includes(h.source)&&h.lane==='research')
+  archiveReceipts(run,$('coverage'))
   if(run.mode==='simulation'&&!run.schedule)windowActions(run,question,$('coverage'))
   if(run.mode==='simulation'&&seeds.length)$('coverage').append(button('Trace citations',()=>pickGraph(seeds)))
   if(run.graph)$('coverage').append(drawGraph(run.graph))
@@ -283,7 +284,11 @@ async function openRun(id,target){
     if(!h)throw Error('Access or contents changed. Recheck this edition.')
     await inspect(h,true,undefined,target)
     if(navigation===ticket)$('reader').focus()
-  }else if(hits.length)await inspect(hits[0],false)
+  }else if(hits.length){
+    const verified=run.mode==='copy'&&run.sources.find(c=>!c.preserved&&c.status==='ok'&&['jats','pdf'].includes(c.operation))
+    const chosen=verified&&hits.find(h=>h.source===verified.source&&h.sha256)
+    await inspect(chosen||hits[0],false)
+  }
 }
 function filterLane(lane) {
   closeQueue()
@@ -299,8 +304,9 @@ function filterLane(lane) {
   }
   if(!hits.length){
     const location=run.coverage_complete&&run.mode==='simulation'&&run.sources.every(c=>c.operation==='locate')
-    const message=location?'Location check only':!run.coverage_complete?'No accessible results · incomplete coverage':run.mode==='simulation'?'No titles in the selected sample':'No local matches'
-    $('list').append(el('h2',message),el('p',location?'Location checks add no papers. Start a search or import a permitted edition.':'Check the coverage details. Try fewer terms or import a permitted source.'))
+    const checked=run.coverage_complete&&run.mode==='simulation'&&run.sources.every(c=>c.source==='pmc_id')
+    const message=checked?'Identifier check only':location?'Location check only':!run.coverage_complete?'No accessible results · incomplete coverage':run.mode==='simulation'?'No titles in the selected sample':'No local matches'
+    $('list').append(el('h2',message),el('p',checked?'See the archive check for version and manuscript status. This lookup adds no papers.':location?'Location checks add no papers. Start a search or import a permitted edition.':'Check the coverage details. Try fewer terms or import a permitted source.'))
   }
   for(const h of hits.filter(h=>matches(h,lane))){
     const b=button('',()=>inspect(h,true))
@@ -348,6 +354,7 @@ async function inspect(h,jump,evidenceID,target){
   if(m.doi)out.append(el('p','DOI · '+m.doi))
   if(m.note)out.append(el('p',m.note))
   academicDetails(out,h)
+  editionCopy(out,h,m)
   depositDetails(out,h)
   productDetails(out,h)
   instituteDetails(out,h)
@@ -493,7 +500,7 @@ async function inspect(h,jump,evidenceID,target){
         span.replaceChildren(el('p',error.message,'warning'))
       }
     })))
-    try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:m.source==='fixture'?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
+    try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
   if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))

@@ -37,7 +37,8 @@ function discoveryPreview(profiles,scenario,plan,local){
   const excluded=profiles.sources.filter(p=>!picks.includes(p.id))
   const maxPages=plan.page_limit||(scenario.two_pages?2:1)
   const windowAction=scenario.window_action
-  const heading=windowAction==='older'?'Include earlier publications':windowAction==='continue'?'Continue the selected window':'Fixture transport only'
+  const linked=!!(scenario.from_edition||scenario.cloud_gap)
+  const heading=linked?'Inspect a permitted copy':windowAction==='older'?'Include earlier publications':windowAction==='continue'?'Continue the selected window':'Fixture transport only'
   const restart=windowAction==='continue'&&plan.templates.some(t=>!t.query.page)
   const reason=p=>{
     const op=profiles.operations[p.id].operations.find(o=>o.fixture)
@@ -61,7 +62,8 @@ function discoveryPreview(profiles,scenario,plan,local){
     el('p','At most '+b.run_attempts+' metadata attempts and '+b.run_bytes+' decoded bytes within '+b.metadata_seconds+' seconds. Up to '+quantity(maxPages,'page')+' per approved search, subject to stricter route limits. Two retries for eligible transient failures and no automatic file retry.'),
     el('p','Today · '+b.daily_attempts+' attempts, '+b.daily_bytes+' bytes, '+b.included_units+' included units and '+quantity(b.file_slots,'file slot')+' left. Reset '+b.reset+'.'),
     ...(b.confirmed_files?[el('p','Separate file · up to '+b.file_limit+' decoded bytes in '+b.confirmation_seconds+' seconds for the selected edition.')]:[]),
-    row(confirm,windowAction?button('Back to snapshot',()=>$('modal').close()):button('Edit sources',()=>discoveryPicker(profiles,scenario))),shown,
+    ...(plan.file_review?[copyDisclosure(plan.file_review,linked)]:[]),
+    row(confirm,(windowAction||linked)?button('Back to snapshot',()=>$('modal').close()):button('Edit sources',()=>discoveryPicker(profiles,scenario))),shown,
     el('h3','Approved order for this preview'),
     el('p','Current windows share the ledger. Each estimate assumes this route runs alone. A balance check, outage, competing request or cancellation can reduce it. '+(scenario.cache?'Only complete anonymous OpenAlex and Crossref fixture pages are eligible for temporary reuse. Refresh always checks again and may return a gap.':'Metadata reuse is off for this run.')),
     detail('Excluded sources · '+excluded.length,...excluded.map(p=>el('p',p.id+' · '+reason(p)))))
@@ -78,6 +80,9 @@ function discoveryPreview(profiles,scenario,plan,local){
       route.append(el('p','One fixed URL. No search terms sent. Filter titles and categories here. At most 100 entries, six hours between checks.'))
       if(scenario.base)route.append(el('p','Revalidate a matching authorized sample. The check counts even when nothing changed.'))
     }
+    if(q.provider==='pmc_id')route.append(el('p','Identifier check only. Verify the version and manuscript status. No real contact details or response data are sent.'))
+    if(q.provider==='pmc_cloud')route.append(el('p',q.operation==='locate'?'Review the exact version, license, reported status and historical scan flag. Availability alone grants no file rights.':'Only the approved object can be read. Ignore any other links and verify the full file digest.'))
+    if(q.provider==='pmc')route.append(el('p','Check the pmc-open record, edition and rights before extracting a passage. An author manuscript requires its own review.'))
     if(q.provider==='oai_demo'){
       const note={
         identify:'Verify the institute, daily granularity and deletion policy first.',
@@ -202,9 +207,12 @@ async function runDiscovery(scenario,plan,shown){
     throw e
   }
   if(!active()||run?.id!==x.run)return
-  // The close event is queued. Clear it before opening a temporary review.
-  await dismissPanel()
-  if(run?.id!==x.run||$('modal').open)return
+  // Move keyboard focus as the dialog closes. Waiting for the queued
+  // close event first could steal focus from a subsequent interaction.
+  const closed=dismissPanel()
+  if(run.mode==='copy'&&!dialog.open)$('reader').focus()
+  await closed
+  if(run?.id!==x.run||dialog.open)return
   if(x.location_review)showLocations(x.location_review)
   else if(x.transient==='discarded')$('message').textContent='The earlier location check was discarded. A new lookup needs another preview.'
 }
@@ -250,6 +258,10 @@ async function discoveryPicker(profiles,draft){
   for(const [value,label] of Object.entries({'':'Topic and publication dates',fields:'Title in Crossref · title and abstract in OpenAlex',doi:'Journal DOI · 10.0000/plot-a',location:'OpenAlex secondary DOI · 10.0000/preprint-a',notice:'Crossref notice DOI · 10.0000/notice'}))
     academic.input.add(new Option(label,value))
   academic.input.value=draft?.academic??(resume?question.protocol.academic||'':'')
+  const archiveID=field('PMC identifier',[])
+  for(const [value,label] of Object.entries({'':'DOI · 10.0000/plot-a',pmid:'PMID · 31001',pmcid:'PMCID · PMC100',edition:'Version · PMC100.2',mid:'Manuscript · NIHMS100 · no file'}))
+    archiveID.input.add(new Option(label,value))
+  archiveID.input.value=draft?.archive_id??(resume?question.protocol.archive_id||'':'')
   const collection=field('Repository collection',[])
   for(const [value,label] of Object.entries({'':'Canopy observations · record updates',record:'Record 701 in Canopy observations'}))
     collection.input.add(new Option(label,value))
@@ -281,6 +293,7 @@ async function discoveryPicker(profiles,draft){
     for(const id of chosen)if(!order.includes(id))order.push(id)
     for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
     academic.label.hidden=!order.some(id=>['openalex','crossref'].includes(id))
+    archiveID.label.hidden=!order.includes('pmc_id')
     collection.label.hidden=!order.includes('oai_demo')
     forum.label.hidden=!order.includes('discourse_demo')
     stack.label.hidden=!order.includes('stack')
@@ -302,12 +315,13 @@ async function discoveryPicker(profiles,draft){
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
     if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
-    const scenario={academic:academic.label.hidden?'':academic.value,collection:order.includes('oai_demo')?collection.value:'',forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    const scenario={archive_id:archiveID.label.hidden?'':archiveID.value,academic:academic.label.hidden?'':academic.value,collection:order.includes('oai_demo')?collection.value:'',forum:order.includes('discourse_demo')?forum.value:'',stack:order.includes('stack')?stack.value:'',project:order.includes('github')?project.value:'',extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.academic==='location'&&(!order.includes('openalex')||order.includes('crossref')))throw Error('For this location lookup select OpenAlex and clear Crossref.')
     if(scenario.academic==='notice'&&(!order.includes('crossref')||order.includes('openalex')))throw Error('For a notice DOI select Crossref and clear OpenAlex.')
     if(['location','notice'].includes(scenario.academic)&&scenario.cache)throw Error('Individual notice and location checks cannot use temporary pages.')
     if(['doi','location','notice'].includes(scenario.academic)&&(scenario.extended||scenario.page_gap==='crossref'))throw Error('A single DOI has no result pages. Clear the Crossref page options.')
+    if(scenario.archive_id==='mid'&&(scenario.copy||order.includes('pmc_cloud')))throw Error('This example manuscript has no approved copy. Clear the JATS and Cloud options to check its identifier.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
     if(scenario.page_gap&&!scenario.two_pages)throw Error('Select Follow a second page of results to simulate this interruption.')
@@ -323,7 +337,7 @@ async function discoveryPicker(profiles,draft){
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
     row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),academic.label,
-    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),project.label,stack.label,forum.label,collection.label),
+    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label),archiveID.label,project.label,stack.label,forum.label,collection.label),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
     detail('Simulation options',bilingual.label,pages.label,extended.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
@@ -343,7 +357,7 @@ function windowActions(snapshot,q,out){
   async function preview(action){
     if(busy||ticket!==navigation)return
     busy=true
-    const scenario={academic:q.protocol.academic||'',collection:q.protocol.collection||'',forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+    const scenario={archive_id:q.protocol.archive_id||'',academic:q.protocol.academic||'',collection:q.protocol.collection||'',forum:q.protocol.forum||'',stack:q.protocol.stack||'',project:q.protocol.project||'',sources:q.sources,base:snapshot.id,resume:true,window_action:action,
       bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
       extended:q.protocol.extended==='true'}
     try{
@@ -638,4 +652,85 @@ function instituteDetails(out,h){
   if(f.reported_doi)section.append(el('p','Reported DOI · '+f.reported_doi+' · verify separately'))
   section.append(el('p','The title and subject were checked locally. No abstract or paper saved.'))
   out.append(section)
+}
+
+// A linked inspection starts with fresh disclosure and has no ambient
+// authority to follow a location in an article or metadata response.
+async function previewArchive(source,format,fallback=false){
+  const ticket=navigation,reader=inspection
+  const fileref=format==='pdf'?'pmc_cloud':'pmc'
+  const sources=source?.source==='crossref'?['pmc_id',fileref]:[fileref]
+  const scenario={sources,base:run.id,copy:format==='jats',cloud_copy:format==='pdf'}
+  if(fallback)scenario.cloud_gap=true
+  else scenario.from_edition=source.edition
+  const valid=()=>ticket===navigation&&(fallback||reader===inspection)
+  const profiles=await request('providers')
+  if(!valid())return
+  const plan=await request('simulations',{scenario})
+  if(!valid())return
+  const local=await request('owner/discovery')
+  if(!valid())return
+  if(!plan.file_review||!plan.digest||local.digest!==plan.digest)throw Error('The source or the preview changed. Review the current edition again.')
+  discoveryPreview(profiles,scenario,plan,local)
+}
+
+function copyDisclosure(file,linked){
+  const card=el('section',undefined,'copy-review')
+  card.append(el('h3',file.format+' · '+file.pmcid),
+    el('p',file.file_title+' · '+file.author),
+    el('p','DOI · '+file.doi+' · '+file.resolution))
+  if(file.source_title)card.append(el('p','Selected in '+file.source+' · '+file.source_title+' · '+file.source_authors))
+  if(file.source_status)card.append(el('p','Source status · '+file.source_status,'warning'))
+  card.append(el('p',file.grant+' · '+file.bytes+' bytes'),
+    el('code','Expected SHA-256 · '+file.sha256),
+    el('p','Check the title, author and edition. A different version, unclear rights or a byte mismatch stops this copy. No earlier quotation or review transfers.'))
+  if(linked)card.append(el('p','Keep earlier results and gaps. Only the listed archive requests can start. A verified local copy uses no file slot.'))
+  return card
+}
+
+function archiveReceipts(snapshot,host){
+  const checks=snapshot.sources.filter(c=>c.pmc_check)
+  for(const receipt of checks){
+    const a=receipt.pmc_check
+    const note=detail('Archive check · '+(a.pmcid||'unresolved')+(receipt.preserved?' · earlier snapshot':''),
+      el('p',a.scope),el('p',[a.manuscript?'Manuscript':'Journal example',a.current,a.manuscript_id,a.license].filter(Boolean).join(' · ')),
+      el('p',[a.pmid?'PMID '+a.pmid:'',a.doi?'DOI '+a.doi:''].filter(Boolean).join(' · ')))
+    note.className='archive-facts'
+    if(a.expected_sha256)note.append(el('code','Expected SHA-256 · '+a.expected_sha256))
+    if(a.retracted||a.historical_ocr)note.append(el('p',a.retracted?'Reported retraction':'Historical scan','warning'))
+    if(receipt.finished)note.append(el('p','Checked · '+receipt.finished))
+    if(!hits.length)note.open=true
+    host.append(note)
+  }
+  if(snapshot.mode==='copy'){
+    host.append(el('p','Copy inspection · Previous results and gaps are preserved. Reopen the discovery to refresh the search.'),
+      button('Back to earlier snapshot',()=>openQuestion(question,snapshot.base)))
+  }
+  if(!['copy','simulation'].includes(snapshot.mode)||snapshot.schedule||snapshot.sources.some(c=>c.source==='rights'&&c.status==='denied'))return
+  const failed=snapshot.sources.some(c=>c.source==='pmc_cloud'&&['locate','pdf'].includes(c.operation)&&!['ok','empty'].includes(c.status))
+  if(failed&&!snapshot.sources.some(c=>c.source==='pmc'&&c.operation==='jats')){
+    host.append(el('p','Cloud coverage is incomplete. An independently reviewed synthetic JATS edition is available for comparison.'),
+      button('Preview JATS alternative',()=>previewArchive(null,'jats',true)))
+  }
+}
+
+function editionCopy(out,h,m){
+  if(run.mode==='simulation'&&!run.schedule&&!run.sources.some(c=>c.source==='rights'&&c.status==='denied')&&!m.sha256&&h.study==='trial-A'&&
+    (h.source==='openalex'&&m.native==='W100'||h.source==='crossref'&&m.native==='10.0000/plot-a')){
+    out.append(detail('Inspect a permitted copy',
+      el('p','Compare this record with PMC100.2. Only a confirmed synthetic example is eligible.'),
+      row(button('Preview JATS copy',()=>previewArchive(h,'jats')),button('Preview PDF copy',()=>previewArchive(h,'pdf')))))
+  }
+  if(!['pmc','pmc_cloud'].includes(h.source))return
+  const o=run.observations?.find(v=>v.edition===h.edition&&v.fields?.original_sha256===m.original)
+  if(!o)return
+  const f=o.fields
+  const info=detail('Archive edition · '+f.pmcid,el('p',f.authors||f.citation),
+    el('p','PMID · '+f.pmid+' · '+(f.manuscript==='true'?'Manuscript':'Journal version')),
+    el('p','Reported license · '+f.license),el('p','Extraction · '+(m.tool||'unspecified')),
+    el('code','File SHA-256 · '+f.original_sha256),el('code','Text SHA-256 · '+f.text_sha256))
+  info.className='archive-facts'
+  if(f.archive_datestamp)info.append(el('p','Archive datestamp · '+f.archive_datestamp+' · Publication · '+(f.date||m.date||'unknown')))
+  if(f.reported_retracted)info.append(el('p','Archive retraction flag · '+f.reported_retracted+'. Check updates separately.'))
+  out.append(info)
 }
