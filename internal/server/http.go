@@ -363,7 +363,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Store.Profile.Saved > 0 {
 		growth := int64(len(b)*3 + 65536)
-		if path == "/v1/simulations" || path == "/v1/context" || strings.HasSuffix(path, "/step") {
+		if path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
 		if strings.HasSuffix(path, "/runs") {

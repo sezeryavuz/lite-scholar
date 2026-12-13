@@ -135,4 +135,5 @@ func scrubRun(r *library.Run) {
 	r.Context = nil
 	r.Tick = nil
 	r.Windows = nil
+	r.Graph = nil
 }

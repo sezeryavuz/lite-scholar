@@ -97,6 +97,7 @@ func redactLinked(tx *sql.Tx, id string) error {
 				}
 			}
 			r.Windows = nil
+			r.Graph = nil
 			r.Context = nil
 			for i := range r.Sources {
 				r.Sources[i].Next = ""

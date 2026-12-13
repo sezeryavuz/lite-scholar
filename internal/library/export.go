@@ -60,6 +60,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		r.Context = nil
 		r.Tick = nil
 		r.Windows = nil
+		r.Graph = nil
 		r.Question = ""
 		r.Lineage = ""
 		r.Index = ""

@@ -303,6 +303,9 @@ func errResult(e error) (int, M) {
 func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
+	if k == "expansions" && id == "" {
+		return s.expand(r, p, b)
+	}
 	if k == "subscriptions" {
 		return s.subscription(r, p, id, op, b)
 	}

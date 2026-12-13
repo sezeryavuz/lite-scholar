@@ -34,7 +34,24 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "api.openalex.org":
 			h.Set("X-RateLimit-Remaining-USD", "0.0500")
 			body = `{"id":"https://openalex.org/W100","display_name":"Noon canopy temperature and shade","publication_date":"2025-12-09","language":"en","doi":"10.0000/plot-a","related_works":["W101"],"referenced_works":["W102"]}`
-			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "from_publication_date:") && len(filter) >= 32 && filter[22:32] > "2025-12-09" {
+			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "cites:") {
+				target := strings.TrimPrefix(filter, "cites:")
+				if target == "W100" {
+					body = `{"meta":{"count":1},"results":[{"id":"W103","display_name":"Shade trial with no observed temperature change","publication_date":"2026-05-14","language":"en","referenced_works":["W100"]}]}`
+				} else if target == "W102" {
+					body = `{"meta":{"count":1},"results":[` + body + `]}`
+				} else {
+					body = `{"meta":{"count":0},"results":[]}`
+				}
+			} else if path == "/works/W101" {
+				body = `{"id":"W101","display_name":"New sensor shielding methods","publication_date":"2026-11-15","language":"en","related_works":["W100"]}`
+			} else if path == "/works/W102" {
+				body = `{"id":"W102","display_name":"Canopy temperature instruments","publication_date":"2024-08-01","language":"en","referenced_works":["W104"]}`
+			} else if path == "/works/W103" {
+				body = `{"id":"W103","display_name":"Shade trial with no observed temperature change","publication_date":"2026-05-14","language":"en","referenced_works":["W100"]}`
+			} else if path == "/works/W104" {
+				body = `{"id":"W104","display_name":"Measuring temperatures under cloth","publication_date":"2023-05-22","language":"en"}`
+			} else if strings.HasPrefix(filter, "from_publication_date:") && len(filter) >= 32 && filter[22:32] > "2025-12-09" {
 				body = `{"meta":{"count":0},"results":[]}`
 			} else if path == "/works" {
 				body = `{"meta":{"count":1},"results":[` + body + `]}`
@@ -139,6 +156,15 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			body = `{"doi":"10.0000/plot-a","best_oa_location":{"license":"cc-by","url_for_pdf":"https://example.org/plot.pdf","version":"publishedVersion"}}`
 		case "api.opencitations.net":
 			body = `[{"oci":"010-020","citing":"doi:10.0000/plot-b","cited":"doi:10.0000/plot-a","creation":"2025-06-07"}]`
+			if strings.Contains(path, "references") {
+				if strings.HasSuffix(path, "plot-a") {
+					body = `[{"oci":"020-030","citing":"doi:10.0000/plot-a","cited":"doi:10.0000/plot-c","creation":"2025-05-15"}]`
+				} else if !strings.HasSuffix(path, "plot-b") {
+					body = "[]"
+				}
+			} else if !strings.HasSuffix(path, "plot-a") {
+				body = "[]"
+			}
 		case "api.github.com":
 			body = `{"incomplete_results":false,"total_count":1,"items":[{"id":31,"private":false,"title":"Shade data logger","created_at":"2026-12-05T14:10:00Z","html_url":"https://example.org/logger"}]}`
 			if strings.HasSuffix(path, "releases") {

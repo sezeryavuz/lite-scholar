@@ -98,6 +98,7 @@ type ThreadState struct {
 	To      string          `json:"to,omitempty"`
 }
 type Run struct {
+	Graph        *Graph        `json:"graph,omitempty"`
 	Windows      []Progress    `json:"windows,omitempty"`
 	Tick         *Tick         `json:"schedule,omitempty"`
 	Context      *ThreadState  `json:"context,omitempty"`
@@ -464,6 +465,7 @@ func (s *Store) Run(id string) (Run, error) {
 	if len(hidden) > 0 {
 		r.Hits = hits
 		r.Windows = nil
+		r.Graph = nil
 		r.Context = nil
 		r.Complete = false
 		r.Status = "partial"

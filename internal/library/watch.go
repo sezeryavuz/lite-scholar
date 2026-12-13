@@ -123,13 +123,32 @@ func Attention(previous, current []string, eligible int, comparable bool) Theme 
 	return t
 }
 
-type Edge struct{ Source, Target, Relation, Via string }
+type Edge struct {
+	Source   string `json:"source"`
+	Target   string `json:"target"`
+	Relation string `json:"relation"`
+	Via      string `json:"via"`
+}
+type Neighbor struct {
+	ID    string `json:"id"`
+	Title string `json:"title,omitempty"`
+	Date  string `json:"date,omitempty"`
+	Terms int    `json:"matching_terms"`
+	Why   string `json:"reason"`
+}
+
 type Graph struct {
-	Edges    []Edge
-	Frontier []string
-	Requests int
-	Visited  []string
-	Nodes    []string
+	Edges      []Edge     `json:"edges"`
+	Frontier   []string   `json:"frontier,omitempty"`
+	Requests   int        `json:"lookups"`
+	Visited    []string   `json:"visited"`
+	Nodes      []string   `json:"nodes"`
+	Seeds      []string   `json:"seeds"`
+	Identities []string   `json:"seed_identifiers"`
+	Pool       []Neighbor `json:"pool"`
+	Hops       int        `json:"hops"`
+	Provider   string     `json:"provider"`
+	Attempts   int        `json:"attempts"`
 }
 type Neighbors func(string, string) ([]string, error)
 

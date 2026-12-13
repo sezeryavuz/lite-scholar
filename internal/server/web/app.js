@@ -119,7 +119,7 @@ async function openRun(id){
   let cursor=run.next_cursor
   while(cursor){const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor));hits.push(...page.hits);cursor=page.next_cursor}
   events=await request('runs/'+id+'/reviews')
-  $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
@@ -136,6 +136,9 @@ async function openRun(id){
     if(run.context)actions.append(el('p',Object.keys(run.context.visited||{}).length+' visited · '+(run.context.pending?.length||0)+' pending · '+(run.context.from||'unknown')+' to '+(run.context.to||'unknown')))
     $('coverage').append(actions)
   }
+  const seeds=hits.filter(h=>['openalex','crossref'].includes(h.source)&&h.lane==='research')
+  if(run.mode==='simulation'&&seeds.length)$('coverage').append(button('Trace citations',()=>pickGraph(seeds)))
+  if(run.graph)$('coverage').append(drawGraph(run.graph))
   if(run.windows?.length) {
     const details=run.windows.map(p=>el('p',[p.source,p.basis,p.from,p.through,p.gap?'Gap · '+p.gap:'Checked '+p.checked,p.high?'High water '+p.high+' · '+p.ties.length+' tied identifiers':'',p.cursor_expires?'Cursor expires '+p.cursor_expires:''].filter(Boolean).join(' · ')))
     $('coverage').firstChild.append(detail('Checkpoints and missed intervals',...details))
@@ -745,3 +748,50 @@ async function alertsPanel(){
 }
 $('updates').onclick=act(alertsPanel)
 $('calendar').onclick=act(watchPanel)
+
+function pickGraph(seeds) {
+  const route=field('Citation source',['openalex','opencitations'])
+  const depth=field('Hops',['1','2'])
+  const list=el('div')
+  let choices
+  const populate=()=>{
+    choices=seeds.filter(x=>route.value!=='openalex'||x.source==='openalex').map(h=>{
+      const entry=field(h.source+' · '+h.title)
+      entry.input.type='checkbox'
+      return {id:h.edition,...entry}
+    })
+    if(choices[0])choices[0].input.checked=true
+    list.replaceChildren(...choices.map(x=>x.label))
+    if(!choices.length)list.append(el('p','No eligible seeds for this source.'))
+  }
+  route.input.onchange=populate
+  if(!seeds.some(h=>h.source==='openalex'))route.input.value='opencitations'
+  populate()
+  panel('Related works',el('h2','Trace citations'),el('p','Select one to three simulated research editions. This adds a separate candidate list. Similarity alone does not establish a citation.'),row(route.label,depth.label),list,
+    button('Preview expansion',async()=>{
+      const selected=choices.filter(x=>x.input.checked).map(x=>x.id)
+      if(!selected.length||selected.length>3)throw Error('Choose one to three seed editions.')
+      const spec={run:run.id,seeds:selected,hops:Number(depth.value),provider:route.value}
+      const view=await request('expansions',{request:spec})
+      const p=view.plan
+      panel('Expansion preview',el('h2',p.host),el('p',p.identifiers.join(', ')+' · '+p.operations.join(', ')),
+        el('p',p.hops+' hop(s) · at most '+p.max_attempts+' requests in 60 seconds · 50 new families · 100 edges'),
+        el('p','Each hop may use returned identifiers on this same fixture route. Counts against the shared budget. No external calls.'))
+      if(!p.max_attempts){$('panel').append(el('p','Check provider limits and available capacity.'));return}
+      $('panel').append(button('Confirm simulated expansion',async()=>{
+        $('error').textContent='Reading simulated neighbors…'
+        const x=await request('expansions',{request:spec,confirm:view.digest})
+        $('modal').close()
+        await openQuestion(question,x.run)
+      },true))
+    },true))
+}
+function drawGraph(g) {
+  const pool=el('div')
+  pool.append(el('p','Seed · '+g.seed_identifiers.join(', ')+' · '+g.hops+' hop(s) · '+g.attempts+' requests via '+g.provider))
+  for(const m of g.pool||[])pool.append(el('h3',[m.id,m.title].filter(Boolean).join(' · ')),el('p',[m.date,m.reason,m.matching_terms+' matching terms'].filter(Boolean).join(' · ')))
+  for(const path of g.edges||[])pool.append(el('p',path.source+' '+path.relation+' '+path.target+' · '+path.via))
+  if(g.frontier?.length)pool.append(el('p','Unresolved · '+g.frontier.join(', ')))
+  pool.append(el('p','Suggestions are separate from ranked hits. Similarity is not a citation.'))
+  return detail('Related works · '+(g.pool||[]).length+' candidates · '+(g.edges||[]).length+' paths',pool)
+}
