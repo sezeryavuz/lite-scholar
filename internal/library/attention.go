@@ -9,6 +9,7 @@ import (
 type TimeRow struct {
 	Edition     string `json:"edition,omitempty"`
 	Publication string `json:"publication,omitempty"`
+	Indexed     string `json:"indexed,omitempty"`
 	Event       string `json:"event,omitempty"`
 	Observed    string `json:"observed,omitempty"`
 	Changed     string `json:"changed,omitempty"`
@@ -34,6 +35,9 @@ func timeline(r Run, editions map[string]Edition, events []Event) []TimeRow {
 	}
 	for _, obs := range r.Observations {
 		row := when[obs.Edition]
+		if date := obs.Fields["first_index"]; obs.Provider == "europepmc" && len(date) == 10 && Date(date) && (row.Indexed == "" || date < row.Indexed) {
+			row.Indexed = date
+		}
 		if obs.Updated > row.Changed {
 			row.Changed = obs.Updated
 		}

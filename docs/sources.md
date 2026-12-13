@@ -248,6 +248,33 @@ and redistribution require [separate review](https://www.nlm.nih.gov/databases/d
 The [fixture cases](../internal/provider/pubmed_test.go) and
 [mobile walkthrough](../scripts/biomed.cjs) use invented facts and identifiers.
 
+### Separating a deposit from a publication
+
+Select `europepmc` in the simulator. Run the publication search, then
+preview the refresh. Its additional window checks first indexing. In
+**Findings → Timeline**, select **indexed** to find the older article
+added to the index on 2 December 2026. Select **publication** to see
+2023. Select **changed** to check for an actual update. The newly indexed
+article carries no update assertion.
+
+The [service description](https://dev.europepmc.org/RestfulWebService)
+distinguishes a short metadata result from detailed records. A publication
+day can be derived from an incomplete date. The [field reference](https://europepmc.org/doc/EBI_Europe_PMC_Web_Service_Reference.pdf)
+and [REST release notes](https://dev.europepmc.org/docs/Europe_PMC_RESTful_Release_Notes.pdf)
+inform the fixture grammar. The two windows use `FIRST_PDATE` and
+`FIRST_IDATE`. Preserve the full reported values for inspection. Keep
+publication precision at a year in the local example. A citation count
+of zero is distinct from a missing count. Citation count changes alone
+do not create an edition. Inspect the preprint version separately.
+
+Use the source code with the external identifier. Check PMID, PMCID,
+DOI, edition and title before grouping. Follow only a cursor for the same
+authorized search. Missing hit counts and mismatched dates leave gaps.
+The [offline tests](../internal/provider/europepmc_test.go) retain no
+abstracts or file links. [Copyright restrictions](https://dev.europepmc.org/Copyright)
+apply to individual records. Current production protocol, quotas, access
+terms and reuse remain unverified. Live access stays disabled.
+
 ### Checking a national journal record
 
 Use `trdizin` alone in **Simulate discovery** and select both languages.
@@ -298,7 +325,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|National|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

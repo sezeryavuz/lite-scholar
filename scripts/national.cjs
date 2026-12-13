@@ -5,16 +5,8 @@ module.exports=async function national(page,click){
   const article=page.locator('#list').getByText('Gölge altında yaprak sıcaklığı')
   await page.setViewportSize({width:360,height:800})
   for(const refresh of [false,true]){
-    await click('Simulate discovery')
-    await panel.getByText('Additional source fixtures').waitFor()
-    if(!refresh){
-      const selected=panel.locator('input[type=checkbox]:checked')
-      while(await selected.count())await selected.first().uncheck()
-      await panel.getByText('Additional source fixtures').click()
-      await page.getByLabel('trdizin',{exact:true}).check()
-      await panel.getByText('Simulation options',{exact:true}).click()
-      await page.getByLabel('Review English and Turkish variants').check()
-    }
+    if(refresh)await click('Simulate discovery')
+    else await require('./one-source.cjs')(page,click,'trdizin',true)
     await click('Preview selected routes')
     await panel.getByText('Approved order for this preview').waitFor()
     const preview=await panel.textContent()

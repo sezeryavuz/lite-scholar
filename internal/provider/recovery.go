@@ -101,7 +101,7 @@ func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
 	}
 	sc.rechecks = map[string]bool{}
 	for _, c := range previous.Sources {
-		if c.Source == "crossref" && c.Operation == "notices" || (c.Source == "arxiv" || c.Source == "trdizin") && c.Operation == "resolve" {
+		if c.Source == "europepmc" && c.Clock == "first_index" || c.Source == "crossref" && c.Operation == "notices" || (c.Source == "arxiv" || c.Source == "trdizin") && c.Operation == "resolve" {
 			sc.rechecks[c.Source] = true
 		}
 	}

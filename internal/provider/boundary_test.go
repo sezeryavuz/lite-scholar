@@ -53,7 +53,7 @@ func emptyCollection(tm Template) string {
 	case "zenodo":
 		return `{"hits":{"hits":[]}}`
 	case "europepmc":
-		return `{"resultList":{"result":[]}}`
+		return `{"hitCount":0,"resultList":{"result":[]}}`
 	case "openml":
 		return `{"data":{"dataset":[]}}`
 	case "openaire":

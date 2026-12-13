@@ -115,18 +115,29 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 			p.Next = next
 		}
 	case "europepmc":
+		if p.Next != "" && !safeToken(p.Next) {
+			return library.Invalid
+		}
 		if raw, exists := m["hitCount"]; exists {
 			n, ok := countValue(raw)
 			if !ok {
 				return library.Invalid
 			}
 			p.Total = &n
-			if n == q.Page*pageSize(q)+size && p.Next == q.Cursor {
-				p.Next = ""
+			seen := q.Page*pageSize(q) + size
+			if n < seen {
+				return library.Conflict
 			}
-		}
-		if full && p.Next == "" && p.Total == nil {
-			p.Status, p.Warning = "partial", "missing cursor or count"
+			if n == seen {
+				if p.Next != "" && p.Next != q.Cursor && !(q.Page == 0 && p.Next == "*") {
+					p.Status, p.Warning = "partial", "unexpected cursor beyond reported total"
+				}
+				p.Next = ""
+			} else if p.Next == "*" || p.Next == "" || p.Next == q.Cursor {
+				p.Status, p.Warning = "partial", "missing or repeated cursor"
+			}
+		} else {
+			p.Status, p.Warning = "partial", "missing Europe PMC hit count"
 		}
 	case "openaire":
 		h := dict(m["header"])

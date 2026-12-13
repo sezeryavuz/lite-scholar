@@ -14,6 +14,7 @@ import (
 )
 
 type Record struct {
+	Life                                                                                            *LifeIndex     `json:"life_index,omitempty"`
 	Index                                                                                           *NationalIndex `json:"national_index,omitempty"`
 	Citation                                                                                        *Citation      `json:"citation,omitempty"`
 	Preprint                                                                                        *Preprint      `json:"Preprint,omitempty"`
@@ -117,7 +118,7 @@ func Parse(t Template, b []byte) (Page, error) {
 		if t.Query.Clock == "index" || t.Query.Clock == "datestamp" {
 			when = r.Updated
 		}
-		if t.Query.Clock != "" && t.Query.Provider != "pubmed" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
+		if t.Query.Clock != "" && t.Query.Provider != "pubmed" && t.Query.Provider != "europepmc" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
 			return Page{}, library.Invalid
 		}
 		if seen[r.ID] {
@@ -241,8 +242,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		}
 		return pubmedSummaries(q, m)
 	case "europepmc":
-		items = dict(m["resultList"])["result"]
-		p.Next = str(m["nextCursorMark"])
+		return literaturePage(q, m)
 	case "opencitations":
 		items = raw
 	case "github", "stack":
@@ -389,13 +389,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			if d["access_right"] != "open" {
 				return p, library.Denied
 			}
-		case "europepmc":
-			source := str(a["source"])
-			if r.ID == "" || len(source) < 2 || len(source) > 12 || strings.Trim(source, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != "" {
-				return p, bad
-			}
-			r.ID = source + ":" + r.ID
-			r.Date = str(a["firstPublicationDate"])
 		case "opencitations":
 			r.ID = str(a["oci"])
 			r.Type = "citation"

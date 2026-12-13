@@ -114,7 +114,10 @@ func (sc Scenario) Preview() ([]Template, error) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "2601.00001v2"}))
 			}
 			q.Terms = `(ti:shade OR abs:"shaded canopy") AND cat:cs.LG`
-		case "zenodo", "europepmc", "openaire", "openml", "stack":
+		case "zenodo", "openaire", "openml", "stack":
+		case "europepmc":
+			out = append(out, literaturePlan(sc.Bilingual, sc.Base != "" && (!sc.Resume || sc.rechecks[id]))...)
+			continue
 		case "trdizin":
 			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "10.0000/kent"}))
@@ -298,6 +301,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if id == "europepmc" && item.Life != nil {
+			keepLifeIndex(&meta, item)
+		}
 		if id == "trdizin" && item.Index != nil {
 			meta.Work = "trdizin:" + item.ID
 			meta.Link = "https://example.org/tr/" + item.ID
@@ -450,6 +456,12 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if p.ID == "europepmc" && item.Life != nil {
+		literatureFields(&o, item)
+		if q.Clock != "" {
+			o.Variant += "/" + q.Clock
+		}
+	}
 	if p.ID == "trdizin" && item.Index != nil {
 		nationalObservation(&o, item)
 	}
@@ -500,6 +512,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 			path = titlePath
 		}
 		a := library.Assertion{Raw: v, Normal: strings.TrimSpace(v), Origin: o.ID, Path: path, Transform: mapper(p.ID), Confidence: "parsed fixture"}
+		if p.ID == "europepmc" && item.Life != nil {
+			literatureAssertion(&a, k, item)
+		}
 		if p.ID == "trdizin" && item.Index != nil {
 			nationalAssertion(&a, k, q, item)
 		}

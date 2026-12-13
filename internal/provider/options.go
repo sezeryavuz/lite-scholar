@@ -180,7 +180,7 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 				return
 			}
 			q.Language = v.Language
-			boolean := p.ID == "openalex" || p.ID == "arxiv" || p.ID == "pubmed"
+			boolean := p.ID == "openalex" || p.ID == "arxiv" || p.ID == "pubmed" || p.ID == "europepmc"
 			q.Terms = v.Abstract(boolean)
 			if p.ID == "arxiv" {
 				q.Tag = map[string]string{"title": "ti", "abstract": "abs", "author": "au"}[v.Field]
@@ -188,6 +188,16 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 			shape.Query = q.Terms
 			if p.ID == "pubmed" {
 				describeBiomedical(&q, &shape, v, s.PublicationDays)
+			} else if p.ID == "europepmc" {
+				q.Terms = literatureShape(v)
+				shape.Query = q.Terms
+				if v.Field != "" && v.Field != "title" && v.Field != "abstract" {
+					shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · title and abstract only")
+				}
+				if s.PublicationDays {
+					q.Clock = "publication"
+					shape.Date = "first publication · reported days"
+				}
 			} else if v.Field != "" && q.Tag == "" {
 				shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · broader provider field")
 			}

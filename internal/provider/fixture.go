@@ -173,7 +173,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = `{"hits":{"total":1,"hits":[` + body + `]}}`
 			}
 		case "www.ebi.ac.uk":
-			body = `{"hitCount":1,"resultList":{"result":[{"source":"MED","id":"31001","title":"Exposure to canopy heat","firstPublicationDate":"2025-08-01"}]}}`
+			body = literatureFixture(r.URL.Query().Get("query"), f.Refresh)
 		case "api.unpaywall.org":
 			body = `{"doi":"10.0000/plot-a","best_oa_location":{"license":"cc-by","url_for_pdf":"https://example.org/plot.pdf","version":"publishedVersion"}}`
 		case "api.opencitations.net":
@@ -288,4 +288,23 @@ func extendedDeposits(first, cursor string) string {
 		token = fmt.Sprintf(`,"next-cursor":"result-%d"`, page+1)
 	}
 	return fmt.Sprintf(`{"status":"ok","message":{"total-results":201%s,"items":[%s]}}`, token, strings.Join(entries, ","))
+}
+
+func literatureFixture(query string, refresh bool) string {
+	article := `{"source":"MED","id":"32001","pmid":"32001","pmcid":"PMC3311","doi":"10.0000/field-health","title":"Noon heat exposure under shade","pubYear":2025,"firstPublicationDate":"2025-11-12","firstIndexDate":"2025-11-19","citedByCount":0}`
+	preprint := `{"source":"PPR","id":"PPR4503","versionNumber":1,"title":"Shade and heat · Gölge ve sıcaklık","firstPublicationDate":"2025-06-11","firstIndexDate":"2025-06-13"}`
+	if refresh {
+		article = strings.Replace(article, `"citedByCount":0`, `"citedByCount":2`, 1)
+		preprint = strings.Replace(preprint, `"versionNumber":1`, `"versionNumber":2`, 1)
+	}
+	if strings.Contains(query, "FIRST_IDATE:") {
+		if strings.Contains(query, "gölge") {
+			return `{"hitCount":0,"resultList":{"result":[]}}`
+		}
+		return `{"hitCount":1,"resultList":{"result":[{"source":"MED","id":"33001","title":"Morning shade and heat stress in the field","firstPublicationDate":"2023-11-02","firstIndexDate":"2026-12-02","citedByCount":1}]}}`
+	}
+	if strings.Contains(query, "gölge") {
+		return `{"hitCount":1,"resultList":{"result":[` + preprint + `]}}`
+	}
+	return `{"hitCount":2,"resultList":{"result":[` + article + "," + preprint + `]}}`
 }

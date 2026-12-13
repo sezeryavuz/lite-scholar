@@ -93,8 +93,8 @@ func review(p Profile) ReviewNotes {
 		source("archive metadata", "multilingual", "all record versions or numeric record ID",
 			"https://about.zenodo.org/policies/", "https://about.zenodo.org/terms/")
 	case "europepmc":
-		source("biomedicine", "multilingual with English indexing", "article query with cursor",
-			"https://europepmc.org/Copyright")
+		source("biomedicine", "multilingual with English indexing", "TITLE and ABSTRACT fields, lite results by publication or index date, opaque cursor",
+			"https://europepmc.org/Copyright", "https://dev.europepmc.org/RestfulWebService", "https://dev.europepmc.org/Copyright", "https://dev.europepmc.org/docs/Europe_PMC_RESTful_Release_Notes.pdf")
 	case "unpaywall":
 		source("candidate locations", "identifier only", "DOI lookup", "https://unpaywall.org/products/api", "https://unpaywall.org/data-format")
 	case "opencitations":

@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv":
 		return id + "/4"
-	case "datacite", "doaj", "pubmed", "trdizin":
+	case "datacite", "doaj", "pubmed", "trdizin", "europepmc":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "github", "stack", "openml", "openaire", "europepmc", "zenodo":
+	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "github", "stack", "openml", "openaire", "zenodo":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -117,6 +117,8 @@ func supportsClock(q Query) bool {
 		return q.Op == "search" && (q.Clock == "publication" || q.Clock == "older")
 	case "hn_search":
 		return q.Op == "newest" && q.Clock == "creation"
+	case "europepmc":
+		return q.Op == "search" && (q.Clock == "first_index" || q.Clock == "publication")
 	case "pubmed":
 		return q.Op == "search" && (q.Clock == "entry" || q.Clock == "publication" || q.Clock == "modification")
 	case "doaj":
@@ -325,13 +327,9 @@ func Translate(q Query) (Template, error) {
 			put("page", page)
 		}
 	case "europepmc":
-		put("query", q.Terms)
-		put("format", "json")
-		put("pageSize", "50")
-		if q.Cursor == "" {
-			q.Cursor = "*"
+		if e := literatureRequest(&t); e != nil {
+			return t, e
 		}
-		put("cursorMark", q.Cursor)
 	case "unpaywall":
 		if library.DOI(id) == "" {
 			return t, library.Invalid

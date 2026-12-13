@@ -92,7 +92,11 @@ func (s *Store) intervals(r *Run) error {
 				p.IDs = append(p.IDs, obs.Native)
 			}
 			high := obs.Updated
-			if high == "" && p.Basis != "index" {
+			if p.Basis == "first_index" {
+				high = obs.Fields["first_index"]
+			} else if obs.Provider == "europepmc" && p.Basis == "publication" {
+				high = obs.Fields["first_publication"]
+			} else if high == "" && p.Basis != "index" {
 				high = obs.Fields["date"]
 			}
 			if high == "" || high < p.Hi {
@@ -140,7 +144,7 @@ func (s *Store) intervals(r *Run) error {
 			p.CursorExpiry = ""
 			p.Run = r.ID
 			last.Checkpoint = "sample only"
-			if p.Basis == "index" || p.Basis == "publication" || p.Basis == "creation" || p.Basis == "older" {
+			if p.Basis == "index" || p.Basis == "first_index" || p.Basis == "publication" || p.Basis == "creation" || p.Basis == "older" {
 				last.Checkpoint = p.Basis + " through " + p.Through
 			}
 		}

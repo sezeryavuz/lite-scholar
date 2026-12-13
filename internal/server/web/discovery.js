@@ -74,6 +74,7 @@ function discoveryPreview(profiles,scenario,plan,local){
     if(t.loss)route.append(el('p',t.loss,'warning'))
     if(q.provider==='openalex'&&q.operation==='search')
       route.append(el('p',(w.stop==='included balance'?'The initial identifier lookup may establish an included balance. ':'')+'Search is skipped unless enough units are verified.'))
+    if(q.provider==='europepmc'&&q.clock==='first_index')route.append(el('p','A newly indexed record may have appeared in print much earlier. This window checks deposits.'))
     if(q.provider==='trdizin'&&q.operation==='resolve')route.append(el('p','Recheck the original article by DOI. A separate correction remains a notice.'))
     if(q.provider==='trdizin'&&q.from)route.append(el('p','Year precision · publication years '+q.from.slice(0,4)+' to '+q.to.slice(0,4)+'. A query language places no restriction on publication language.'))
     else if(q.from||q.to)route.append(el('p','Day precision · '+(q.from||'unknown')+' to '+(q.to||'unknown')+' · '+(q.clock||'source date')))

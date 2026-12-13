@@ -21,7 +21,7 @@ tubitak	journals.tubitak.gov.tr	/agriculture/recent.rss	feed	anonymous	link	link
 w3c	www.w3.org	/news/feed/	feed	anonymous	link	link and observed time	publication	6h minimum, 100 entries, 1 MiB	manual	https://www.w3.org/news/	Specification status separate
 datacite	api.datacite.org	/dois	search resolve	anonymous	open	title version concept links	updated	500/5min IP, 1000/page, 10000 offset	manual	https://support.datacite.org/docs/rate-limit	No file license
 zenodo	zenodo.org	/api/records	search resolve	anonymous	open	public ID DOI version access	updated	guest 60/min 2000/hour search 30/min 25/page	datacite	https://developers.zenodo.org/	Guest eligibility and use restrictions pending
-europepmc	www.ebi.ac.uk	/europepmc/webservices/rest/search	search	unknown	facts	ID title date	first index	unknown	pubmed	https://europepmc.org/RestfulWebService	Current quotas and terms pending
+europepmc	www.ebi.ac.uk	/europepmc/webservices/rest/search	search	unknown	facts	source ID PMID PMCID DOI title version publication indexing citation count	first publication or first index	unknown	pubmed	https://europepmc.org/RestfulWebService	Current quotas and terms pending
 unpaywall	api.unpaywall.org	/v2/	locate	contact	transient	location version license	updated	100000/day	openalex	https://unpaywall.org/legal/terms-of-service	Contact in upstream URL and reuse review required
 opencitations	api.opencitations.net	/index/v2/	incoming outgoing	anonymous	open	OCI citing cited	creation	180/min IP, count first	openalex	https://api.opencitations.net/index/v2	Reject oversized adjacency
 notice_csv	local	/	notices	local	facts	DOI PMID relation date reporter	report	manual only	crossref	https://www.crossref.org/documentation/retrieve-metadata/retraction-watch/	Dated local digest required

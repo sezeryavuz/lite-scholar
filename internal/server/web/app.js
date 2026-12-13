@@ -1398,7 +1398,7 @@ function showFamilies(report){
   for(const l of report.links||[])$('panel').append(detail(name(l.edition)+' · '+l.action+' · '+name(l.target),el('p',l.reason+' · '+l.reviewer+' · '+l.at)))
 }
 function showTimeline(report) {
-  const basis=field('Date basis',['publication','event','observed','changed'])
+  const basis=field('Date basis',['publication','event','indexed','observed','changed'])
   const result=el('section')
   const render=()=>{
     const order=report.timeline?.slice()||[],key=basis.value
@@ -1412,7 +1412,7 @@ function showTimeline(report) {
   }
   basis.input.onchange=render
   panel('Timeline',el('h2','When did it happen?'),button('Back to findings',findings),basis.label,
-    el('p','Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
+    el('p','Indexed means first appearance in the reporting index. Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
   render()
 }
 function showAttention(report){
