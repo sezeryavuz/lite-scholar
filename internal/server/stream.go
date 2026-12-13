@@ -11,7 +11,7 @@ import (
 // to the exact audience, cutoff, review revision, permissions and bytes.
 // Recompute authorization and the full digest on every request.
 func (s *Server) streamBundle(w http.ResponseWriter, r *http.Request, p *Principal, id string, download bool) {
-	if !p.allows("export:create") || p.Audience != "" {
+	if !p.satisfies(exportPermission) || p.Audience != "" {
 		fail(w, 403, "scope")
 		return
 	}

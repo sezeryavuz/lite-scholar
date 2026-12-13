@@ -173,6 +173,18 @@ bytes to a known edition also requires the same ID in `parent` and the
 `/editions/{id}/artifacts` path. This creates a distinct inspectable record.
 It does not transfer the identity, rights or evidence of the earlier record.
 
+Access to a private review history or findings requires `records:read`,
+`passages:read` and either `review:read` or `review:write`. A permitted
+passage reader without review access receives the quote and its coordinates
+without the reviewer's identity or notes. Source observations can include
+an abstract, so metadata-only clients never receive them.
+
+Exporting either audience requires those review permissions plus
+`search:local` and `export:create`. The same checks apply to an existing
+receipt, confirmation, download and read-only stream. Snapshot tokens
+cannot export. The OpenAPI `x-permission` field lists each alternative
+as a set of required scopes joined by `and`.
+
 Export preview pins the run, rights, audience and review revision. Confirm its
 digest explicitly. A confirmed artifact expires in six hours. A repeated key
 cannot regenerate it. Recheck current rights and create a new preview.

@@ -113,16 +113,20 @@ func permittedWrite(p *Principal, method, path string) bool {
 		if op.Permission == "owner" {
 			return p.Role == "owner" && p.CSRF != ""
 		}
-		for _, choice := range strings.Split(op.Permission, " or ") {
-			allowed := true
-			for _, part := range strings.Split(choice, " and ") {
-				allowed = allowed && p.allows(part)
-			}
-			if allowed {
-				return true
-			}
+		return p.satisfies(op.Permission)
+	}
+	return false
+}
+
+func (p *Principal) satisfies(permission string) bool {
+	for _, choice := range strings.Split(permission, " or ") {
+		allowed := true
+		for _, part := range strings.Split(choice, " and ") {
+			allowed = allowed && p.allows(part)
 		}
-		return false
+		if allowed {
+			return true
+		}
 	}
 	return false
 }

@@ -24,7 +24,7 @@ export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off REQUIRE_
 probe=$(bin/lite-pdf check </dev/null)
 test "$probe" = "PDFium containment active"
 go test -race -count=1 -timeout 10m ./internal/document ./internal/policy ./internal/server
-go test -count=1 -timeout 10m ./internal/library ./internal/provider -run 'Test(Withdraw|Emergency|Untrusted|Adverse|Faults|Coalesce|EachProfile|RecheckConsent|ExpiredPolicy|PerOperation|MismatchedResponse|VersionBinding|RateHint|CreditHeader|PriceDrift|NoForwarded)'
+go test -count=1 -timeout 10m ./internal/library ./internal/provider -run 'Test(Handoff|Resealed|Withdraw|Emergency|Untrusted|Adverse|Faults|Coalesce|EachProfile|RecheckConsent|ExpiredPolicy|PerOperation|MismatchedResponse|VersionBinding|RateHint|CreditHeader|PriceDrift|NoForwarded)'
 go test -race -count=1 ./internal/provider -run 'Test(NoProbeEcho|FinalDestinationGate)'
 python3 -B scripts/client.py
 python3 -B scripts/private_values.py

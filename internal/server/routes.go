@@ -123,8 +123,12 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			fail(w, 404, "not_found")
 			return
 		}
-		if !p.allows("search:local") {
+		if p.Audience != "" || !p.allows("search:local") {
 			scrubRun(&run)
+		} else if !p.allows("passages:read") {
+			// Source observations may carry an abstract or quoted source
+			// text even when the edition view itself is metadata-only.
+			run.Observations = nil
 		}
 		if run.Status == "failed" && op == "hits" {
 			send(w, 503, run)
@@ -168,7 +172,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			e = err
 			v = M{"revision": st.Revision(), "items": items}
 		case "findings":
-			if p.Audience != "" || !p.allows("passages:read") {
+			if p.Audience != "" || !p.satisfies(reviewPermission) {
 				fail(w, 403, "scope")
 				return
 			}
@@ -182,11 +186,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			}
 			v, e = st.Findings(run, rev)
 		case "reviews":
-			if p.Audience != "" {
-				fail(w, 403, "scope")
-				return
-			}
-			if !p.allows("passages:read") {
+			if p.Audience != "" || !p.satisfies(reviewPermission) {
 				fail(w, 403, "scope")
 				return
 			}
@@ -341,11 +341,13 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			if e != nil || ev.Run != p.Audience {
 				e = library.Missing
 			}
+		}
+		if p.Audience != "" || !p.satisfies(reviewPermission) {
 			ev = sharedEvidence(ev)
 		}
 		v = ev
 	case "exports":
-		if !p.allows("export:create") {
+		if !p.satisfies(exportPermission) {
 			fail(w, 403, "scope")
 			return
 		}
@@ -621,6 +623,10 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	return errResult(library.Invalid)
 }
 func (s *Server) exportReply(w http.ResponseWriter, p *Principal, id string) {
+	if p.Audience != "" || !p.satisfies(exportPermission) {
+		fail(w, 403, "scope")
+		return
+	}
 	st := s.Store
 	var data []byte
 	var hash string

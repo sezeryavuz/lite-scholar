@@ -10,6 +10,12 @@ type operation struct {
 	Method, Path, Name, Permission, Input, Output, Status, Summary string
 }
 
+const (
+	reviewPermission = "records:read and passages:read and review:read or records:read and passages:read and review:write"
+	exportFields     = "export:create and search:local and records:read and passages:read and "
+	exportPermission = exportFields + "review:read or " + exportFields + "review:write"
+)
+
 var operations = []operation{
 	{"GET", "/openapi.json", "contract", "public", "", "object", "200", "Read this interface without accessing a library."},
 	{"POST", "/session", "login", "bootstrap", "code", "session", "200", "Exchange one local code with the exact Origin header."},
@@ -45,11 +51,11 @@ var operations = []operation{
 	{"GET", "/runs/{id}/hits", "hits", "records:read", "", "page", "200", "Page hits with a signed, snapshot-specific cursor. An all-failed result returns 503."},
 	{"GET", "/runs/{id}/coverage", "coverage", "records:read", "", "Coverage[]", "200", "Inspect gaps, attempted routes and source limits without fan-out."},
 	{"GET", "/runs/{id}/diff", "compare", "search:local", "", "Change[]", "200", "Compare two snapshots or the previous base with recovery context."},
-	{"GET", "/runs/{id}/stream-preview", "streamPreview", "export:create", "", "streamPreview", "200", "Review a local or redacted bundle without a persistent write."},
-	{"GET", "/runs/{id}/stream", "streamBundle", "export:create", "", "Bundle", "200", "Download the reviewed bytes using the quoted preview digest in If-Match. No disk requirement."},
+	{"GET", "/runs/{id}/stream-preview", "streamPreview", exportPermission, "", "streamPreview", "200", "Review a local or redacted bundle without a persistent write."},
+	{"GET", "/runs/{id}/stream", "streamBundle", exportPermission, "", "Bundle", "200", "Download the reviewed bytes using the quoted preview digest in If-Match. No disk requirement."},
 	{"GET", "/runs/{id}/screening", "panel", "screen:read", "", "object", "200", "Read a blinded panel or adjudication queue when lab mode is enabled."},
-	{"GET", "/runs/{id}/findings", "findings", "review:read", "", "Findings", "200", "Inspect reviewed study groupings, claim links, date precision and topic counts."},
-	{"GET", "/runs/{id}/reviews", "events", "review:read", "", "Event[]", "200", "Inspect the library review history for visible editions."},
+	{"GET", "/runs/{id}/findings", "findings", reviewPermission, "", "Findings", "200", "Inspect reviewed study groupings, claim links, date precision and topic counts."},
+	{"GET", "/runs/{id}/reviews", "events", reviewPermission, "", "Event[]", "200", "Inspect the library review history for visible editions."},
 	{"GET", "/editions/{id}", "edition", "records:read", "", "metadata", "200", "Read scoped metadata and the current status warning."},
 	{"GET", "/editions/{id}/passages", "passage", "passages:read", "", "Passage", "200", "Read a bounded UTF-8 span and locator. Offsets are half-open."},
 	{"GET", "/editions/{id}/integrity", "integrity", "passages:read", "", "integrity", "200", "Rehash permitted local bytes without returning the document."},
@@ -77,9 +83,9 @@ var operations = []operation{
 	{"GET", "/alerts", "alerts", "review:read", "", "Alert[]", "200", "Read the latest 100 alerts with acknowledgment history."},
 	{"GET", "/alerts/stream", "alertHistory", "review:read", "", "alertPage", "200", "Page the complete inbox, including acknowledged history, newest first."},
 	{"POST", "/alerts/{id}/ack", "acknowledge", "review:write", "empty", "object", "200", "Acknowledge an in-app change."},
-	{"POST", "/exports", "export", "export:create", "Export", "exportPreview", "200", "Preview a pinned local or redacted bundle. A replay checks current rights."},
-	{"POST", "/exports/{id}/confirm", "confirmExport", "export:create", "digest", "Bundle", "200", "Confirm the reviewed digest for this audience."},
-	{"GET", "/exports/{id}", "download", "export:create", "", "artifact", "200", "Read a preview or download confirmed canonical bytes before expiry."},
+	{"POST", "/exports", "export", exportPermission, "Export", "exportPreview", "200", "Preview a pinned local or redacted bundle. A replay checks current rights."},
+	{"POST", "/exports/{id}/confirm", "confirmExport", exportPermission, "digest", "Bundle", "200", "Confirm the reviewed digest for this audience."},
+	{"GET", "/exports/{id}", "download", exportPermission, "", "artifact", "200", "Read a preview or download confirmed canonical bytes before expiry."},
 }
 
 func route(method, path string) bool { return routeName(method, path) != "" }
