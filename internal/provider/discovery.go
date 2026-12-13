@@ -549,11 +549,10 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 	return x.store.Freeze(q, x.run)
 }
 
-type Node struct {
-	ID    string
-	Depth int
-}
+type Node = library.ThreadNode
 type Thread struct {
+	Omitted  int
+	Removed  []string
 	Coverage library.Coverage
 	Items    []Record
 	Pending  []Node
@@ -565,7 +564,10 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 	if x.Visited == nil {
 		x.Visited = map[string]bool{}
 	}
-	c := library.Coverage{Source: "hn_official", Status: "ok"}
+	c := library.Coverage{Source: "hn_official", Status: "ok", From: prior.Coverage.From, To: prior.Coverage.To}
+	if recent {
+		c.Reason = "recent sample only · no historic comments"
+	}
 	if recent && len(x.Pending) == 0 {
 		t := mustTemplate(Query{Provider: "hn_official", Op: "recent"})
 		v := b.Call(ctx, grant(t, g), t)
@@ -577,9 +579,9 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 		}
 		for i, item := range v.Page.Items {
 			if i < 12 {
-				x.Pending = append(x.Pending, Node{item.ID, 0})
+				x.Pending = append(x.Pending, Node{ID: item.ID, Depth: 0})
 			} else {
-				c.Frontier = append(c.Frontier, item.ID)
+				x.Omitted++
 			}
 		}
 	}
@@ -600,6 +602,7 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 			break
 		}
 		v := b.Call(ctx, grant(t, g), t)
+		c.Receipts = append(c.Receipts, v.Receipts...)
 		c.Attempts += v.Coverage.Attempts
 		c.Bytes += v.Coverage.Bytes
 		if len(v.Page.Items) != 1 {
@@ -612,6 +615,7 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 		x.Pending = x.Pending[1:]
 		if item.Status == "deleted" || item.Status == "absent" {
 			c.Status = "partial"
+			x.Removed = append(x.Removed, item.ID)
 			c.Reason += " removed item"
 			continue
 		}
@@ -621,15 +625,19 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 		if item.Date > c.To {
 			c.To = item.Date
 		}
-		if !recent || strings.Contains(strings.ToLower(item.Title+" "+item.External), strings.ToLower(terms)) {
+		if !recent || item.Type == "story" && strings.Contains(strings.ToLower(item.Title+" "+item.External), strings.ToLower(terms)) {
 			x.Items = append(x.Items, item)
 		}
 		if !recent {
 			if item.Parent != "" {
-				x.Pending = append(x.Pending, Node{item.Parent, n.Depth + 1})
+				x.Pending = append(x.Pending, Node{ID: item.Parent, Depth: n.Depth + 1})
 			}
-			for _, child := range item.Kids {
-				x.Pending = append(x.Pending, Node{child, n.Depth + 1})
+			for i, child := range item.Kids {
+				if i >= 100 || len(x.Pending) >= 256 {
+					x.Omitted += len(item.Kids) - i
+					break
+				}
+				x.Pending = append(x.Pending, Node{ID: child, Depth: n.Depth + 1})
 			}
 		}
 	}
@@ -638,9 +646,9 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 			c.Frontier = append(c.Frontier, n.ID)
 		}
 	}
-	if len(c.Frontier) > 0 {
+	if len(c.Frontier) > 0 || x.Omitted > 0 {
 		c.Status = "partial"
-		c.Reason += fmt.Sprintf(" · %d unvisited", len(c.Frontier))
+		c.Reason += fmt.Sprintf(" · %d unvisited", len(c.Frontier)+x.Omitted)
 	}
 	c.Observed = len(x.Items)
 	x.Coverage = c

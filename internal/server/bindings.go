@@ -198,7 +198,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 			return errResult(e)
 		}
 	}
-	out, e := in.Scenario.Discover(r.Context(), s.Store, s.Ledger, q, s.Store.Now, nil)
+	out, e := in.Scenario.Discover(r.Context(), s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))
 	if e != nil {
 		return errResult(e)
 	}

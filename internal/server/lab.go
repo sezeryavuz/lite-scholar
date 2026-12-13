@@ -128,4 +128,5 @@ func scrubRun(r *library.Run) {
 		}
 	}
 	r.Observations = nil
+	r.Context = nil
 }

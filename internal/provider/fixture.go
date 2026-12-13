@@ -85,11 +85,13 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		case "hacker-news.firebaseio.com":
 			if strings.Contains(path, "newstories") {
-				body = "[701,703,704,705,706,707,708,709,710,711,712,713,714,715,716]"
+				body = "[701,803,804,805,806,807,808,809,810,811,812,813,814,815,816]"
 			} else {
 				id := strings.TrimSuffix(strings.TrimPrefix(path, "/v0/item/"), ".json")
 				if id == "701" {
 					body = `{"id":701,"title":"Shade canopy field readings","time":1796893200,"type":"story","kids":[702,703,704,705,706,707,708,709,710,711,712,713,714,715,716]}`
+				} else if strings.HasPrefix(id, "8") {
+					body = fmt.Sprintf(`{"id":%s,"title":"Weather and heat","time":1796880000,"type":"story"}`, id)
 				} else {
 					body = fmt.Sprintf(`{"id":%s,"parent":701,"type":"comment","time":1796894100}`, id)
 				}

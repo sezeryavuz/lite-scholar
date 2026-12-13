@@ -12,6 +12,7 @@ import (
 	"errors"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
+	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"io"
 	"net/http"
 	"strconv"
@@ -25,6 +26,7 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	thread                               provider.ThreadPreview
 	binding                              *binding
 	actions                              map[string]M
 	preview, plan                        string
@@ -48,6 +50,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	pending   map[string]chan struct{}
 	Lab       bool
 	Store     *library.Store
 	Ledger    *policy.Ledger
@@ -165,6 +168,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write := r.Method != "GET"
+	if write && r.URL.RawQuery != "" {
+		fail(w, 422, "no_write_query")
+		return
+	}
 	if write && r.Method != "POST" && r.Method != "DELETE" {
 		fail(w, 405, "method")
 		return
@@ -281,8 +288,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 422, "idempotency_key_required")
 		return
 	}
-	digest := library.Hash(b)
-	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+	var digest string
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		digest, e = formDigest(r.Header.Get("Content-Type"), b)
+		if e != nil {
+			failure(w, e)
+			return
+		}
+	} else {
 		var body any
 		if library.Decode(b, &body) != nil {
 			fail(w, 422, "invalid_json")
@@ -292,6 +305,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	op := r.Method + " " + path
 	args := []any{p.Actor, p.Library, op, library.Hash([]byte(idem))}
+	pendingKey := library.Digest(args)
 	var old string
 	var status int
 	var result []byte
@@ -302,6 +316,26 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if digest != old {
 			fail(w, 409, "key_reused")
 			return
+		}
+		if status == 0 && s.pending[pendingKey] != nil {
+			done := s.pending[pendingKey]
+			s.mu.Unlock()
+			select {
+			case <-done:
+			case <-r.Context().Done():
+			}
+			s.mu.Lock()
+			if current, _ := s.auth(r); current != p {
+				fail(w, 401, "authentication_required")
+				return
+			}
+			if r.Context().Err() != nil {
+				return
+			}
+			if e = db.QueryRow("select status,result from receipt where actor=? and library=? and action=? and key=?", args...).Scan(&status, &result); e != nil {
+				fail(w, 503, "receipt")
+				return
+			}
 		}
 		if status == 0 {
 			fail(w, 409, "outcome_uncertain")
@@ -328,7 +362,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Store.Profile.Saved > 0 {
 		growth := int64(len(b)*3 + 65536)
-		if path == "/v1/simulations" {
+		if path == "/v1/simulations" || path == "/v1/context" {
 			growth += 32 * library.MiB
 		}
 		if strings.HasSuffix(path, "/runs") {
@@ -348,6 +382,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "receipt")
 		return
 	}
+	if s.pending == nil {
+		s.pending = map[string]chan struct{}{}
+	}
+	s.pending[pendingKey] = make(chan struct{})
+	defer func() { close(s.pending[pendingKey]); delete(s.pending, pendingKey) }()
 	started := time.Now()
 	status, res := s.post(r, p, b)
 	if s.Store.Profile.Saved > 0 {

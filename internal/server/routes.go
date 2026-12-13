@@ -299,6 +299,9 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 		}
 		return 200, M{"preview": result}
 	}
+	if k == "context" && id == "" {
+		return s.thread(r, p, b)
+	}
 	if k == "simulations" && id == "" {
 		return s.simulate(r, p, b)
 	}

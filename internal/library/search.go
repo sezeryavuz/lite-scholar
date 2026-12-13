@@ -82,7 +82,21 @@ type Coverage struct {
 	Request    string   `json:"request,omitempty"`
 	Checkpoint string   `json:"checkpoint,omitempty"`
 }
+type ThreadNode struct {
+	ID    string `json:"id"`
+	Depth int    `json:"depth"`
+}
+type ThreadState struct {
+	Mode    string          `json:"mode"`
+	Root    string          `json:"root,omitempty"`
+	Visited map[string]bool `json:"visited,omitempty"`
+	Pending []ThreadNode    `json:"pending,omitempty"`
+	Omitted int             `json:"omitted,omitempty"`
+	From    string          `json:"from,omitempty"`
+	To      string          `json:"to,omitempty"`
+}
 type Run struct {
+	Context      *ThreadState  `json:"context,omitempty"`
 	ID           string        `json:"id,omitempty"`
 	Base         string        `json:"base,omitempty"`
 	Question     string        `json:"question,omitempty"`

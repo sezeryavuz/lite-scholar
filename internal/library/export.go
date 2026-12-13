@@ -57,6 +57,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 	} else {
 		b.Omissions = []string{"private strategy, accounts, personal fields and notes", "unapproved records, text and route parameters"}
 		r.Observations = nil
+		r.Context = nil
 		r.Question = ""
 		r.Lineage = ""
 		r.Index = ""

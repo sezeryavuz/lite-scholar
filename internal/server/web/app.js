@@ -29,13 +29,13 @@ const field = (name, type='input') => {
   return {label, input, get value(){return input.value}}
 }
 let csrf='', run, question, hits=[], events=[], selected, language='en'
-async function request(path,body,method) {
+async function request(path,body,method,signal) {
   const headers={'X-CSRF':csrf}
   if (body!==undefined) {
     headers['Idempotency-Key']=crypto.randomUUID()
     if (!(body instanceof FormData)) {headers['Content-Type']='application/json';body=JSON.stringify(body)}
   }
-  const r=await fetch('/v1/'+path,{headers,body,method:method || (body===undefined?'GET':'POST'),cache:'no-store',redirect:'error'})
+  const r=await fetch('/v1/'+path,{headers,body,signal,method:method || (body===undefined?'GET':'POST'),cache:'no-store',redirect:'error'})
   if(!r.ok) {
     const v=await r.json()
     throw Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
@@ -119,7 +119,7 @@ async function openRun(id){
   let cursor=run.next_cursor
   while(cursor){const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor));hits.push(...page.hits);cursor=page.next_cursor}
   events=await request('runs/'+id+'/reviews')
-  $('mode').textContent=(run.mode==='example'?'Synthetic study':run.mode==='simulation'?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
@@ -127,8 +127,15 @@ async function openRun(id){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+count+' linked trial(s) · '+threads+' thread(s)',
-    ...run.sources.map(c=>el('p',[c.source,c.status,(c.observed||0)+' observations',c.reason,c.checkpoint,c.request].filter(Boolean).join(' · '))),
+    ...run.sources.map(c=>el('p',[c.source,c.status,(c.observed||0)+' observations',c.reason,c.checkpoint,(c.attempts||0)+' attempts',c.page?'page '+c.page:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
+  if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
+    const actions=row()
+    if(run.context?.pending?.length)actions.append(button('Resume missing context',()=>threadPreview(run.context.mode,run.context.root||'',true)))
+    else actions.append(button('Preview recent HN sample',()=>threadPreview('recent')))
+    if(run.context)actions.append(el('p',Object.keys(run.context.visited||{}).length+' visited · '+(run.context.pending?.length||0)+' pending · '+(run.context.from||'unknown')+' to '+(run.context.to||'unknown')))
+    $('coverage').append(actions)
+  }
   $('reader').replaceChildren()
   filterLane('all')
   if(hits.length) await inspect(hits[0],false)
@@ -164,6 +171,8 @@ async function inspect(h,jump){
   const related=events.filter(v=>v.edition===m.id)
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
+  if(h.lane==='discussion'&&['hn_search','hn_official'].includes(h.source)&&['simulation','context'].includes(run.mode))
+    out.append(button('Preview thread context',()=>threadPreview('thread',m.native)))
   if(m.note)out.append(el('p',m.note))
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
   if(m.sha256) {
@@ -619,4 +628,28 @@ function notice(m) {
       await request('notices',{run:run.id,edition:m.id,action:action.value,reporter:source.value,occurred:date.value,link:link.value})
       await edited(hits.find(h=>h.edition===m.id))
     },true))
+}
+
+async function threadPreview(mode,root='',resume=false) {
+  const input={run:run.id,mode,root,resume}
+  const v=await request('context',{request:input})
+  const p=v.plan
+  const runButton=button('Confirm simulated reads',async()=>{
+    const stop=new AbortController()
+    panel('Context',el('h2','Reading the synthetic thread'),el('p','Paced requests may take up to a minute. Unfinished IDs are kept for a separate continuation.'),
+      button('Stop reads',()=>stop.abort()))
+    try {
+      const x=await request('context',{request:input,confirm:v.digest},'POST',stop.signal)
+      $('modal').close()
+      await openQuestion(await request('searches/'+x.question),x.run)
+    }catch(e){
+      if(e.name!=='AbortError')throw e
+      panel('Context',el('h2','Cancellation requested'),el('p','Reopen the saved question to inspect partial progress. No automatic retry.'))
+    }
+  },true)
+  runButton.disabled=!p.starts
+  panel('Context preview',el('h2',mode==='recent'?'Recent sample only':'Thread '+root),
+    el('p',p.message),el('code',p.host+p.path),
+    el('p','At most '+p.starts+' starts in the next minute, including a list or root. Structural limit '+p.structural_limit+'. '+p.spacing_ms+' ms between starts. Five seconds reserved for the last response.'),
+    el('p','Shared installation balance · no external request or payable charge. Only a new confirmation resumes missing context.'),runButton)
 }

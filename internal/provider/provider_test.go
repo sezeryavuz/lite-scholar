@@ -133,7 +133,7 @@ func TestThreadFrontier(t *testing.T) {
 		}
 	}
 	b, c, g := harness(t)
-	x := b.Context(t.Context(), g, Thread{Pending: []Node{{"701", 0}}}, false, "")
+	x := b.Context(t.Context(), g, Thread{Pending: []Node{{ID: "701", Depth: 0}}}, false, "")
 	if x.Coverage.Attempts != 12 || len(x.Visited) != 12 || x.Coverage.Status != "partial" {
 		t.Fatal(x)
 	}
