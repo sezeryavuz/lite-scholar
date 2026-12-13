@@ -65,6 +65,31 @@ A new installation allows 48 metadata attempts and 12 MiB decoded per run. One i
 
 The last response needs five seconds. Starts at zero through 55 seconds give at most twelve official reads. Subtract one for a list or root. A five-second delay leaves ten story reads after a list. At the boundary, inspect the unvisited frontier. Resume only with a fresh confirmation and the remaining shared balance. A feed has a six-hour minimum interval. Local review stays available during a cooldown.
 
+### Reading upstream limits
+
+The [response policy](../internal/provider/quota.go) distinguishes reported
+request counts from included monetary units. When both OpenAlex credit and
+USD fields are present they must agree. Malformed or conflicting charges
+stop the route. A reported positive prepaid balance cannot authorize a call.
+
+[GitHub's reset field](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+is a UTC epoch timestamp. The simulator applies a lower remaining count across
+the whole host, including releases. [Stack Exchange backoff](https://api.stackexchange.com/docs/throttle)
+and [quota fields](https://api.stackexchange.com/docs/wrapper) come from the
+response body. The simulator extends a method wait to the host and retains
+the smaller count for a conservative 24 hours from the observation when an
+authoritative reset is unavailable. A later higher value does not replenish
+the current window. A lease cannot straddle a known reset.
+
+A throttle survives cancellation and restart. Honor the longest observed wait.
+An absent or invalid retry hint adds a minute plus a small delay based on
+the observation clock. A later authorized call can use one fresh attempt.
+An unsuccessful recovery cannot immediately trigger more retries. Ordinary
+metadata transport failures otherwise allow at most two retries with increasing
+delays and fresh budget checks. Keys and file transfers never retry automatically.
+Check the remaining estimate, reset time and recovery message in Settings.
+No quota is shared between separate installations of this software.
+
 To practice a restriction with the service stopped, use a new directory. This only previews an operator restriction. The `routes` object replaces the operator map on confirmation.
 
 ```sh

@@ -12,12 +12,17 @@ type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time { return c.t }
 func testLedger(t *testing.T) (*Ledger, *clock, Request) {
+	l, c, a := openClock(t, t.TempDir())
+	t.Cleanup(l.Close)
+	return l, c, a
+}
+func openClock(t *testing.T, root string) (*Ledger, *clock, Request) {
+	t.Helper()
 	c := &clock{time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)}
-	l, e := Open(t.TempDir(), c.now)
+	l, e := Open(root, c.now)
 	if e != nil {
 		t.Fatal(e)
 	}
-	t.Cleanup(l.Close)
 	return l, c, Request{Host: "example.org", Route: "sample", Run: "run", Max: Default(), RouteCap: 48, Start: c.t, Bytes: MiB / 4, Interval: time.Second, Free: true}
 }
 func spend(t *testing.T, l *Ledger, a Request) {
@@ -214,5 +219,92 @@ func TestCrash(t *testing.T) {
 	}
 	if _, e = l.Reserve(a); e == nil {
 		t.Fatal("replayed")
+	}
+}
+
+func TestUpstreamCountersDoNotRefill(t *testing.T) {
+	root := t.TempDir()
+	l, c, a := openClock(t, root)
+	defer func() {
+		if l != nil {
+			l.Close()
+		}
+	}()
+	a.Manual = true
+	v, e := l.Reserve(a)
+	if e != nil {
+		t.Fatal(e)
+	}
+	end := c.t.Add(2 * time.Minute)
+	left := 1
+	if e = l.Settle(v.ID, Result{Status: "ok", Bytes: 1, RequestsLeft: &left, RequestsReset: end}); e != nil {
+		t.Fatal(e)
+	}
+	c.t = c.t.Add(2 * time.Second)
+	snap, estimates, e := l.Quote([]Request{a})
+	if e != nil || estimates[0].Starts != 1 || snap.Used.Attempts != 1 {
+		t.Fatal("forecast")
+	}
+	var won atomic.Int32
+	var jobs sync.WaitGroup
+	for i := range 20 {
+		jobs.Add(1)
+		go func() {
+			defer jobs.Done()
+			next := a
+			next.Run = fmt.Sprint("other", i)
+			if ticket, err := l.Reserve(next); err == nil {
+				won.Add(1)
+				late := 500
+				if err = l.Settle(ticket.ID, Result{Status: "ok", Bytes: 1, RequestsLeft: &late, RequestsReset: end.Add(-time.Minute)}); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	jobs.Wait()
+	if won.Load() != 1 {
+		t.Fatal("remaining request reused")
+	}
+	l.Close()
+	l, e = Open(root, c.now)
+	if e != nil {
+		t.Fatal(e)
+	}
+	c.t = end.Add(-time.Second)
+	a.Run = "restart"
+	a.Start = c.t
+	if _, e = l.Reserve(a); e == nil || e.Error() != "upstream requests exhausted" {
+		t.Fatal("lost restriction", e)
+	}
+	st, e := l.Status()
+	if e != nil || st.Used.Attempts != 2 || *st.Hosts[a.Host].RequestsLeft != 0 || st.Hosts[a.Host].RequestsReset != end.UnixMilli() {
+		t.Fatal("balance drift")
+	}
+	c.t = end
+	spend(t, l, a)
+	st, e = l.Status()
+	if e != nil || st.Used.Attempts != 3 || st.Hosts[a.Host].RequestsLeft != nil {
+		t.Fatal("window rollover")
+	}
+}
+
+func TestUpstreamLeaseBoundary(t *testing.T) {
+	l, c, a := testLedger(t)
+	v, e := l.Reserve(a)
+	if e != nil {
+		t.Fatal(e)
+	}
+	left := 20
+	if e = l.Settle(v.ID, Result{Status: "ok", Bytes: 1, RequestsLeft: &left, RequestsReset: c.t.Add(5 * time.Second)}); e != nil {
+		t.Fatal(e)
+	}
+	c.t = c.t.Add(time.Second)
+	if _, e = l.Reserve(a); e == nil || e.Error() != "upstream window boundary" {
+		t.Fatal("cross-window lease")
+	}
+	st, _ := l.Status()
+	if st.Used.Attempts != 1 || *st.Hosts[a.Host].RequestsLeft != 20 {
+		t.Fatal("debit on rejection")
 	}
 }

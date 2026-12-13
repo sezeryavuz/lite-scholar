@@ -138,7 +138,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 	}
 	for i := 0; i < tries; i++ {
 		if i != 0 {
-			delay := time.Second*time.Duration(1<<(i-1)) + 137*time.Millisecond
+			delay := time.Second*time.Duration(1<<(i-1)) + stagger(b.Now(), i)
 			if b.Now().Add(delay+5*time.Second).After(expiry) || pause(ctx, delay) != nil {
 				return
 			}
@@ -187,6 +187,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			}
 			return
 		}
+		if v.Recovery {
+			tries = i + 1
+		}
 		out.Receipts = append(out.Receipts, v.ID)
 		duration := min(time.UnixMilli(v.Deadline).Sub(b.Now()), expiry.Sub(b.Now()))
 		one, cancel := context.WithTimeout(ctx, duration)
@@ -225,35 +228,25 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			// Only allowlisted rate information survives. Never log the response or follow Location.
 			now := b.Now()
 			c.HTTP = res.StatusCode
-			priceMismatch := false
+			policyMismatch := false
 			if t.Query.Provider == "openalex" {
-				if raw := res.Header.Get("X-RateLimit-Remaining-USD"); raw != "" {
-					if n, ok := credits(raw); ok {
-						x.Remaining = &n
-					} else {
-						x.ClearBalance = true
-						priceMismatch = true
-					}
-				}
-				if raw := res.Header.Get("X-RateLimit-Cost-USD"); raw != "" {
-					n, ok := credits(raw)
-					_, fraction, _ := strings.Cut(raw, ".")
-					if !ok || n != v.Credits || len(fraction) > 4 && strings.Trim(fraction[4:], "0") != "" {
-						priceMismatch = true
-						x.ClearBalance = true
-					}
-					if ok && n > v.Credits {
-						x.ExtraCredits = n - v.Credits
-						c.Credits += x.ExtraCredits
-					}
-				}
+				policyMismatch = !openAlexUnits(res.Header, v.Credits, &x, now)
+				c.Credits += x.ExtraCredits
 			}
-			if sec, e := strconv.ParseInt(res.Header.Get("X-RateLimit-Reset"), 10, 32); e == nil && sec > 0 {
-				x.Reset = now.Add(time.Duration(sec) * time.Second)
+			if t.Query.Provider == "github" {
+				policyMismatch = !gitHubWindow(res.Header, now, &x)
+			} else if reset, ok := singleHeader(res.Header, "X-RateLimit-Reset"); !ok || reset != "" {
+				sec, e := strconv.ParseUint(reset, 10, 32)
+				if e != nil || !ok || sec == 0 {
+					policyMismatch = true
+					x.ClearBalance = true
+				} else {
+					x.Reset = now.Add(time.Duration(sec) * time.Second)
+				}
 			}
 			if s := res.Header.Get("X-Rate-Limit-Interval"); s != "" {
 				if d, e := time.ParseDuration(s); e == nil && d > t.Cadence {
-					x.Pause = now.Add(d)
+					x.Pause = later(x.Pause, now.Add(d))
 				}
 			}
 			if res.Header.Get("X-Concurrency-Limit") == "0" || res.Header.Get("X-Rate-Limit-Limit") == "0" {
@@ -269,23 +262,28 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				x.Bytes = v.Bytes
 			}
 			c.Bytes += x.Bytes
+			if t.Query.Provider == "stack" && e == nil && (res.StatusCode == 200 || len(data) > 0 && data[0] == '{') {
+				if !stackWindow(data, now, &x) {
+					policyMismatch = true
+				}
+			}
+			// A late throttle still binds later callers, even if this one
+			// was cancelled while the response arrived.
+			if res.StatusCode == 429 || t.Query.Provider == "github" && res.StatusCode == 403 && (res.Header.Get("Retry-After") != "" || x.RequestsLeft != nil && *x.RequestsLeft == 0) {
+				x.Throttled = true
+				x.Final = true
+				x.Pause = later(later(x.Pause, x.Reset), retryAfter(now, res.Header.Get("Retry-After")))
+			}
 			switch {
 			case !b.authorized(ctx, g, t, nil) || one.Err() != nil || now.After(time.UnixMilli(v.Deadline)):
 				x.Status = "cancelled"
 				c.Reason = "deadline, policy or consent expired"
-			case res.StatusCode == 429:
+			case x.Throttled:
 				x.Status = "throttled"
-				if proposed := retryAfter(now, res.Header.Get("Retry-After")); proposed.After(x.Pause) {
-					x.Pause = proposed
-				}
-				if x.Reset.After(x.Pause) {
-					x.Pause = x.Reset
-				}
-				c.Reason = "429 · retry after " + x.Pause.UTC().Format(time.RFC3339)
-				x.Final = true
-			case priceMismatch:
+				c.Reason = strconv.Itoa(res.StatusCode) + " · retry after " + x.Pause.UTC().Format(time.RFC3339Nano)
+			case policyMismatch:
 				x.Status = "invalid"
-				c.Reason = "cost or balance differs from approved policy"
+				c.Reason = "cost, balance or rate information differs from approved policy"
 			case res.StatusCode == 401 || res.StatusCode == 403:
 				x.Status = "denied"
 				c.Reason = "authorization"
@@ -372,7 +370,7 @@ func retryAfter(now time.Time, s string) time.Time {
 	if t, e := http.ParseTime(s); e == nil && t.After(now) {
 		return t
 	}
-	return now.Add(61 * time.Second)
+	return now.Add(time.Minute + stagger(now, 0))
 }
 func credits(s string) (int, bool) {
 	a, b, decimal := strings.Cut(s, ".")

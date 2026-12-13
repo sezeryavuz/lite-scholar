@@ -767,6 +767,9 @@ function providerControls(x){
         ...notes.references.map(link=>el('p',link))),
       el('p',(usage.Attempts||0)+' metadata requests · '+(usage.Bytes||0)+' bytes · '+(usage.Credits||0)+' included units · '+(usage.Files||0)+' files. Last host status · '+(host.LastStatus||'unknown')+' · in flight '+Number(Boolean(host.Active))),
       el('p',host.Blocked?'Host paused':host.Pause?'Cooldown boundary '+new Date(host.Pause).toISOString():'No recorded cooldown'),
+      ...(host.RequestsLeft!=null?[el('p','Upstream estimate · '+host.RequestsLeft+' requests left · recheck '+new Date(host.RequestsReset).toISOString())]:[]),
+      ...(host.Remaining!=null?[el('p','Reported included balance · '+host.Remaining+' units'+(host.Reset?' · reset '+new Date(host.Reset).toISOString():''))]:[]),
+      ...(host.Recovering?[el('p','Recovery pending · one newly authorized attempt, with no automatic retry.')]:[]),
       el('p',p.attribution+' · '+info.retention_rule),...policies,
       ...(available?(local?[stop.label,review]:[rate.label,stop.label,review]):[])))
   }

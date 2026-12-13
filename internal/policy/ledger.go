@@ -38,6 +38,11 @@ type Usage struct {
 	Attempts, Bytes, Auto, AutoBytes, Files, FileBytes, Credits int
 }
 type Host struct {
+	// A provider's request count and its included monetary units have
+	// different reset windows. An exhausted pool binds all callers.
+	RequestsLeft       *int  `json:",omitempty"`
+	RequestsReset      int64 `json:",omitempty"`
+	Recovering         bool  `json:",omitempty"`
 	Last               int64
 	LastStatus         string
 	Next, Pause, Reset int64
@@ -46,6 +51,18 @@ type Host struct {
 	Blocked            bool
 	Active             string
 }
+
+func (h *Host) expire(now int64) {
+	if h.Remaining != nil && h.Reset != 0 && h.Reset <= now {
+		h.Remaining = nil
+		h.Reset = 0
+	}
+	if h.RequestsLeft != nil && h.RequestsReset > 0 && h.RequestsReset <= now {
+		h.RequestsLeft = nil
+		h.RequestsReset = 0
+	}
+}
+
 type Run struct {
 	Start  int64
 	Used   Usage
@@ -147,6 +164,13 @@ func (l *Ledger) change(fn func(*state, time.Time) error) error {
 	if s.Providers == nil {
 		s.Providers = map[string]Usage{}
 	}
+	for k, h := range s.Hosts {
+		if h.RequestsLeft != nil && (*h.RequestsLeft < 0 || h.RequestsReset <= 0) {
+			return library.Damaged
+		}
+		h.expire(t.UnixMilli())
+		s.Hosts[k] = h
+	}
 	for k, r := range s.Runs {
 		if t.UnixMilli()-r.Start > 120000 {
 			delete(s.Runs, k)
@@ -242,6 +266,7 @@ type Ticket struct {
 	Bytes, Credits            int
 	Auto, File                bool
 	Deadline                  int64
+	Recovery                  bool `json:",omitempty"`
 }
 type Block struct {
 	Reason string
@@ -315,9 +340,17 @@ func (s *state) reserve(a Request, t time.Time, v *Ticket) error {
 	if r.Routes[a.Route] >= a.RouteCap {
 		return deny("route cap")
 	}
-	if h.Remaining != nil && h.Reset != 0 && h.Reset <= now {
-		h.Remaining = nil
-		h.Reset = 0
+	h.expire(now)
+	if h.RequestsLeft != nil {
+		if *h.RequestsLeft == 0 {
+			return Block{"upstream requests exhausted", h.RequestsReset}
+		}
+		if h.RequestsReset > 0 && h.RequestsReset < deadline {
+			return Block{"upstream window boundary", h.RequestsReset}
+		}
+	}
+	if a.Credits > 0 && h.Reset > now && h.Reset < deadline {
+		return Block{"upstream credit boundary", h.Reset}
 	}
 	if a.Credits > 0 && (h.Remaining == nil || *h.Remaining < a.Credits || p.Credits-u.Credits < a.Credits) {
 		return deny("included balance")
@@ -357,6 +390,9 @@ func (s *state) reserve(a Request, t time.Time, v *Ticket) error {
 		r.Used.Attempts++
 		r.Used.Bytes += a.Bytes
 	}
+	if h.RequestsLeft != nil {
+		*h.RequestsLeft--
+	}
 	u.Credits += a.Credits
 	if h.Remaining != nil {
 		*h.Remaining -= a.Credits
@@ -364,7 +400,7 @@ func (s *state) reserve(a Request, t time.Time, v *Ticket) error {
 	provider.Credits += a.Credits
 	s.Providers[a.Route] = provider
 	r.Routes[a.Route]++
-	*v = Ticket{library.ID("receipt"), a.Host, a.Run, s.Day, a.Route, a.Bytes, a.Credits, !a.Manual, a.File, deadline}
+	*v = Ticket{library.ID("receipt"), a.Host, a.Run, s.Day, a.Route, a.Bytes, a.Credits, !a.Manual, a.File, deadline, h.Recovering}
 	h.Last = now
 	h.Next = t.Add(a.Interval).UnixMilli()
 	h.Active = v.ID
@@ -376,14 +412,17 @@ func (s *state) reserve(a Request, t time.Time, v *Ticket) error {
 }
 
 type Result struct {
-	Bytes        int
-	Status       string
-	Remaining    *int
-	ClearBalance bool
-	ExtraCredits int
-	Reset, Pause time.Time
-	Final        bool
-	Probe        bool
+	RequestsLeft  *int
+	RequestsReset time.Time
+	Throttled     bool
+	Bytes         int
+	Status        string
+	Remaining     *int
+	ClearBalance  bool
+	ExtraCredits  int
+	Reset, Pause  time.Time
+	Final         bool
+	Probe         bool
 }
 
 func (l *Ledger) Settle(id string, x Result) error {
@@ -445,6 +484,21 @@ func (s *state) settle(id string, x Result) error {
 		}
 		r.Closed[a.ID] = a
 		s.Runs[a.Run] = r
+	}
+	if x.RequestsLeft != nil && *x.RequestsLeft >= 0 {
+		if h.RequestsLeft == nil || *x.RequestsLeft < *h.RequestsLeft {
+			n := *x.RequestsLeft
+			h.RequestsLeft = &n
+		}
+		if x.RequestsReset.UnixMilli() <= s.Last {
+			x.RequestsReset = time.UnixMilli(s.Last).Add(24 * time.Hour)
+		}
+		h.RequestsReset = max(h.RequestsReset, x.RequestsReset.UnixMilli())
+	}
+	if x.Throttled || x.Status == "throttled" {
+		h.Recovering = true
+	} else if x.Status == "ok" || x.Status == "empty" {
+		h.Recovering = false
 	}
 	h.Reset = max(h.Reset, x.Reset.UnixMilli())
 	h.Pause = max(h.Pause, x.Pause.UnixMilli())
