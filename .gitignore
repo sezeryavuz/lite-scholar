@@ -1,0 +1,9 @@
+/bin/
+/dist/
+/data/
+/.lite-scholar/
+.DS_Store
+*.sqlite*
+*.prof
+node_modules/
+.env*
