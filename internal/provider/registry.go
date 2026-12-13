@@ -21,9 +21,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite", "openaire", "stack":
 		return id + "/4"
-	case "openalex", "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "pmc", "pmc_id", "openalex", "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "crossref", "crossref_polite", "pmc", "pmc_id", "opencitations", "hn_search", "hn_official":
+	case "pmc_cloud", "crossref", "crossref_polite", "opencitations", "hn_search", "hn_official":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -137,6 +137,9 @@ func Translate(q Query) (Template, error) {
 	t := Template{Mapper: mapper(p.ID), Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}}
 	if !ok || !slices.Contains(p.Ops, q.Op) || p.Retention == "blocked" || p.Host == "manual" || p.Host == "local" {
 		return t, library.Denied
+	}
+	if (p.ID == "pmc_id" || p.ID == "pmc" || p.ID == "pmc_cloud") && (q.Terms != "" || q.From != "" || q.To != "" || q.Language != "" || q.Tag != "" || q.Clock != "") {
+		return t, library.Invalid
 	}
 	limits := limitsFor(p, q.Op)
 	t.Cadence = time.Duration(limits.Cadence) * time.Millisecond

@@ -37,7 +37,9 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 		if op != "search" {
 			q.Terms, q.ID = "", "10.0000/plot-a"
 		}
-	case "opencitations", "pmc_id":
+	case "pmc_id":
+		q.Terms, q.ID = "", "10.0000/plot-a"
+	case "opencitations":
 		q.ID = "10.0000/plot-a"
 	case "unpaywall":
 		q.Terms, q.ID = "", "10.0000/plot-a"
@@ -50,7 +52,7 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 			q.Terms, q.ID = "", "10.0000/sensor.2"
 		}
 	case "pmc", "pmc_cloud":
-		q.ID = "PMC100.2"
+		q.Terms, q.ID = "", "PMC100.2"
 	case "hn_search":
 		q.Tag = "story"
 	case "hn_official":

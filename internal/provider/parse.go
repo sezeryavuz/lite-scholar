@@ -4,15 +4,14 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
-	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"io"
 	"slices"
-	"strings"
 	"unicode/utf8"
 )
 
 type Record struct {
+	Archive                                                                                         *PMCRecord        `json:"archive,omitempty"`
 	Crossref                                                                                        *DOIDeposit       `json:"doi_deposit,omitempty"`
 	Work                                                                                            *OpenWork         `json:"work,omitempty"`
 	HN                                                                                              *HNIdentity       `json:"hn,omitempty"`
@@ -192,7 +191,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	case "unpaywall":
 		return locationPage(q, m)
 	case "pmc_cloud":
-		items = []any{m}
+		return pmcLocation(q, m)
 	case "datacite":
 		items = m["data"]
 		if q.Op == "resolve" {
@@ -295,15 +294,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			if r.Version == "" {
 				p.Status = "partial"
 				p.Warning = "edition unresolved"
-			}
-		case "pmc_cloud":
-			r.ID = str(a["pmcid"])
-			r.Version = str(a["version"])
-			r.License = str(a["license_code"])
-			manuscript, ok := a["is_manuscript"].(bool)
-			r.Manuscript = manuscript
-			if !ok || r.ID+"."+r.Version != q.ID || r.License == "" {
-				return p, library.Denied
 			}
 		case "datacite", "zenodo":
 			var e error
@@ -441,77 +431,6 @@ func parseXML(t Template, b []byte) (Page, error) {
 	}
 	return readSyndication(t, b)
 }
-func jats(t Template, b []byte) (Page, error) {
-	var p Page
-	var a struct {
-		XMLName xml.Name
-		IDs     []struct {
-			Type  string `xml:"pub-id-type,attr"`
-			Value string `xml:",chardata"`
-		} `xml:"front>article-meta>article-id"`
-		Version string `xml:"front>article-meta>article-version"`
-		Title   string `xml:"front>article-meta>title-group>article-title"`
-		License struct {
-			Href string `xml:"href,attr"`
-		} `xml:"front>article-meta>permissions>license"`
-		Sections []struct {
-			Title string   `xml:"title"`
-			Paras []string `xml:"p"`
-		} `xml:"body>sec"`
-	}
-	d := xml.NewDecoder(bytes.NewReader(b))
-	found := false
-	for {
-		v, e := d.Token()
-		if e == io.EOF {
-			break
-		}
-		if e != nil {
-			return p, library.Invalid
-		}
-		if tag, ok := v.(xml.StartElement); ok && tag.Name.Local == "article" {
-			if found || d.DecodeElement(&a, &tag) != nil {
-				return p, library.Invalid
-			}
-			found = true
-		}
-	}
-	r := Record{Version: a.Version, Title: a.Title, License: a.License.Href, Type: "article"}
-	for _, id := range a.IDs {
-		switch id.Type {
-		case "pmc", "pmcid":
-			if r.ID != "" {
-				return p, library.Conflict
-			}
-			r.ID = "PMC" + strings.TrimPrefix(id.Value, "PMC")
-		case "doi":
-			if r.DOI != "" || library.DOI(id.Value) == "" {
-				return p, library.Conflict
-			}
-			r.DOI = id.Value
-		}
-	}
-	if !found || r.ID+"."+r.Version != t.Query.ID || r.Title == "" || r.License != "https://creativecommons.org/publicdomain/zero/1.0/" {
-		return p, library.Denied
-	}
-	var text strings.Builder
-	for _, sect := range a.Sections {
-		if text.Len() > 0 {
-			text.WriteByte('\n')
-		}
-		fmt.Fprint(&text, sect.Title)
-		for _, para := range sect.Paras {
-			fmt.Fprint(&text, "\n", para)
-		}
-	}
-	if text.Len() == 0 || text.Len() > 8*library.MiB {
-		return p, library.Invalid
-	}
-	p.Items = []Record{r}
-	p.Text = []byte(text.String())
-	return p, nil
-}
-
 func pageSize(q Query) int {
 	switch q.Provider {
 	case "hn_search", "zenodo":

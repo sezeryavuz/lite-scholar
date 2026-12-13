@@ -436,7 +436,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		}
 		in := library.Input{Meta: meta, Text: reply.Page.Text, Original: reply.Original}
 		if q.Op == "jats" {
-			in.Meta.Tool = "JATS/1"
+			in.Meta.Tool = jatsReader
 			in.Meta.Media = "application/xml"
 		}
 		if q.Op == "pdf" {
