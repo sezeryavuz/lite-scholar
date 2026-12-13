@@ -55,3 +55,17 @@ A [test-only key exercise](../internal/server/operator_boundary_test.go) uses sy
 Require separate authorization and direct review of provider eligibility, costs, licenses and tenant isolation. A production design must verify the allowed origin and connected address, reject local and metadata destinations, forbid automatic redirects and ambient proxy settings, bind credentials only to the approved final hop and suppress sensitive request material before logging. It must demonstrate a separate key boundary before permitting persistence. Prevent reuse after reset, restore, revocation and replacement. Keep the entire path disabled while any condition is unresolved.
 
 Compare the design with the OWASP guidance on [outbound request restrictions](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) and [file handling](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html), [SQLite security guidance](https://www.sqlite.org/security.html) and [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use). Recheck these references for the actual environment and review date.
+
+## Historical fixture finding
+
+The scanner matched a five-letter dummy in one negative URL test at
+`3c49fce` and `370e904`. The test constructs its value at run time now.
+The [history check](../scripts/audit.py) reports both original findings.
+Each requires the exact commit, test path, full file SHA-256 and sole
+expected match. The remaining bytes still pass through the scanner.
+Copies, changed bytes and later revisions do not qualify. Current files
+use the full check, even for the original test. This review applies only
+to authored test bytes. A suspected credential stops publication.
+
+Run `python3 -B scripts/audit.py` on staged paths before committing and
+repeat with `--history --require-clean` before distribution.

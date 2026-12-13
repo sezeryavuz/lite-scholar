@@ -23,7 +23,7 @@ func TestForumScope(t *testing.T) {
 		for i, update := range []func(*Query){
 			func(q *Query) { q.Op = "search"; q.Terms = "title" }, func(q *Query) { q.Terms = "user text" },
 			func(q *Query) { q.Tag = "topic" }, func(q *Query) { q.Language = "tr" }, func(q *Query) { q.ID = "private" },
-			func(q *Query) { q.ID = "https://example.org/latest.rss" }, func(q *Query) { q.ID = "latest.rss?api_key=CANARY" },
+			func(q *Query) { q.ID = "https://example.org/latest.rss" }, func(q *Query) { q.ID = "latest.rss?api_key=" + strings.Repeat("x", 12) },
 			func(q *Query) { q.ID = "/u/profile/activity.rss" }, func(q *Query) { q.Page = 1 }, func(q *Query) { q.Cursor = "a" },
 			func(q *Query) { q.Clock = "creation" }, func(q *Query) { q.From = "2026-10-01" },
 		} {

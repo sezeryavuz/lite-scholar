@@ -45,6 +45,23 @@ def check_content(data):
     require(not PRIVATE.search(data), "sensitive content")
 
 
+# The forum rejection test in exactly two historical snapshots used a
+# literal five-letter dummy. Every working tree still uses check_content.
+# The original scanner must flag exactly the reviewed bytes, even there.
+def historical_fixture(revision, name, data):
+    if revision not in (b"3c49fcea14a5624afb08d8876ca3b1927bfa46a5",
+                        b"370e90416458221e72521500c46638585efe0065"):
+        return False
+    if name != b"internal/provider/forum_test.go":
+        return False
+    if hashlib.sha256(data).hexdigest() != "8fdd428cb5836f69aa8b1f55da03e07b4a2af1b2c76c4592b77295adfd1a06da":
+        return False
+    marker = b"?api_key=" + b'CANARY"'
+    require(PRIVATE.findall(data) == [marker], "unexpected fixture finding")
+    check_content(data.replace(marker, b'"', 1))
+    return True
+
+
 def verify_input(path, digest):
     require(file_digest(path) == digest, "unreviewed lock or license drift")
 
@@ -141,6 +158,7 @@ def verify():
     if "--history" in sys.argv:
         require(git("rev-parse", "--is-shallow-repository").strip() == b"false", "full clone required")
         seen = set()
+        reviewed = 0
         revisions = git("rev-list", "HEAD").splitlines()
         for revision in revisions:
             check_content(git("cat-file", "commit", revision))
@@ -152,9 +170,18 @@ def verify():
                 _, kind, oid = descriptor.split()
                 require(kind == b"blob", "unexpected object")
                 if oid not in seen:
-                    check_content(git("cat-file", "blob", oid))
+                    data = git("cat-file", "blob", oid)
+                    if historical_fixture(revision, name, data):
+                        # Recheck any other use of this blob, even under the same path.
+                        require(not historical_fixture(revision, name, data + b" "), "changed fixture")
+                        require(not historical_fixture(revision, b"copy", data), "copied fixture")
+                        require(not historical_fixture(b"new", name, data), "reintroduced fixture")
+                        reviewed += 1
+                        continue
+                    check_content(data)
                     seen.add(oid)
-        print(f"History includes {len(revisions)} commits and {len(seen)} unique blobs.")
+        print(f"History includes {len(revisions)} commits and {len(seen)} unflagged blobs.")
+        print(f"Exact synthetic historical findings reviewed: {reviewed}")
     if "--require-clean" in sys.argv:
         require(not git("status", "--porcelain", "--untracked-files=no"), "uncommitted tracked input")
 
