@@ -311,7 +311,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 405, "method")
 		return
 	}
-	if !permittedWrite(p, path) {
+	if !permittedWrite(p, r.Method, path) {
 		fail(w, 403, "scope")
 		return
 	}
@@ -348,7 +348,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer clear(b)
 	valid := func() bool {
 		current, _ := s.auth(r)
-		return s.mounted() && current == p && p.Actor == actor && p.Role == role && p.Library == lib && p.CSRF == csrf && permittedWrite(p, path)
+		return s.mounted() && current == p && p.Actor == actor && p.Role == role && p.Library == lib && p.CSRF == csrf && permittedWrite(p, r.Method, path)
 	}
 	if !valid() || r.Context().Err() != nil {
 		fail(w, 401, "authentication_required")
@@ -442,6 +442,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(result, &v) != nil {
 			fail(w, 503, "receipt")
 			return
+		}
+		// An old binding cannot authorize a new read. Check the edition
+		// after a concurrent request has finished and before returning
+		// cached locations or coordinates. No write is dispatched twice.
+		if k, id, action := parts(path); k == "editions" && status >= 200 && status < 300 {
+			if action == "locate" {
+				if _, err := s.Store.Read(id, false); err != nil {
+					failure(w, err)
+					return
+				}
+			} else if _, err := s.Store.Edition(id); err != nil {
+				failure(w, err)
+				return
+			}
 		}
 		if id, ok := v["export"].(string); ok {
 			s.exportReply(w, p, id)

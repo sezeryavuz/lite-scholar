@@ -137,7 +137,10 @@ The same key stays reserved for 24 hours, rounded up to the next UTC
 second. Treat a later action as a new request with a fresh key.
 The server looks up actor, library, operation and key before comparing the
 canonical payload. Retries of identical JSON or file bytes with the same
-metadata share a receipt. A changed payload returns 409. After an ambiguous
+metadata share a receipt. A changed payload returns 409. A saved result
+is never a permission grant. A narrower client receives no earlier write
+result. Replaying a locator also requires current read permission and a
+matching local file, even before an expired object is purged. After an ambiguous
 interruption inspect saved runs and the ledger before making a new decision.
 Send a quoted decimal review revision in `If-Match` for optimistic concurrency.
 Reviewers must supply it. Session management uses separate protected operations.

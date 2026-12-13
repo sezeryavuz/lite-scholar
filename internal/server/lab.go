@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/sezeryavuz/lite-scholar/internal/library"
@@ -98,11 +99,35 @@ func (s *Server) panel(r *http.Request, p *Principal, b []byte, adjudicate bool)
 }
 
 // Reject out-of-scope writes before reading their bodies or creating receipts.
-func permittedWrite(p *Principal, path string) bool {
-	if p.Audience == "" {
-		return true
+func permittedWrite(p *Principal, method, path string) bool {
+	if p.Audience != "" {
+		return method == "POST" && (path == "/v1/decisions" && p.allows("screen:write") || path == "/v1/adjudications" && p.allows("adjudicate:write"))
 	}
-	return path == "/v1/decisions" && p.allows("screen:write") || path == "/v1/adjudications" && p.allows("adjudicate:write")
+	// Use the contract before looking up an idempotency key. A later client
+	// with the same actor may have fewer permissions than the original.
+	name := routeName(method, path)
+	if name == "locate" && !p.allows("passages:read") {
+		return false
+	}
+	for _, op := range operations {
+		if op.Name != name {
+			continue
+		}
+		if op.Permission == "owner" {
+			return p.Role == "owner" && p.CSRF != ""
+		}
+		for _, choice := range strings.Split(op.Permission, " or ") {
+			allowed := true
+			for _, part := range strings.Split(choice, " and ") {
+				allowed = allowed && p.allows(part)
+			}
+			if allowed {
+				return true
+			}
+		}
+		return false
+	}
+	return false
 }
 
 // A grant is for an approved snapshot. An omission or one narrower
