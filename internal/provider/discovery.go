@@ -16,6 +16,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	arrival      func(library.Coverage, []string)
 	due          time.Time
 	progress     func(string) (library.Progress, error)
 	excluded     []string
@@ -422,121 +423,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		}
 		x.restore(prev, sc.Resume)
 	}
-	for _, first := range templates {
-		route, clock := routeKey(first)
-		t := first
-		seen := map[string]bool{}
-		for {
-			id := t.Query.Provider
-			key := library.Digest(t)
-			if prev, ok := x.prior[key]; ok {
-				if prev.Next == "" || now().UTC().Format(time.RFC3339) < prev.NextExpiry {
-					prev.Attempts, prev.Bytes, prev.Credits = 0, 0, 0
-					prev.Reason = "preserved from " + sc.Base
-					prev.Receipts = nil
-					x.run.Sources = append(x.run.Sources, prev)
-					if id == "pmc_id" || id == "pmc_cloud" {
-						x.checked[id] = true
-					}
-					if prev.Next == "" {
-						break
-					}
-					var err error
-					t, err = Follow(t, prev.Next)
-					if err != nil {
-						return x.run, err
-					}
-					continue
-				}
-			}
-			denied := ""
-			if t.File {
-				if slices.Contains(sc.Sources, "pmc_id") && !x.checked["pmc_id"] {
-					denied = "unresolved version"
-				}
-				if id == "pmc_cloud" && (!x.checked["pmc_cloud"] || !document.Available()) {
-					denied = "location rights or isolated reader missing"
-				}
-				if old, ok := x.originals[id]; ok && !sc.ChangedPDF && denied == "" {
-					if _, err := st.Read(old.ID, true); err == nil {
-						route := routeFor(id)
-						x.lists[route] = append(x.lists[route], library.HitFor(old, "authorized stored file", "", now()))
-						x.run.Sources = append(x.run.Sources, library.Coverage{Source: id, Operation: t.Query.Op, Status: "ok", Reason: "authorized matching digest, no download", Fingerprint: key, Observed: 1})
-						x.run.Observations = append(x.run.Observations, observation(t, old, Record{ID: old.Native, Version: old.Version, Type: old.Kind, Title: old.Title}, 0, now()))
-						break
-					}
-					denied = "stored digest failed"
-				}
-			}
-			if len(x.run.Observations) >= 600 {
-				denied = "observation cap"
-			}
-			if denied != "" {
-				x.run.Sources = append(x.run.Sources, library.Coverage{Source: id, Operation: t.Query.Op, Status: "denied", Reason: denied, Checkpoint: "unchanged"})
-				break
-			}
-			a := grant(t, g)
-			var release func()
-			if t.File {
-				release, e = st.Reserve(library.Growth{Staging: 25 * library.MiB, Saved: 49 * library.MiB, Journal: 32 * library.MiB, Scratch: 128 * library.MiB})
-				if e != nil {
-					x.run.Sources = append(x.run.Sources, library.Coverage{Source: id, Status: "denied", Reason: "insufficient capacity", Checkpoint: "unchanged"})
-					break
-				}
-				a.Run = library.ID("file")
-				a.Start = now()
-				a.Expiry = now().Add(time.Minute)
-			}
-			reply := b.Call(ctx, a, t)
-			if release != nil {
-				release()
-			}
-			c := reply.Coverage
-			c.Route = route
-			c.Clock = clock
-			if c.Status == "ok" || c.Status == "empty" {
-				c.Checkpoint = "sample only"
-				for _, item := range reply.Page.Items {
-					if seen[item.ID] {
-						c.Status = "partial"
-						c.Reason = "repeated item or shifting page"
-						break
-					}
-					seen[item.ID] = true
-				}
-			}
-			if c.Status == "ok" || c.Status == "empty" || c.Status == "partial" || c.Status == "truncated" {
-				if err := x.keep(t, reply); err != nil {
-					c.Status = "partial"
-					c.Reason = "local import, rights or reader failure"
-					if err == library.Capacity {
-						c.Reason = "capacity or observation cap"
-					}
-				}
-			}
-			advance := c.Next != "" && c.Status == "ok"
-			if c.Next != "" || c.Status != "ok" && c.Status != "empty" {
-				c.Checkpoint = "unchanged"
-			}
-			if advance {
-				next, err := Follow(t, c.Next)
-				if err != nil {
-					c.Status = "partial"
-					c.Reason = "page cap or invalid continuation"
-					advance = false
-				} else {
-					t = next
-				}
-			} else if c.Next != "" && c.Status == "empty" {
-				c.Status = "partial"
-				c.Reason = "missing page"
-			}
-			x.run.Sources = append(x.run.Sources, c)
-			if !advance {
-				break
-			}
-		}
-	}
+	x.passes(ctx, sc, &b, g, templates)
 	for _, reason := range sc.excluded {
 		id, _, _ := strings.Cut(reason, " · ")
 		x.run.Sources = append(x.run.Sources, library.Coverage{Source: id, Status: "disabled", Reason: reason, Checkpoint: "unchanged"})

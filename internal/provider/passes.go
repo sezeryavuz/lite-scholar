@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0
+package provider
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/document"
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+)
+
+// OnPage observes the synchronous discovery attempt. Only edition keys go
+// to the coordinator. It rechecks rights before returning any title.
+func (sc Scenario) OnPage(fn func(library.Coverage, []string)) Scenario {
+	sc.arrival = fn
+	return sc
+}
+
+type searchPass struct {
+	current      Template
+	order, added int
+	route, clock string
+	observed     map[string]bool
+	coverage     []library.Coverage
+}
+
+// Run a first pass in the approved order. Give the next opportunity to an
+// unrepresented query language, then the routes yielding new families.
+// Always retain the lower-yield routes until a real stop condition is met.
+func priority(a, b *searchPass, represented map[string]bool) int {
+	if d := cmp.Compare(a.current.Query.Page, b.current.Query.Page); d != 0 {
+		return d
+	}
+	if a.current.Query.Page > 0 {
+		key := func(p *searchPass) string { return p.current.Query.Language + "/" + p.current.Query.Tag }
+		if represented[key(a)] != represented[key(b)] {
+			if represented[key(a)] {
+				return 1
+			}
+			return -1
+		}
+		if d := cmp.Compare(b.added, a.added); d != 0 {
+			return d
+		}
+	}
+	return cmp.Compare(a.order, b.order)
+}
+
+func (x *simulationState) passes(ctx context.Context, sc Scenario, b *Broker, g Grant, templates []Template) {
+	var routes []*searchPass
+	for i, t := range templates {
+		key, clock := routeKey(t)
+		routes = append(routes, &searchPass{current: t, order: i, route: key, clock: clock, observed: map[string]bool{}})
+	}
+	queue := slices.Clone(routes)
+	represented := map[string]bool{}
+	families := map[string]bool{}
+	for len(queue) > 0 {
+		slices.SortStableFunc(queue, func(a, b *searchPass) int { return priority(a, b, represented) })
+		p := queue[0]
+		queue = queue[1:]
+		t := p.current
+		q := t.Query
+		c := x.page(ctx, sc, b, g, p)
+		c.Route, c.Clock = p.route, p.clock
+		c.Source, c.Operation, c.Page = q.Provider, q.Op, q.Page+1
+		key := library.Digest(t)
+		c.Fingerprint = key
+		p.added = 0
+		var ids []string
+		for _, o := range x.run.Observations {
+			if o.Route != key {
+				continue
+			}
+			m, e := x.store.Edition(o.Edition)
+			if e != nil {
+				continue
+			}
+			p.observed[o.Native] = true
+			ids = append(ids, m.ID)
+			if m.Language != "" {
+				represented[m.Language+"/"+q.Tag] = true
+			}
+			if !families[m.Work] {
+				families[m.Work] = true
+				p.added++
+			}
+		}
+		if c.Next != "" {
+			c.Checkpoint = "unchanged"
+			switch c.Status {
+			case "ok":
+				next, err := Follow(t, c.Next)
+				switch {
+				case err != nil:
+					c.Status, c.Reason = "partial", "page cap or invalid continuation"
+				case !sc.TwoPages || q.Page >= 1:
+					c.Status, c.Reason = "partial", "outside approved page range"
+				default:
+					p.current = next
+					queue = append(queue, p)
+				}
+			case "empty":
+				c.Status, c.Reason = "partial", "missing page"
+			}
+		}
+		if c.Status != "ok" && c.Status != "empty" {
+			c.Checkpoint = "unchanged"
+		}
+		p.coverage = append(p.coverage, c)
+		if sc.arrival != nil {
+			sc.arrival(c, ids)
+		}
+	}
+	// The report groups adjacent pages under their original route. Individual
+	// start and finish times preserve actual dispatch order.
+	for _, p := range routes {
+		x.run.Sources = append(x.run.Sources, p.coverage...)
+	}
+}
+
+func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Grant, p *searchPass) library.Coverage {
+	t := p.current
+	id := t.Query.Provider
+	now := x.now
+	key := library.Digest(t)
+	if prev, ok := x.prior[key]; ok && (prev.Next == "" || now().UTC().Format(time.RFC3339) < prev.NextExpiry) {
+		prev.Attempts, prev.Bytes, prev.Credits = 0, 0, 0
+		prev.Reason = "preserved from " + sc.Base
+		prev.Receipts = nil
+		if id == "pmc_id" || id == "pmc_cloud" {
+			x.checked[id] = true
+		}
+		return prev
+	}
+	stop := func(reason string) library.Coverage { return library.Coverage{Status: "denied", Reason: reason} }
+	if len(x.run.Observations) >= 600 {
+		return stop("observation cap")
+	}
+	a := grant(t, g)
+	if t.File {
+		if slices.Contains(sc.Sources, "pmc_id") && !x.checked["pmc_id"] {
+			return stop("unresolved version")
+		}
+		if id == "pmc_cloud" && (!x.checked["pmc_cloud"] || !document.Available()) {
+			return stop("location rights or isolated reader missing")
+		}
+		if old, ok := x.originals[id]; ok && !sc.ChangedPDF {
+			if _, err := x.store.Read(old.ID, true); err != nil {
+				return stop("stored digest failed")
+			}
+			route := routeFor(id)
+			x.lists[route] = append(x.lists[route], library.HitFor(old, "authorized stored file", "", now()))
+			x.run.Observations = append(x.run.Observations, observation(t, old, Record{ID: old.Native, Version: old.Version, Type: old.Kind, Title: old.Title}, 0, now()))
+			return library.Coverage{Status: "ok", Reason: "authorized matching digest, no download", Observed: 1}
+		}
+		release, e := x.store.Reserve(library.Growth{Staging: 25 * library.MiB, Saved: 49 * library.MiB, Journal: 32 * library.MiB, Scratch: 128 * library.MiB})
+		if e != nil {
+			return stop("insufficient capacity")
+		}
+		defer release()
+		a.Run = library.ID("file")
+		a.Start = now()
+		a.Expiry = a.Start.Add(time.Minute)
+	}
+	reply := b.Call(ctx, a, t)
+	c := reply.Coverage
+	if c.Status == "ok" || c.Status == "empty" {
+		c.Checkpoint = "sample only"
+		for _, item := range reply.Page.Items {
+			if p.observed[item.ID] {
+				c.Status, c.Reason = "partial", "repeated item or shifting page"
+				break
+			}
+			p.observed[item.ID] = true
+		}
+	}
+	if c.Status == "ok" || c.Status == "empty" || c.Status == "partial" || c.Status == "truncated" {
+		if err := x.keep(t, reply); err != nil {
+			c.Status, c.Reason = "partial", "local import, rights or reader failure"
+			if err == library.Capacity {
+				c.Reason = "capacity or observation cap"
+			}
+		}
+	}
+	return c
+}
