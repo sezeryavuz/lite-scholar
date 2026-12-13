@@ -461,7 +461,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		defer release()
 	}
-	if _, e = db.Exec("insert or replace into receipt values(?,?,?,?,?,?,0,null)", append(args, digest, now.Add(24*time.Hour).Unix())...); e != nil {
+	// The persisted field uses whole UTC seconds. Round up so a subsecond
+	// start never permits a duplicate write just before the 24-hour mark.
+	end := now.Add(24*time.Hour + time.Second - 1).Unix()
+	if _, e = db.Exec("insert or replace into receipt values(?,?,?,?,?,?,0,null)", append(args, digest, end)...); e != nil {
 		fail(w, 503, "receipt")
 		return
 	}

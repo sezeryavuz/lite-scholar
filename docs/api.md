@@ -50,7 +50,9 @@ range and original and superseded hashes. It never prints the login or tokens.
 
 ## Changes and receipts
 
-Keep one random `Idempotency-Key` per ordinary write for up to 24 hours.
+Use one random `Idempotency-Key` for an ordinary write and its retries.
+The same key stays reserved for 24 hours, rounded up to the next UTC
+second. Treat a later action as a new request with a fresh key.
 The server looks up actor, library, operation and key before comparing the
 canonical payload. Retries of identical JSON or file bytes with the same
 metadata share a receipt. A changed payload returns 409. After an ambiguous
