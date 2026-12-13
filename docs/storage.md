@@ -63,3 +63,24 @@ saved records. A posture change cannot convert a local library for hosting.
 - Keep independent encrypted backups on a separately controlled destination.
   Never count those copies as reclaimable disk. Review [recovery](migrations.md)
   before changes to state, rights or software.
+
+## Reproduce the boundary tests
+
+`LITE_STORAGE=1 go test -tags sqlite_fts5,sqlite_omit_load_extension -count=1 -v -run '^TestAllocatedQuota$' ./internal/library`
+requires at least 4 GiB free on the private test filesystem. It writes about
+1 GiB of authored filler in a temporary installation. Allocated blocks are
+measured after closing each file to account for filesystem preallocation.
+The smaller default tests exercise exact byte boundaries and overlapping
+growth on a simulated 3 GiB volume.
+
+A new small installation reserves 8 MiB of actual saved capacity in
+`recovery.pad`. A rights withdrawal can release that allocation to make room
+for SQLite's journal. Normal work cannot spend the pad. Opening the library
+recreates it where the quota and disk floor permit. If the full transaction
+cannot fit safely, stop and increase available capacity. Never edit SQLite
+journal files by hand.
+
+An intake records its intent before installing an immutable object. If the
+process stops, startup reconciles those markers with committed references.
+An unknown, linked or damaged entry halts recovery. Preserve it for inspection.
+A confirmed object is never deleted to satisfy a quota.

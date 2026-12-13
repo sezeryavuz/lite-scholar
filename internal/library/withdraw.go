@@ -12,6 +12,8 @@ import (
 // A crash after the commit leaves the material inaccessible. Startup retries
 // removal before admitting work. Independently authorized copies can share bytes.
 func (s *Store) Revoke(id string) error {
+	s.intake.Lock()
+	defer s.intake.Unlock()
 	tx, e := s.DB.Begin()
 	if e != nil {
 		return e
@@ -25,6 +27,11 @@ func (s *Store) Revoke(id string) error {
 	if json.Unmarshal(raw, &m) != nil {
 		return Damaged
 	}
+	release, err := s.reserveWithdrawal()
+	if err != nil {
+		return err
+	}
+	defer release()
 	if _, e = tx.Exec("pragma secure_delete=on"); e != nil {
 		return e
 	}

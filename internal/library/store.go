@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -130,6 +131,7 @@ func Defaults(host bool) Profile {
 }
 
 type Store struct {
+	intake        sync.Mutex
 	space         space
 	DB            *sql.DB
 	Root, Library string
@@ -169,6 +171,20 @@ func Open(root string, host bool) (s *Store, err error) {
 	info, e := os.Lstat(root)
 	if e != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
 		return nil, errors.New("private directory required (0700)")
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, Damaged
+	}
+	// Reject links before opening SQLite or creating child directories.
+	// The private root may be reached through a system alias such as /tmp.
+	if err = filepath.WalkDir(root, func(_ string, d os.DirEntry, err error) error {
+		if err != nil || d.Type()&os.ModeSymlink != 0 || !d.IsDir() && !d.Type().IsRegular() {
+			return Damaged
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	f, e := os.OpenFile(filepath.Join(root, "writer.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if e != nil {
@@ -249,6 +265,12 @@ func Open(root string, host bool) (s *Store, err error) {
 		if err = os.MkdirAll(filepath.Join(root, d), 0700); err != nil {
 			return nil, err
 		}
+	}
+	if e = st.recoverIntake(); e != nil {
+		return nil, e
+	}
+	if e = st.prepareRecovery(); e != nil {
+		return nil, e
 	}
 	if e = st.retryPurge(); e != nil {
 		return nil, e
@@ -333,7 +355,7 @@ func (s *Store) object(h string) ([]byte, error) {
 	}
 	return b, nil
 }
-func (s *Store) put(b []byte) (string, error) {
+func (s *Store) put(b []byte, pending *[]string) (string, error) {
 	h := Hash(b)
 	dir := filepath.Join(s.Root, "objects/sha256", h[:2])
 	dest := filepath.Join(dir, h)
@@ -349,7 +371,7 @@ func (s *Store) put(b []byte) (string, error) {
 		return "", e
 	}
 	defer os.Remove(f.Name())
-	if _, e = f.Write(b); e == nil {
+	if e = writeBounded(f, s.Root, b); e == nil {
 		e = f.Sync()
 	}
 	if err := f.Close(); e == nil {
@@ -358,6 +380,10 @@ func (s *Store) put(b []byte) (string, error) {
 	if e != nil {
 		return "", e
 	}
+	if e = s.markIntake(h); e != nil {
+		return "", e
+	}
+	*pending = append(*pending, h)
 	if e = os.Rename(f.Name(), dest); e != nil {
 		return "", e
 	}

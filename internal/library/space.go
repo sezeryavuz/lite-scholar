@@ -91,7 +91,7 @@ func (s *Store) measure() (Footprint, error) {
 			v.Journal += size
 		case strings.HasPrefix(rel, "objects/"):
 			v.Objects += size
-		case rel == "recovery.pad":
+		case rel == recoveryName:
 			v.Recovery += size
 		case rel == "admission.sqlite":
 			v.Ledger += size
@@ -115,6 +115,23 @@ func (s *Store) Space() (Footprint, error) {
 	return s.measure()
 }
 func (s *Store) Reserve(g Growth) (func(), error) {
+	if s.Profile.Saved > 0 {
+		v, e := s.Space()
+		if e != nil {
+			return nil, e
+		}
+		if v.Pending == 0 && one(v.Pressure, "critical", "quota", "disk floor") {
+			plan, e := s.Clean("")
+			if e != nil {
+				return nil, e
+			}
+			if len(plan.Items) > 0 {
+				if _, e = s.Clean(plan.Digest); e != nil {
+					return nil, e
+				}
+			}
+		}
+	}
 	s.space.mu.Lock()
 	defer s.space.mu.Unlock()
 	v, e := s.measure()
@@ -125,6 +142,10 @@ func (s *Store) Reserve(g Growth) (func(), error) {
 		return nil, e
 	}
 	n, _ := g.total()
+	return s.reserveLocked(g, n), nil
+}
+
+func (s *Store) reserveLocked(g Growth, n int64) func() {
 	s.space.allocations.adjust(g, 1)
 	s.space.saved += g.Saved
 	s.space.pending += n
@@ -134,7 +155,7 @@ func (s *Store) Reserve(g Growth) (func(), error) {
 		s.space.allocations.adjust(g, -1)
 		s.space.saved -= g.Saved
 		s.space.pending -= n
-	}), nil
+	})
 }
 
 func (g *Growth) adjust(add Growth, factor int64) {

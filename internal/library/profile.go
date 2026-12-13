@@ -70,6 +70,8 @@ type ProfileChange struct {
 }
 
 func (s *Store) StoragePolicy(next Profile, confirm string) (ProfileChange, error) {
+	s.intake.Lock()
+	defer s.intake.Unlock()
 	s.space.mu.Lock()
 	defer s.space.mu.Unlock()
 	var p ProfileChange

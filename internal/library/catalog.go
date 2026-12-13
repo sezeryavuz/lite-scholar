@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -143,7 +145,30 @@ func normal(s, lang string) string {
 	}
 	return strings.ToLower(s)
 }
-func (s *Store) Import(inputs []Input) ([]Edition, error) {
+func (s *Store) Import(inputs []Input) (result []Edition, err error) {
+	s.intake.Lock()
+	defer s.intake.Unlock()
+	var pending []string
+	committed := false
+	defer func() {
+		for _, h := range pending {
+			var e error
+			if committed {
+				e = os.Remove(filepath.Join(s.Root, "staging", "pending-"+h))
+			} else {
+				e = s.resolveIntake(h)
+			}
+			if e != nil {
+				result = nil
+				err = Damaged
+			}
+		}
+		if len(pending) > 0 && flushDir(filepath.Join(s.Root, "staging")) != nil {
+			result = nil
+			err = Damaged
+		}
+	}()
+
 	if len(inputs) == 0 || len(inputs) > 10000 {
 		return nil, Invalid
 	}
@@ -151,7 +176,8 @@ func (s *Store) Import(inputs []Input) ([]Edition, error) {
 	for _, in := range inputs {
 		size += int64(len(in.Text)*3 + len(in.Original) + len(JSON(in.Meta))*3 + 8192)
 	}
-	release, e := s.Reserve(Growth{Saved: size, Journal: min(size, 128*MiB), Staging: min(size, 25*MiB)})
+	growth := Growth{Saved: size, Journal: min(size, 128*MiB), Staging: min(size, 25*MiB)}
+	release, e := s.Reserve(growth)
 	if e != nil {
 		return nil, e
 	}
@@ -229,12 +255,12 @@ func (s *Store) Import(inputs []Input) ([]Edition, error) {
 			m.Retrieved = s.Time()
 		}
 		if m.Hash != "" {
-			if _, e = s.put(in.Text); e != nil {
+			if _, e = s.put(in.Text, &pending); e != nil {
 				return nil, e
 			}
 		}
 		if m.Original != "" {
-			if _, e = s.put(in.Original); e != nil {
+			if _, e = s.put(in.Original, &pending); e != nil {
 				return nil, e
 			}
 		}
@@ -250,7 +276,14 @@ func (s *Store) Import(inputs []Input) ([]Edition, error) {
 		}
 		out = append(out, m)
 	}
-	return out, tx.Commit()
+	if e = s.capacityBeforeCommit(growth); e != nil {
+		return nil, e
+	}
+	if e = tx.Commit(); e != nil {
+		return nil, e
+	}
+	committed = true
+	return out, nil
 }
 func (s *Store) Edition(id string) (Edition, error) {
 	var m Edition
