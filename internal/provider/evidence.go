@@ -78,9 +78,9 @@ func review(p Profile) ReviewNotes {
 		source("preprints", "mainly English", "Atom fields, phrases and Boolean operators or a modern or legacy ID with optional version",
 			"https://info.arxiv.org/help/api/user-manual.html", "https://info.arxiv.org/help/arxiv_identifier.html", "https://info.arxiv.org/help/license/index.html")
 	case "pubmed":
-		source("biomedicine", "multilingual with English indexing", "ESearch terms then ESummary by PMID",
+		source("biomedicine", "multilingual with English indexing", "Tagged fields and ESearch translation, ordered ESummary batches of at most 50 PMIDs",
 			"https://pubmed.ncbi.nlm.nih.gov/help/", "https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/",
-			"https://www.nlm.nih.gov/databases/download/terms_and_conditions.html")
+			"https://www.ncbi.nlm.nih.gov/sites/books/NBK25497/", "https://www.nlm.nih.gov/databases/download/terms_and_conditions.html")
 	case "trdizin":
 		source("Turkish journals", "Turkish and English", "publication query with relevance order, page and limit",
 			"https://trdizin.gov.tr/kullanim-sartlari.html")

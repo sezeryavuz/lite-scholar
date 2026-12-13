@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -118,8 +119,8 @@ func (sc Scenario) Preview() ([]Template, error) {
 		case "trdizin":
 			q.Terms, q.Language = "gölge yaprak sıcaklığı", "tr"
 		case "pubmed":
-			out = append(out, mustTemplate(q))
-			q = Query{Provider: id, Op: "resolve", ID: "31001"}
+			out = append(out, biomedicalPlan(sc.Bilingual)...)
+			continue
 		case "unpaywall":
 			q = Query{Provider: id, Op: "locate", ID: "10.0000/plot-a"}
 		case "opencitations":
@@ -190,6 +191,7 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
+	pubmed    map[string]summaryPlan
 	store     *library.Store
 	run       library.Run
 	lists     map[string][]library.Hit
@@ -232,6 +234,9 @@ func (x *simulationState) restore(previous library.Run, prior map[string]library
 func (x *simulationState) keep(t Template, reply Response) error {
 	q, id := t.Query, t.Query.Provider
 	profile, _ := Lookup(id)
+	if id == "pubmed" && q.Op == "search" {
+		return nil
+	}
 	if q.Op == "resolve" && id == "openalex" {
 		return nil
 	}
@@ -286,6 +291,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if id == "pubmed" && item.Citation != nil {
+			keepCitation(&meta, item)
+		}
 		if id == "arxiv" && item.Preprint != nil {
 			keepPreprint(&meta, item)
 		}
@@ -297,23 +305,23 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		// observation. Do not mint a fresh edition for a status-only update.
 		if id == "crossref" {
 			meta.Note = "Authored response · "
-		} else {
+		} else if id != "pubmed" {
 			meta.Status = noticeAction(item.Status)
 		}
 		// Only these authored fixture relations have reviewed family links.
-		switch item.ID {
-		case "10.0000/plot-a", "W100", "PMC100":
+		switch id + ":" + item.ID {
+		case "crossref:10.0000/plot-a", "openalex:W100", "pmc:PMC100", "pmc_cloud:PMC100", "unpaywall:10.0000/plot-a":
 			meta.Work = "sim-A"
 			meta.Study = "trial-A"
-		case "10.0000/orchard", "W105":
+		case "crossref:10.0000/orchard", "openalex:W105":
 			meta.Work = "sim-orchard"
-		case "10.0000/plot-b":
+		case "crossref:10.0000/plot-b":
 			meta.Work = "sim-B"
 			meta.Note = "Contrary title · text unavailable"
-		case "701", "702":
+		case "hn_official:701", "hn_official:702", "hn_search:701", "hn_search:702":
 			meta.Work = "sim-thread"
 		}
-		if item.Parent == "701" {
+		if (id == "hn_official" || id == "hn_search") && item.Parent == "701" {
 			meta.Work = "sim-thread"
 		}
 		in := library.Input{Meta: meta, Text: reply.Page.Text, Original: reply.Original}
@@ -349,9 +357,13 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	}
 	for i, m := range saved {
 		item, rank := items[i], ranks[i]
-		if id == "crossref" {
+		if id == "crossref" || id == "pubmed" {
 			if action := noticeAction(item.Status); action != "" && action != m.Status {
-				if _, e = x.store.Record(library.Event{Edition: m.ID, Kind: "notice", Action: action, Reviewer: "fixture", Reporter: "Crossref simulation", Note: strings.Join(item.References, ", ")}); e != nil {
+				reporter, note := "Crossref simulation", strings.Join(item.References, ", ")
+				if id == "pubmed" {
+					reporter, note = "PubMed simulation", "PMID "+item.ID+" · Retracted Publication"
+				}
+				if _, e = x.store.Record(library.Event{Edition: m.ID, Kind: "notice", Action: action, Reviewer: "fixture", Reporter: reporter, Note: note}); e != nil {
 					return e
 				}
 				if m, e = x.store.Edition(m.ID); e != nil {
@@ -362,6 +374,12 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		route := routeFor(id)
 		x.lists[route] = append(x.lists[route], library.HitFor(m, "simulated "+q.Op, "", x.now()))
 		obs := observation(t, m, item, rank, x.now())
+		if parent, ok := x.pubmed[q.Language]; id == "pubmed" && ok && parent.search != "" && q.Op == "resolve" {
+			obs.Rank = parent.offset + rank + 1
+			obs.Reason = "ESearch order · ESummary citation"
+			obs.Fields["selection_fingerprint"] = parent.search
+			obs.Assertions["selection_fingerprint"] = library.Assertion{Raw: parent.search, Normal: parent.search, Origin: obs.ID, Path: "/esearchresult/idlist/" + strconv.Itoa(rank), Transform: mapper(id), Confidence: "matched approved batch"}
+		}
 		x.run.Observations = append(x.run.Observations, obs)
 	}
 	if full {
@@ -416,6 +434,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if p.ID == "pubmed" && item.Citation != nil {
+		citationAssertions(&o, item)
+	}
 	if p.ID == "arxiv" && item.Preprint != nil {
 		preprintAssertions(&o, item)
 	}
@@ -430,12 +451,15 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		o.Rank = 0
 		o.Reason = q.Op + " lookup"
 	}
-	titlePath := map[string]string{"crossref": "/message/items/title/0", "openalex": "/results/display_name", "pmc": "article/front/article-meta/title-group/article-title", "datacite": "/data/attributes/titles/0/title", "hn_search": "/hits/title", "hn_official": "/title", "trdizin": "/items/title", "pubmed": "/result/uid/title", "europepmc": "/resultList/result/title", "zenodo": "/hits/hits/metadata/title"}[p.ID]
+	titlePath := map[string]string{"crossref": "/message/items/title/0", "openalex": "/results/display_name", "pmc": "article/front/article-meta/title-group/article-title", "datacite": "/data/attributes/titles/0/title", "hn_search": "/hits/title", "hn_official": "/title", "trdizin": "/items/title", "europepmc": "/resultList/result/title", "zenodo": "/hits/hits/metadata/title"}[p.ID]
 	if q.Op == "feed" {
 		titlePath = "channel/item/title"
 	}
 	for k, v := range o.Fields {
 		path := "record/" + k
+		if p.ID == "pubmed" {
+			path = citationPath(item, k)
+		}
 		if p.ID == "arxiv" {
 			path = preprintPath(k)
 		}
@@ -464,6 +488,21 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 				a.Transform = mapper(p.ID) + " · synthetic link"
 			case "version", "base_id":
 				a.Raw = item.ID
+			}
+		}
+		if p.ID == "pubmed" && item.Citation != nil {
+			switch k {
+			case "date":
+				a.Raw = item.Citation.Publication
+			case "link":
+				a.Raw = item.ID
+				a.Transform = mapper(p.ID) + " · synthetic link"
+			case "status":
+				a.Raw = strings.Join(item.Citation.Types, " · ")
+			case "language":
+				if len(item.Citation.Languages) > 0 {
+					a.Raw = item.Citation.Languages[0]
+				}
 			}
 		}
 		if v == "" {

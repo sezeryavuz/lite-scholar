@@ -63,10 +63,18 @@ async function main(){
       assert.deepEqual(errors,[])
       return
     }
+    if(process.argv.includes('--biomed')){
+      await require('./biomed.cjs')(page,click)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--catalog')){
       await require('./notices.cjs')(page,click)
       await require('./strategy.cjs')(page,click,shot)
       await require('./arrivals.cjs')(page,click)
+      await click('New question')
+      await require('./biomed.cjs')(page,click)
       assert.equal(external,0)
       assert.deepEqual(errors,[])
       console.log('Offline catalog and question editor passed')

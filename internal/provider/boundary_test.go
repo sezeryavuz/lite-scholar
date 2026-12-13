@@ -41,7 +41,7 @@ func emptyCollection(tm Template) string {
 	case "arxiv":
 		return `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/"><os:totalResults>0</os:totalResults><os:startIndex>0</os:startIndex></feed>`
 	case "pubmed":
-		return `{"esearchresult":{"count":"0","idlist":[]}}`
+		return `{"esearchresult":{"count":"0","idlist":[],"retstart":"0"}}`
 	case "github":
 		return `{"items":[],"incomplete_results":false,"total_count":0}`
 	case "stack":

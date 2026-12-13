@@ -152,10 +152,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = strings.ReplaceAll(body, "Shade sensor benchmark", "Shade sensor benchmark with recalibration")
 			}
 		case "eutils.ncbi.nlm.nih.gov":
-			body = `{"esearchresult":{"count":"1","idlist":["31001"]}}`
-			if strings.HasSuffix(path, "esummary.fcgi") {
-				body = `{"result":{"31001":{"uid":"31001","title":"Noon heat exposure under shade"}}}`
-			}
+			body = biomedicalFixture(path, r.URL.Query())
 		case "search.trdizin.gov.tr":
 			body = `{"total":1,"items":[{"id":"61","language":"tr","title":"Gölge altında yaprak sıcaklığı","year":2025,"url":"https://example.org/tr/61"}]}`
 		case "zenodo.org":

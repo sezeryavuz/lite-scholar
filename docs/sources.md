@@ -214,6 +214,40 @@ Independent installations would need coordination before live use.
 [paper licenses](https://info.arxiv.org/help/license/index.html) are
 separate. No paper link is followed or redistributed.
 
+### Checking a biomedical citation
+
+In **Simulate discovery**, clear the suggested sources, choose `pubmed` under
+**Additional source fixtures** and enable both languages. Review four initial
+operations. ESearch returns ordered identifiers and its translation. ESummary
+can read citation fields only for the exact reviewed sequence. A missing,
+partial or changed selection leaves a gap. Resume an interrupted summary
+without repeating the successful selection. Inspect the original order,
+then open **Why here?** to compare publication, electronic publication,
+manuscript revision and index entry. The Turkish correction describes a
+separate record. A retraction flag on an article also warns readers of its
+previously saved edition. Omission on a later check cannot lift the warning.
+
+[PubMed search fields](https://pubmed.ncbi.nlm.nih.gov/help/) distinguish
+publication `[dp]`, entry `[edat]` and modification `[lr]`. A manuscript
+revision date does not establish the last index modification. Check the
+returned translation of each field, phrase and reviewed MeSH term. The
+[utility interface](https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/)
+limits PubMed ESearch to the first 10,000 IDs. The local example uses up to
+50 per page with the stricter installation and route caps. A larger count
+stops search. [SplitPubMed](../internal/provider/pubmed.go) can propose two
+disjoint inclusive intervals for a previously bounded clock. Each would
+need a fresh review. A single overflowing day remains unresolved.
+
+For a future live route, review [tool registration, contact, disclaimer,
+rate and off-peak guidance](https://www.ncbi.nlm.nih.gov/sites/books/NBK25497/).
+Account for all applications sharing the IP. The stated three requests per
+second without a key and ten with one confer no local authority. The
+simulator uses neither a key nor a real contact. Exclude abstracts, content
+links and unreviewed fields. A PMCID carries no file rights. Bulk downloads
+and redistribution require [separate review](https://www.nlm.nih.gov/databases/download/terms_and_conditions.html).
+The [fixture cases](../internal/provider/pubmed_test.go) and
+[mobile walkthrough](../scripts/biomed.cjs) use invented facts and identifiers.
+
 ### Checking a directory
 
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
@@ -238,7 +272,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

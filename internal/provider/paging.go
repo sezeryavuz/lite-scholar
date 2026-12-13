@@ -114,14 +114,6 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 		if full {
 			p.Next = next
 		}
-	case "pubmed":
-		r := dict(m["esearchresult"])
-		if r["errorlist"] != nil || r["ERROR"] != nil || m["error"] != nil || !expectedCount(r, "retstart", q.Page*pageSize(q)) {
-			return library.Invalid
-		}
-		if r["warninglist"] != nil {
-			p.Status, p.Warning = "partial", "provider warning · review translation"
-		}
 	case "europepmc":
 		if raw, exists := m["hitCount"]; exists {
 			n, ok := countValue(raw)

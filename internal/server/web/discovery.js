@@ -70,6 +70,7 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.provider==='pubmed')route.append(el('p',q.operation==='search'?'ESearch selects IDs only. Check the translated terms before interpreting any result.':'Read citation facts only if the selected IDs match this exact batch. Abstracts and files stay excluded.'))
     if(t.loss)route.append(el('p',t.loss,'warning'))
     if(q.provider==='openalex'&&q.operation==='search')
       route.append(el('p',(w.stop==='included balance'?'The initial identifier lookup may establish an included balance. ':'')+'Search is skipped unless enough units are verified.'))

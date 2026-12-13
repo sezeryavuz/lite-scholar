@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv":
 		return id + "/4"
-	case "datacite", "doaj":
+	case "datacite", "doaj", "pubmed":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo", "pubmed":
+	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -104,9 +104,25 @@ func (t Template) URL() string {
 }
 
 var number = regexp.MustCompile(`^[1-9][0-9]{0,15}$`)
-var pmcID = regexp.MustCompile(`^PMC[1-9][0-9]{0,11}\.[1-9][0-9]*$`)
+var pmcID = regexp.MustCompile(`^PMC[1-9][0-9]{0,11}\.[1-9][0-9]{0,8}$`)
 var work = regexp.MustCompile(`^W[1-9][0-9]{0,15}$`)
 var repo = regexp.MustCompile(`^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$`)
+
+func supportsClock(q Query) bool {
+	switch q.Provider {
+	case "crossref":
+		return q.Op == "search" && (q.Clock == "index" || q.Clock == "older")
+	case "openalex":
+		return q.Op == "search" && (q.Clock == "publication" || q.Clock == "older")
+	case "hn_search":
+		return q.Op == "newest" && q.Clock == "creation"
+	case "pubmed":
+		return q.Op == "search" && (q.Clock == "entry" || q.Clock == "publication" || q.Clock == "modification")
+	case "doaj":
+		return q.Op == "pages" && q.Clock == "datestamp"
+	}
+	return false
+}
 
 func Translate(q Query) (Template, error) {
 	p, ok := Lookup(q.Provider)
@@ -117,10 +133,14 @@ func Translate(q Query) (Template, error) {
 	limits := limitsFor(p, q.Op)
 	t.Cadence = time.Duration(limits.Cadence) * time.Millisecond
 	t.Cap, t.Credits, t.File, t.MaxBytes = limits.Cap, limits.Credits, limits.File, limits.Decoded
-	if q.Clock != "" && (q.From == "" || q.To == "" || !(q.Provider == "crossref" && q.Op == "search" && (q.Clock == "index" || q.Clock == "older") || q.Provider == "openalex" && q.Op == "search" && (q.Clock == "publication" || q.Clock == "older") || q.Provider == "hn_search" && q.Op == "newest" && q.Clock == "creation" || q.Provider == "doaj" && q.Op == "pages" && q.Clock == "datestamp")) {
+	if q.Clock != "" && (q.From == "" || q.To == "" || !supportsClock(q)) {
 		return t, library.Invalid
 	}
-	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > 256 || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
+	maxID := 256
+	if p.ID == "pubmed" && q.Op == "resolve" {
+		maxID = 50*17 - 1
+	}
+	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > maxID || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
 		return t, library.Invalid
 	}
 	if p.feed() && (q.From != "" || q.To != "" || q.ID != "" || q.Terms != "") {
@@ -269,21 +289,9 @@ func Translate(q Query) (Template, error) {
 		put("sortBy", "lastUpdatedDate")
 		put("sortOrder", "descending")
 	case "pubmed":
-		t.Path += "esearch.fcgi"
-		if q.Op == "resolve" {
-			if !number.MatchString(id) {
-				return t, library.Invalid
-			}
-			t.Path = p.Path + "esummary.fcgi"
-			put("id", id)
-		} else {
-			put("term", q.Terms)
-			put("retstart", strconv.Itoa(q.Page*50))
-			put("retmax", "50")
+		if err := pubmedRequest(&t); err != nil {
+			return t, err
 		}
-		put("db", "pubmed")
-		put("tool", "LiteScholar")
-		put("retmode", "json")
 	case "trdizin":
 		put("q", q.Terms)
 		put("order", "relevance-DESC")

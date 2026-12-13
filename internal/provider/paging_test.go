@@ -70,7 +70,7 @@ func pageCase(t *testing.T, q Query) []byte {
 		}
 		return []byte(directoryStart + xml.String() + directoryEnd)
 	case "pubmed":
-		return library.JSON(obj{"esearchresult": obj{"count": strconv.Itoa(count), "retstart": q.Page * size, "idlist": rows}})
+		return library.JSON(obj{"esearchresult": obj{"count": strconv.Itoa(count), "retstart": q.Page * size, "querytranslation": "shade[Title/Abstract]", "idlist": rows}})
 	case "datacite":
 		envelope := obj{"data": rows, "meta": obj{"total": count, "page": q.Page + 1, "totalPages": 2}}
 		if q.Page == 0 {

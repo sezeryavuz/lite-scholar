@@ -13,7 +13,7 @@ SPDX-FileCopyrightText = "LiteScholar contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 [[annotations]]
-path = ["testdata/document/layout-labels.json", "testdata/document/SHA256SUMS", "testdata/bench/*.json", "testdata/bench/SHA256SUMS", "internal/library/example.go", "internal/provider/fixture.go", "internal/provider/paper.go"]
+path = ["testdata/document/layout-labels.json", "testdata/document/SHA256SUMS", "testdata/bench/*.json", "testdata/bench/SHA256SUMS", "internal/library/example.go", "internal/provider/fixture.go", "internal/provider/pubmed_fixture.go", "internal/provider/paper.go"]
 precedence = "override"
 SPDX-FileCopyrightText = "LiteScholar contributors"
 SPDX-License-Identifier = "CC0-1.0"

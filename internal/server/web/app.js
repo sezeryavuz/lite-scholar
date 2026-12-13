@@ -231,7 +231,7 @@ async function openRun(id,target){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
-    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
+    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.provider_translation?'Provider translation · '+c.provider_translation:'',c.selected_ids?.length?'Selected IDs · '+c.selected_ids.join(', '):'',c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()

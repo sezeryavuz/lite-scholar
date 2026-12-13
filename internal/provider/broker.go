@@ -321,6 +321,12 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 					c.Reason = p.Warning
 					c.Next = p.Next
 					c.Observed = len(p.Items)
+					if t.Query.Provider == "pubmed" && t.Query.Op == "search" {
+						c.Translated = p.Translation
+						for _, row := range p.Items {
+							c.Selection = append(c.Selection, row.ID)
+						}
+					}
 					c.Total = p.Total
 					out.Page = p
 					if t.File {

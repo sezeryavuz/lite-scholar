@@ -74,6 +74,9 @@ func (x *simulationState) passes(ctx context.Context, sc Scenario, b *Broker, g 
 		c.Source, c.Operation, c.Page = q.Provider, q.Op, q.Page+1
 		key := library.Digest(t)
 		c.Fingerprint = key
+		if q.Provider == "pubmed" && q.Op == "search" {
+			x.selectPMIDs(t, c)
+		}
 		p.added = 0
 		var ids []string
 		for _, o := range x.run.Observations {
@@ -146,6 +149,13 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	id := t.Query.Provider
 	now := x.now
 	key := library.Digest(t)
+	if id == "pubmed" && t.Query.Op == "resolve" {
+		approved, stop := x.summaryAllowed(t)
+		if stop.Status != "" {
+			return stop
+		}
+		t = approved
+	}
 	if prev, ok := x.prior[key]; ok {
 		prev.Attempts, prev.Bytes, prev.Credits = 0, 0, 0
 		prev.Preserved = true

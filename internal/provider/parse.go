@@ -14,6 +14,7 @@ import (
 )
 
 type Record struct {
+	Citation                                                                                        *Citation `json:"citation,omitempty"`
 	Preprint                                                                                        *Preprint `json:"Preprint,omitempty"`
 	Journal                                                                                         string    `json:"Journal,omitempty"`
 	Serials                                                                                         []string  `json:"Serials,omitempty"`
@@ -23,6 +24,7 @@ type Record struct {
 	Manuscript                                                                                      bool
 }
 type Page struct {
+	Translation     string `json:"translation,omitempty"`
 	Expires         string `json:"Expires,omitempty"`
 	Items           []Record
 	Next            string
@@ -114,7 +116,7 @@ func Parse(t Template, b []byte) (Page, error) {
 		if t.Query.Clock == "index" || t.Query.Clock == "datestamp" {
 			when = r.Updated
 		}
-		if t.Query.Clock != "" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
+		if t.Query.Clock != "" && t.Query.Provider != "pubmed" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
 			return Page{}, library.Invalid
 		}
 		if seen[r.ID] {
@@ -136,7 +138,7 @@ func Parse(t Template, b []byte) (Page, error) {
 		if *p.Total < 0 || len(p.Items) > 0 && *p.Total < offset+len(p.Items) {
 			return Page{}, library.Invalid
 		}
-		if *p.Total > offset+len(p.Items) && (p.Next == "" || len(p.Items) < pageSize(t.Query)) {
+		if p.Warning == "" && *p.Total > offset+len(p.Items) && (p.Next == "" || len(p.Items) < pageSize(t.Query)) {
 			p.Status, p.Warning = "partial", "reported total exceeds visible page"
 		}
 	}
@@ -234,19 +236,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		items = m["items"]
 	case "pubmed":
 		if q.Op == "search" {
-			search := dict(m["esearchresult"])
-			items = search["idlist"]
-			n, e := strconv.Atoi(str(search["count"]))
-			if e != nil {
-				return p, bad
-			}
-			p.Total = &n
-			if n > (q.Page+1)*pageSize(q) {
-				p.Next = strconv.Itoa(q.Page + 1)
-			}
-		} else {
-			items = []any{dict(m["result"])[q.ID]}
+			return pubmedSearch(q, m)
 		}
+		return pubmedSummaries(q, m)
 	case "europepmc":
 		items = dict(m["resultList"])["result"]
 		p.Next = str(m["nextCursorMark"])
@@ -398,15 +390,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			}
 		case "trdizin":
 			r.Date = str(a["year"])
-		case "pubmed":
-			if q.Op == "search" {
-				r.ID = str(v)
-			} else {
-				r.ID = str(a["uid"])
-			}
-			if !number.MatchString(r.ID) {
-				return p, bad
-			}
 		case "europepmc":
 			source := str(a["source"])
 			if r.ID == "" || len(source) < 2 || len(source) > 12 || strings.Trim(source, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != "" {

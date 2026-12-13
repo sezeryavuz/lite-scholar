@@ -2,6 +2,7 @@
 package provider
 
 import (
+	"regexp"
 	"slices"
 	"time"
 
@@ -87,6 +88,27 @@ func sourceRole(p Profile) (lane, purpose, paging string) {
 	return "", "", ""
 }
 
+// VariantShape.Abstract constructs fixed ordinal labels only. Tagging those
+// symbols cannot insert a user term, a provider field or a credential.
+var comparisonTerm = regexp.MustCompile(`term[0-9]+|"phrase[0-9]+"`)
+
+func describeBiomedical(q *Query, shape *RequestShape, v library.VariantShape, publication bool) {
+	tag := map[string]string{"title": "ti", "author": "au"}[v.Field]
+	if tag == "" {
+		tag = "tiab"
+		if v.Field != "" {
+			shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · title and abstract only")
+		}
+	}
+	q.Terms = comparisonTerm.ReplaceAllString(q.Terms, "$0["+tag+"]")
+	shape.Query = q.Terms
+	if publication {
+		q.Clock = "publication"
+		shape.Date = "publication · inclusive days [dp]"
+	}
+	shape.Loss = append(shape.Loss, "review translation and MeSH separately · each selected page needs another approved request for up to 50 summaries")
+}
+
 func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption, request policy.Request) {
 	o = SourceOption{Source: p.ID, Host: p.Host, Access: p.Access, Clock: p.Clock, Condition: p.Condition}
 	o.Lane, o.Purpose, o.Paging = sourceRole(p)
@@ -158,13 +180,15 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 				return
 			}
 			q.Language = v.Language
-			boolean := p.ID == "openalex" || p.ID == "arxiv"
+			boolean := p.ID == "openalex" || p.ID == "arxiv" || p.ID == "pubmed"
 			q.Terms = v.Abstract(boolean)
 			if p.ID == "arxiv" {
 				q.Tag = map[string]string{"title": "ti", "abstract": "abs", "author": "au"}[v.Field]
 			}
 			shape.Query = q.Terms
-			if v.Field != "" && q.Tag == "" {
+			if p.ID == "pubmed" {
+				describeBiomedical(&q, &shape, v, s.PublicationDays)
+			} else if v.Field != "" && q.Tag == "" {
 				shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · broader provider field")
 			}
 			if v.Exclude > 0 {

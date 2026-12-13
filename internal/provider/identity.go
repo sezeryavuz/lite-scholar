@@ -145,7 +145,7 @@ func validateIdentity(q Query, r Record) error {
 		if q.Provider == "datacite" && (library.DOI(r.ID) == "" || library.DOI(r.DOI) != library.DOI(r.ID)) {
 			return library.Conflict
 		}
-	case "pubmed", "openml", "zenodo":
+	case "openml", "zenodo":
 		if q.Op == "resolve" && q.ID != r.ID {
 			return library.Conflict
 		}
