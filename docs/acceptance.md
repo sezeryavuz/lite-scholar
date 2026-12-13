@@ -174,3 +174,12 @@ release.
 | Source comparison | b712f7d | passed | [69 operations](../api/openapi.json), redaction, projection, bearer denial, DOI, literal, disabled route, expiration and exhausted day. Race checks on the library, adapters and API |
 | Source order | 8fc105b | passed | [Offline exercise](search.md#compare-sources-without-contacting-them) saved the next revision with no debit. Reopened at 320 px, recovered a comparison outage and verified the original question |
 | Live and independent checks | 8fc105b | blocked | Provider acceptance, science, rights, security, reference environment, signing and operational decisions remain separate |
+| Recovery baseline | b1fe76e | failed | Reproduced extra requests after a page expired and a missed DOI notice during recovery |
+| Partial discovery | 481d78d | passed | Retained completed siblings. Restarted the expired interval. Rejected changed disclosure and revoked access before dispatch |
+| Window history | 31458d7 | passed | Five local actions. Four bounded snapshots of 50, 100, 150 and 200 records, then a separate older interval. The capped record remained a gap |
+| Branch image | 31458d7 | failed | [Unexpected directory](https://github.com/sezeryavuz/lite-scholar/actions/runs/49143563754) in an image layer. Native jobs passed. The PR image passed on the same head. Cause of the difference remains unconfirmed |
+| PR browser | 31458d7 | failed | [Linux comparison test](https://github.com/sezeryavuz/lite-scholar/actions/runs/49143568874) read missing usage. Holding sign-in locally reproduced a 401 on the initial request |
+| Signed cells | 7432c4e | failed | Five half-turn cells read with a trailing sign in the independent 60-target layout set |
+| Physical layout | 11b9a75 | passed | PDFium on macOS arm64. Two sets of 60/60 pages and regions. Layout render p95 23.44 ms. Twenty linked cells passed. External files and human visual review remain separate |
+| Image policy | 55347c8 | passed | Eighteen unsafe variants rejected. Synthetic two-layer export on the pinned Linux arm64 base passed. Actual candidate image check runs separately |
+| Browser session | 1f02d8a | passed | Denied anonymous baseline, waited for authenticated workspace, checked status and compared real usage in two runs including an extra 400 ms sign-in delay |
