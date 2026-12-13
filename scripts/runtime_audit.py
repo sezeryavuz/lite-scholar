@@ -149,11 +149,41 @@ def inspect(stream):
     print(f"Verified {target} configuration, {len(order)} layers, {len(found)} runtime files and notice inventory.")
 
 
+def failure_code(error):
+    """Return only local check locations and a fixed category.
+
+    Tar member names, JSON input and OS messages may contain confidential
+    bytes. Even an exception raised while opening a bad archive is untrusted.
+    """
+    code = "reader"
+    trace = error.__traceback__
+    while trace:
+        frame = trace.tb_frame
+        name = frame.f_code.co_name
+        if frame.f_globals is globals() and name in {
+                "safe_name", "scan", "layer", "inspect", "policy", "self_test"}:
+            code = f"{name}-{trace.tb_lineno}"
+        trace = trace.tb_next
+    if isinstance(error, (tarfile.TarError, EOFError, gzip.BadGzipFile)):
+        kind = "archive"
+    elif isinstance(error, (json.JSONDecodeError, UnicodeError)):
+        kind = "encoding"
+    elif isinstance(error, (KeyError, IndexError, TypeError)):
+        kind = "structure"
+    elif isinstance(error, ValueError):
+        kind = "check"
+    elif isinstance(error, OSError):
+        kind = "io"
+    else:
+        kind = "unexpected"
+    return f"{code}/{kind}"
+
+
 def self_test():
-    def rejected(fn, *args):
+    def rejected(fn, *args, expected=ValueError):
         try:
             fn(*args)
-        except ValueError:
+        except expected:
             return
         raise ValueError("negative control passed unexpectedly")
 
@@ -182,12 +212,20 @@ def self_test():
     rejected(scan, "lite-scholar", b"Bearer " + b"y"*36, "linux-amd64")
     rejected(scan, "lite-pdf", b"/ho" + b"me/example/build", "linux-amd64")
     rejected(scan, "lite-scholar", b"/Use" + b"rs/example/project", "darwin-arm64")
-    print("Image checks rejected 11 unsafe variants and verified plain and compressed layer digests.")
+    rejected(inspect, io.BytesIO(b"truncated"), expected=tarfile.ReadError)
+    rejected(layer, gzip.compress(data)[:-2], expected=EOFError)
+    rejected(layer, one(file, mode=0o666))
+    try:
+        raise ValueError("untrusted-name-or-value")
+    except ValueError as error:
+        require(re.fullmatch(r"self_test-[0-9]+/check", failure_code(error)),
+                "unsafe diagnostic")
+    print("Image checks rejected 14 unsafe variants and verified layer digests and diagnostic redaction.")
 
 
 if __name__ == "__main__":
     try:
         self_test()
         inspect(sys.stdin.buffer)
-    except Exception:
-        sys.exit("Image inspection failed. Review the pinned inventory and layer boundaries in isolation.")
+    except Exception as error:
+        sys.exit(f"Image inspection failed at {failure_code(error)}. Review the local check at this revision.")

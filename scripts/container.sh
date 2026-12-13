@@ -1,5 +1,5 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+set -euo pipefail
 image=lite-scholar-dev:candidate
 docker build --pull=false --tag "$image" .
 image=$(docker image inspect --format '{{.Id}}' "$image")
