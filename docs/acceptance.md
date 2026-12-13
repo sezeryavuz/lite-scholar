@@ -15,8 +15,9 @@ approve a release.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| Local study and replay | 5549e3c | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Local study and replay | 92c8e5e | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
+| Manual announcement links | ac442bb | passed | [Owner annotations](sources.md#record-a-manual-announcement), interval search and separate permission cutoffs. No remote operation |
 | Local file comparison | ebb16c1 | passed | [Manual selection and review](api.md#compare-a-local-file-with-a-source) through the browser, distinct edition, no automatic index or study assignment |
 | Coverage and community | 1f330db | passed | [Bounded context](sources.md) and partial frontiers with carried results |
 | Source scope | 5549e3c | passed | [Offline contracts](../internal/provider/contract_test.go) and adverse responses. No associated real access |
@@ -358,3 +359,7 @@ check the behavior in a later build.
 | Manual selection report | ebb16c1 | passed | [Four lanes](../internal/library/local_selection_test.go), approved projection, explicit redistribution and omitted private file. Three targeted race passes with permission cases |
 | Local file browser | ebb16c1 | passed | [Keyboard and API](api.md#compare-a-local-file-with-a-source). Unindexed Turkish text, original quote unchanged, permission, digital PDF, signed value on physical page 4, change labels and earlier coverage at 320 px |
 | Attachment contract | ebb16c1 | passed | OpenAPI 3.1 with 65 paths and 157 schemas. 74 positive responses, four negative controls. Separate validator passed the same responses on tree 382e0665f22827cda70fba27cb0bc9e535220a4a |
+| Local and package checks | 92c8e5e | passed | All 16 local groups, including three identical restarted replays, 34 privacy calls, 315 documentation links and the unsigned macOS arm64 archive |
+| Manual announcement API | ac4bc9c | passed | Two source profiles, 43 invalid inputs, immutable annotations, separate report DOI, permission and policy cutoffs, overlapping event dates, independent retention and share omissions. 77 validated responses, 66 paths, 160 schemas |
+| Announcement controls | ac442bb | passed | Three 320 px browser passes. Default intake absent, hosted CLI refused before initialization. Real provider terms, feeds and post contents remain untested |
+| Multi-passage navigation | ac442bb | failed | A finding citing the three bytes for the measured value opened the first stored sentence in that edition. Event, quote and digest were intact |

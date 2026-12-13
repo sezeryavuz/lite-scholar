@@ -705,3 +705,44 @@ Exercise both paths with `node scripts/browser.cjs --attachments` after
 building the helper and installing the [test dependencies](maintenance.md#implement-a-change).
 See [endpoint controls](../internal/server/attachment_test.go) and
 [change classifications](../internal/library/local_selection_test.go).
+
+## Save an announcement
+
+Use an owner session on a [local server with explicit opt-in](sources.md#record-a-manual-announcement).
+`GET /v1/session` shows `announcements`. This example is an invented
+pointer for offline tests. Do not visit it. Send `POST /v1/announcements`
+with the usual CSRF header and a new idempotency key.
+
+```json
+{
+  "entry": {
+    "source": "neurips",
+    "url": "https://blog.neurips.cc/2026/11/01/fictional-workshop/",
+    "label": "Fictional winter workshop",
+    "language": "en",
+    "published": "2026-11-02",
+    "event_start": "2026-12-08",
+    "event_end": "2026-12-11",
+    "report_doi": "10.0000/Winter-Study",
+    "basis": "Permission for this synthetic pointer",
+    "permit_link": true,
+    "own_annotations": true,
+    "index": true
+  }
+}
+```
+
+The preview returns only `digest`. Review the submitted fields, then add
+that value as a top-level `confirm` with a different key. The 201 reply
+includes `edition`. Use `GET /v1/editions/{id}` to read the new record and
+its `announcement`. A repeat of the same annotation preserves the original
+capture time. Neither preview nor save performs a provider lookup.
+
+Language accepts `en`, `tr` and `und`. Use complete calendar days for any
+post or event dates. The optional `until` uses RFC 3339. The optional
+`report_doi` accepts a conservative bare ASCII DOI. It never becomes
+an identifier of the announcement. Search the label locally with
+`filters.date_basis` set to `event` for inclusive date overlap. Inspect
+`matched_date` and `matched_through` on the hit, and `event` and
+`event_through` on the timeline. [API tests](../internal/server/announcement_test.go)
+cover retries, projection, editing, source stops and withdrawal.

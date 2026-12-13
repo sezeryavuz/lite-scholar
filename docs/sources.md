@@ -32,7 +32,8 @@ The [registry](../internal/provider/profiles.tsv) lists 43 profiles, including s
 | DataCite, Zenodo, OpenML and OpenAIRE | DOI or local ID, explicit version, data relationship and credit | No dataset downloads or inferred file rights. Guest and attribution checks remain open. |
 | OpenCitations, Unpaywall and notices | Incoming and outgoing DOI edges, location hints and status changes | No publication text or redistributable database. The local notice importer needs an exact edition and a dated, credited CSV. |
 | GitHub, Stack Exchange and DOAJ | Public repository, issue vs PR, release, site-specific question and journal identifiers | Selected metadata templates only. No repository clone, code execution, asset retrieval, posting or guaranteed recent journal coverage. |
-| Discourse, OAI institutions, reports, announcements and other aggregators | Explicitly unavailable, manual or unverified rows with the missing prerequisite | A named institution or forum, a reviewed feed, evidence of public distribution or an access agreement may be needed. No generic web fetch. |
+| [Conference and research blogs](#record-a-manual-announcement) | Owner-entered NeurIPS Blog and Google Research Blog permalinks, observation time and local annotations | Optional local module. No post fetch, source text, automatic report lookup or feed. |
+| Discourse, OAI institutions, reports and other aggregators | Explicitly unavailable, manual or unverified rows with the missing prerequisite | A named institution or forum, a reviewed feed, evidence of public distribution or an access agreement may be needed. No generic web fetch. |
 
 The simulator uses fixed, authored terms, response bodies and file rights. Some operations have parser and template exercises only. Metadata exposed by the simulator can exceed what an actual provider permits retaining. Never point it at a service or replace the test transport with the default HTTP client. Unavailable operations should keep a reason, a disabled state and a deliberate manual alternative. A proposed fallback needs its own preview and allowance.
 
@@ -780,3 +781,55 @@ Run `scripts/cells.sh` after building the helper. For the keyboard path
 run `node scripts/browser.cjs --pmc` and `node scripts/browser.cjs --pmc-fallback`
 after installing the [browser checks](maintenance.md). [API examples](api.md#inspect-a-versioned-archive-copy)
 include the exact routes for both formats.
+
+## Record a manual announcement
+
+Start the optional local module with
+`bin/lite-scholar serve --announcements --data "$(mktemp -d)"`.
+The default server, hosted mode and snapshot clients cannot add these
+entries. Omitting the flag on restart closes intake. It preserves permitted
+annotations already in the library.
+
+Open **Import → Add an announcement**. The form accepts only a narrow
+set of public post permalinks. These link patterns were checked on
+2026-12-13 against the [NeurIPS conference listing](https://neurips.cc/)
+and [Google Research Blog](https://research.google/blog/).
+
+| Source key | Required prefix | Remaining path |
+|---|---|---|
+| `neurips` | `https://blog.neurips.cc/` | `YYYY/MM/DD/post-name/` |
+| `research_blog` | `https://research.google/blog/` | `post-name/` |
+
+Use lowercase ASCII words or numbers joined by hyphens, with at least
+two parts. No user information, port, parameters, fragments or escaped
+characters. A matching format cannot establish ownership, accessibility
+or permission. Never put credentials or private identifiers in a link.
+This profile grants no automated browsing, HTML extraction or feed access.
+
+Try the [synthetic post](api.md#save-an-announcement) and give it your own
+short label. Enter only authorized annotations. Leave unknown dates blank.
+Check the three permission choices and review the preview. **Save local
+link** indexes the local label. The browser displays the pointer as text.
+No post content, abstract, attachment or media enters the library here.
+
+Search for `winter workshop` and expand **Question, languages and screening
+rules → Languages, dates and metadata filters**. Choose **Event or activity**,
+set December 9–10, 2026 and exclude undated entries. The event spans both
+days. Changing the clock to **Publication** excludes the November post
+from this interval. Inspect **Findings → Timeline** to compare publication,
+event and first-seen dates. The date in the URL never supplies an unknown
+publication date.
+
+An announced DOI is a separate lead. Check the proceedings or a permitted
+paper and its edition before creating a `reports_on` relationship.
+No citation, assignment to a study, external activity count or attention
+trend follows from the link. A later manual annotation creates a distinct
+edition when material fields differ. Check its contents independently.
+
+In **Settings → Providers**, either profile has its own intake stop.
+Operator restrictions and profile expiry also block new intake.
+A permission expiry or withdrawal suppresses the affected saved entry.
+Eligible private bundles retain the dates, policy digest, attribution
+and reported DOI. Lab grants and redacted bundles exclude these private
+annotations. See the [browser exercise](../scripts/announcements.cjs) and
+[denied inputs](../internal/provider/announcement_test.go).
