@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LiteScholar · Research library</title>
 <link rel="stylesheet" href="/app.css">
+<script defer src="/strategy.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>
@@ -25,14 +26,45 @@
 <div id="workspace" hidden>
 <div class="row between"><small id="mode">Local library</small><div class="row"><button id="simulate">Simulate discovery</button><button id="sample">Open synthetic study</button><button id="new">New question</button></div></div>
 <h1 id="heading">What are you investigating?</h1>
-<form id="search">
+<form id="search" autocomplete="off" spellcheck="false">
 <div class="searchbar"><input id="query" aria-label="Search question" placeholder="shade canopy temperature" required maxlength="1024"><select id="method" aria-label="Search method"><option value="ranked">BM25</option><option value="any">Any term</option><option value="literal">Literal</option><option value="identifier">Identifier</option></select><button class="primary" id="submit">Search locally</button></div>
 <details id="protocol"><summary>Question, languages and screening rules</summary>
 <div class="fields"><label>Full question<input id="original"></label><label>Turkish question<input id="turkish" lang="tr"></label>
-<label>Search language<select id="language"><option value="en">English</option><option value="tr">Türkçe</option></select></label><label>Search field<select id="field"><option value="">All fields</option><option>title</option><option>abstract</option><option>body</option></select></label>
-<label>Include<input id="include"></label><label>Exclude<input id="exclude"></label><label>Published from<input type="date" id="from"></label><label>Through<input type="date" id="to"></label></div>
-<label>Reviewed concepts for BM25 · separate synonyms with | and groups with a new line<textarea id="concepts"></textarea></label>
-<p>For example, shade | shading | shade net and, on the next line, canopy temperature | leaf temperature. All groups must match. Literal mode preserves case and punctuation.</p>
+<label>Search language<select id="language"><option value="en">English</option><option value="tr">Türkçe</option></select></label>
+<label>Focus<select id="focus"><option value="">Both</option><option value="research">Research and datasets</option><option value="developments">Recent developments</option></select></label></div>
+<p>Discussion and news can point to evidence. Use a reaction as evidence only when studying reactions themselves.</p>
+<details id="eligibility"><summary>Screening rules and uncertainty</summary>
+<div class="fields">
+<label>Population<input id="population"></label><label>Intervention or concept<input id="intervention"></label>
+<label>Setting<input id="setting"></label><label>Outcome<input id="outcome"></label>
+<label>Evidence types<input id="evidence"></label><label>Uncertainty<input id="uncertainty"></label>
+<label>Include<textarea id="include"></textarea></label><label>Exclude<textarea id="exclude"></textarea></label>
+</div><p>These notes guide human screening. Set the matching limits below to narrow the search itself.</p></details>
+<details id="limits"><summary>Languages, dates and metadata filters</summary>
+<div class="fields">
+<label>Record languages<select id="record-language"><option value="">Any language</option><option value="en-tr">English or Turkish</option><option value="en">English</option><option value="tr">Türkçe</option><option value="und">Unknown</option></select></label>
+<label>Record types · separate with commas<input id="kinds" placeholder="article-journal, dataset"></label>
+<label>Source key<input id="source" placeholder="csl"></label>
+<label>Use this date<select id="date-basis"><option value="">As reported by the source</option><option value="publication">Publication</option><option value="event">Event or activity</option><option value="first_seen">First seen in this library</option></select></label>
+<label>From<input id="from" placeholder="YYYY-MM-DD"></label><label>Through<input id="to" placeholder="YYYY-MM-DD"></label>
+<label>Missing dates<select id="undated"><option value="">Keep for review</option><option value="only">Show only undated</option><option value="exclude">Exclude undated</option></select></label></div>
+<p>Bounds include the last day in UTC. A year, month or full timestamp is also valid. Incomplete dates at the boundary need review.</p>
+<div class="fields"><label>CSL author phrase<input id="author"></label><label>CSL keyword or subject phrase<input id="subject"></label></div>
+<p>All filters apply together. Selecting a metadata field excludes records missing that value.</p></details>
+<section id="ranked" aria-label="BM25 strategy">
+<h3>Reviewed search terms</h3>
+<p>Plain words are alternatives. Double quotes keep a phrase together. For more control, enter concept groups below. These replace the words in the search bar for this variant.</p>
+<label>Search field<select id="field"><option value="">All indexed text</option><option>title</option><option>abstract</option><option>body</option><option>author</option><option>subject</option></select></label>
+<div class="fields">
+<label>Concepts · one group per line, | between synonyms<textarea id="concepts" rows="3" placeholder="shade | shade net&#10;canopy temperature | leaf temperature"></textarea></label>
+<label>Omit phrases · one per line<textarea id="omit" rows="3"></textarea></label></div>
+<div class="row" id="suggestions"></div>
+<div id="variants"></div><div class="row" id="more-variants"></div>
+<p>All concept groups must match within a variant. Any variant can match. Keep author and subject searches together, separate from text searches. Use up to four variants and 32 terms in total.</p>
+</section>
+<p id="matching-hint"></p>
+<div id="strategy-actions" class="row"></div>
+<p id="edit-status" role="status"></p>
 </details>
 </form>
 <div id="tools" class="row" hidden>

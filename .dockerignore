@@ -19,6 +19,7 @@
 !internal/provider/profiles.tsv
 !internal/server/web/app.css
 !internal/server/web/app.js
+!internal/server/web/strategy.js
 !internal/server/web/index.html
 !api/openapi.json
 !testdata/bench/corpus.json

@@ -105,6 +105,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		allowed[m.ID] = m
 		if !local {
 			h.Why = "match details omitted"
+			h.MatchedDate, h.DateReview, h.DateBasis = "", "", ""
 			h.Native = ""
 		}
 		hits = append(hits, h)

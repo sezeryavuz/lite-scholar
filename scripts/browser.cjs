@@ -28,6 +28,14 @@ async function main(){
     await page.goto(origin)
     await page.fill('#code',code)
     await page.press('#code','Enter')
+    if(process.argv.includes('--catalog')){
+      await require('./notices.cjs')(page,click)
+      await require('./strategy.cjs')(page,click,shot)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      console.log('Offline catalog and question editor passed')
+      return
+    }
     await click('Open synthetic study')
     await page.waitForSelector('#reader mark')
     assert.equal(await page.textContent('mark'),'[ Shade reduced noon canopy temperature by 2 C in plot A. ]')
@@ -202,7 +210,6 @@ async function main(){
       await page.getByText(/^16 visited · 0 pending/).waitFor({timeout:42000})
       console.log('Paced thread continuation passed')
     }
-    await require("./notices.cjs")(page,click)
     assert.equal(external,0)
     assert.deepEqual(errors,[])
     console.log('Browser passed · keyboard, 320px, history, denied external routes and identical canonical file')

@@ -487,7 +487,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 			if err != nil {
 				return errResult(err)
 			}
-			return 200, M{"plan": library.Digest(q), "mode": "local", "external_attempts": 0, "recipe": q.Ranking(), "expression": expr, "filters": q.Filters, "revision": q.Revision}
+			return 200, M{"plan": library.Digest(q), "mode": "local", "external_attempts": 0, "recipe": q.Ranking(), "expression": expr, "filters": q.Filters, "revision": q.Revision, "from": q.From, "to": q.To}
 		}
 		if op != "runs" {
 			return errResult(library.Invalid)

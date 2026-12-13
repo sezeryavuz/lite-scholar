@@ -127,6 +127,7 @@ func scrubRun(r *library.Run) {
 	for i := range r.Hits {
 		h := &r.Hits[i]
 		h.Native = ""
+		h.MatchedDate, h.DateReview, h.DateBasis = "", "", ""
 		if !strings.HasPrefix(h.Why, "synthetic route") {
 			h.Why = "approved snapshot match"
 		}

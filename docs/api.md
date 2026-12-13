@@ -183,3 +183,21 @@ inspectable, and a reviewer can decide whether to link them.
 Literal search checks case, punctuation and line breaks against the original
 UTF-8 bytes. Both English and Turkish index forms can produce candidates,
 regardless of the selected query language. Only exact byte matches survive.
+
+## Save a reviewed strategy
+
+See [the bilingual exercise](search.md). Post a question to `/v1/searches`
+with `original`, optional `turkish`, `query`, `mode`, `language`, `protocol`,
+`variants`, `filters` and optional inclusive `from` and `to`. Give a previous
+question ID to `previous` when revising. Within each ranked variant,
+`concepts` is an array of synonym arrays. All groups are required.
+`exclude` contains omitted phrases. Use `field` for title, abstract, body,
+author or subject. The CSL metadata index and text index are separate.
+Record filters accept `language`, `focus`, `date_basis`, `undated`, `kinds`,
+`source`, `author` and `subject`.
+
+Post `{}` to `/v1/searches/{id}/preview` and verify the expression and
+bounds. Post `mode` set to `local` with that `plan` digest and `revision`
+to `/v1/searches/{id}/runs`. Each separate operation needs its own key.
+A local session can make 240 requests per minute. On a rate response, honor
+`Retry-After`. A retry does not change the original idempotency key.

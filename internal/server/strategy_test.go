@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
@@ -51,5 +52,27 @@ func TestStrategyPreviewAndOwnerKeywords(t *testing.T) {
 	}
 	if denied := a.request("GET", id, "", nil); denied.Code == 200 || bytes.Contains(denied.Body.Bytes(), []byte("ısı adası")) {
 		t.Fatal("withdrawn keywords")
+	}
+}
+
+func TestSessionRateWindow(t *testing.T) {
+	c := setup(t)
+	now := c.app.Store.Now()
+	c.app.Store.Now = func() time.Time { return now }
+	for i := 1; i <= 240; i++ {
+		if w := c.do("searches", "", ""); w.Code != 200 {
+			t.Fatal("early limit", i, w.Code)
+		}
+	}
+	if w := c.do("searches", "", ""); w.Code != 429 || w.Header().Get("Retry-After") != "60" {
+		t.Fatal("missing rate or delay", w.Code)
+	}
+	now = now.Add(59999 * time.Millisecond)
+	if w := c.do("searches", "", ""); w.Code != 429 || w.Header().Get("Retry-After") != "1" {
+		t.Fatal("early reset", w.Code)
+	}
+	now = now.Add(time.Millisecond)
+	if w := c.do("searches", "", ""); w.Code != 200 {
+		t.Fatal("late reset", w.Code)
 	}
 }

@@ -135,6 +135,7 @@ One Go coordinator embeds the browser UI and serves [versioned REST](docs/api.md
 
 | Question | Where to look |
 |---|---|
+| How do I save a bilingual strategy? | [Search a three-record library](docs/search.md), check the Turkish variant and inspect an undated result. |
 | What can be searched? | [Source profiles and operation limits](docs/sources.md) cover scholarly search, permitted copies, datasets, HN, feeds and specialist fixtures. An available file still needs permission. |
 | How good is the ranking? | [Scientific checks](docs/science.md) describe FieldCheck and Watch-EN-TR. The frozen bilingual exercise retrieved 60/60 planted families per language in each lane. It does not estimate real-world recall. |
 | How much does it need? | [Measured workloads](docs/measurements.md) and [storage limits](docs/storage.md) distinguish local benchmarks, simulated hosting and cost projections. |

@@ -158,8 +158,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/app.js", "/app.css":
-			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/app.css": "text/css"}[path]
+		case "/", "/app.js", "/strategy.js", "/app.css":
+			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/strategy.js": "text/javascript", "/app.css": "text/css"}[path]
 			if path == "/" {
 				path = "/index.html"
 			}
@@ -234,6 +234,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Used++
 	if p.Used > 240 {
+		left := p.Window.Add(time.Minute).Sub(now)
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int((left+time.Second-1)/time.Second))))
 		fail(w, 429, "rate")
 		return
 	}

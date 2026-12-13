@@ -49,6 +49,8 @@ async function request(path,body,method,signal) {
   const r=await fetch('/v1/'+path,{headers,body,signal,method:method || (body===undefined?'GET':'POST'),cache:'no-store',redirect:'error'})
   if(!r.ok) {
     const v=await r.json()
+    const retry=r.headers.get('Retry-After')
+    if(r.status===429&&v.error?.code==='rate'&&retry)throw Error('Local session limit reached. Retry in '+retry+' seconds.')
     const problem=Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
     problem.status=r.status
     throw problem
@@ -83,7 +85,7 @@ $('sample').onclick=act(async()=>{const x=await request('example',{});await open
 $('new').onclick=()=>{
   resetReading()
   $('message').textContent=''
-  $('search').reset();$('heading').textContent='What are you investigating?'
+  strategy.open();$('heading').textContent='What are you investigating?'
   $('mode').textContent='New local question'
   $('tools').hidden=true
   question=undefined
@@ -92,29 +94,15 @@ $('new').onclick=()=>{
 $('library').onclick=act(async()=>{
   const qs=await request('searches')
   panel('Saved questions',el('h2',qs.length?'Select a question':'Your library is empty'))
-  for(const q of qs) $('panel').append(el('p',q.created),button(q.original,async()=>{$('modal').close();await openQuestion(q)}))
+  for(const q of qs) $('panel').append(el('p','Revision '+q.revision+' · '+q.created),button(q.original,async()=>{$('modal').close();await openQuestion(q)}))
 })
-$('search').onsubmit=act(async()=>{
-  const query=$('query').value
-  const q={original:$('original').value||query,query,turkish:$('turkish').value,mode:$('method').value,language:$('language').value,
-    from:$('from').value,to:$('to').value,protocol:{include:$('include').value,exclude:$('exclude').value},sources:['local']}
-  if (question) q.previous=question.id
-  const groups=$('concepts').value.trim()
-  if(q.mode==='ranked') q.variants=[{language:q.language,query,field:$('field').value,concepts:groups?groups.split('\n').map(line=>line.split('|').map(t=>t.trim())):[]}]
-  const saved=await request('searches',q)
-  const result=await request('searches/'+saved.question+'/runs',{mode:'local'})
-  await openQuestion(await request('searches/'+saved.question),result.run)
-})
+const strategy=createStrategyEditor()
 async function openQuestion(q,id){
   const ticket=resetReading()
   $('tools').hidden=true
   $('message').textContent='Opening question…'
   question=q
-  for(const f of ['original','turkish','query','language','from','to']) $(f).value=q[f]||''
-  $('method').value=q.mode
-  $('field').value=q.variants?.[0]?.field||''
-  $('concepts').value=(q.variants?.[0]?.concepts||[]).map(x=>x.join(' | ')).join('\n')
-  for(const k of ['include','exclude']) $(k).value=q.protocol?.[k]||''
+  strategy.open(q)
   $('heading').textContent=language==='tr'&&q.turkish?q.turkish:q.original
   const runs=await request('searches/'+q.id+'/runs')
   if(ticket!==navigation)return
@@ -122,6 +110,11 @@ async function openQuestion(q,id){
   $('runs').replaceChildren()
   runs.forEach((r,i)=>$('runs').add(new Option(r.length<10?r:'Run '+(runs.length-i)+' · '+r.slice(-6),r)))
   if(runs.length) await openRun(id||runs[0])
+  else{
+    $('mode').textContent='Saved question / revision '+q.revision
+    $('protocol').open=true
+    $('message').textContent='No runs yet. View the saved expression to search this revision.'
+  }
 }
 $('runs').onchange=act(()=>openRun($('runs').value))
 $('refresh').onclick=act(async()=>{
@@ -189,18 +182,20 @@ function filterLane(lane) {
   closeQueue()
   $('lanes').replaceChildren()
   $('list').replaceChildren()
-  for(const k of ['all','research','data','discussion','news']) {
-    const n=hits.filter(h=>k==='all'||h.lane===k).length
+  const matches=(h,k)=>k==='all'||h.lane===k||(k==='date review'&&h.date_review)
+  for(const k of ['all','research','data','discussion','news','date review']) {
+    const n=hits.filter(h=>matches(h,k)).length
     if(!n)continue
     const b=button(k[0].toUpperCase()+k.slice(1)+' '+n,()=>filterLane(k))
     b.setAttribute('aria-pressed',String(k===lane))
     $('lanes').append(b)
   }
   if(!hits.length)$('list').append(el('h2',run.coverage_complete?'No local matches':'No accessible results · incomplete coverage'),el('p','Check the coverage details. Try fewer terms or import a permitted source.'))
-  for(const h of hits.filter(h=>lane==='all'||h.lane===lane)){
+  for(const h of hits.filter(h=>matches(h,lane))){
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition
     b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.source,h.status,h.study].filter(Boolean).join(' · ')))
+    if(h.date_review)b.append(el('div','Date review · '+h.date_review,'warning'))
     $('list').append(b)
   }
   markSelection()
@@ -227,6 +222,9 @@ async function inspect(h,jump){
   const related=events.filter(v=>v.edition===m.id)
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
+  if(h.matched_by)out.append(el('p','Matched by '+h.matched_by.replaceAll('_',' ')+' · '+(h.matched_date||'undated')))
+  if(h.date_review)out.append(el('p','Date review · '+h.date_review,'warning'))
+  if(result.authors||result.subjects)out.append(detail('Indexed CSL fields',el('p','Authors · '+(result.authors?.join(' · ')||'missing')),el('p','Subjects · '+(result.subjects?.join(' · ')||'missing'))))
   if(h.lane==='discussion'&&['hn_search','hn_official'].includes(h.source)&&['simulation','context'].includes(run.mode))
     out.append(button('Preview thread context',()=>threadPreview('thread',m.native)))
   if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
@@ -539,7 +537,7 @@ $('locale').onclick=act(async()=>{
   language=language==='en'?'tr':'en'
   document.documentElement.lang=language
   for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['findings','Findings','Bulgular'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
-  if(question)await openQuestion(question,run?.id)
+  $('heading').textContent=question?(language==='tr'&&question.turkish?question.turkish:question.original):(language==='tr'?'Neyi araştırıyorsunuz?':'What are you investigating?')
 })
 start().catch(()=>{ $('code').focus() })
 function showOperations(x){
