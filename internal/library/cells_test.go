@@ -62,6 +62,29 @@ func TestPageLinkedCells(t *testing.T) {
 		}
 		mapped++
 		if i == 30 {
+			end := a + len(value) + len("\r\nNegative values indicate cooling.")
+			p, e := s.Passage(m[0].ID, "Results", a, end)
+			if e != nil || len(p.Locator.Boxes) != 2 || !coherentLocator(&p.Locator, p.Quote) {
+				t.Fatal("two lines", e)
+			}
+			multi := ev
+			multi.Locator = &p.Locator
+			multi.Quote, multi.QuoteHash = p.Quote, p.QuoteHash
+			multi.Locator.Boxes[0][0] = 0
+			if s.CheckQuote(multi) != Conflict || coherentLocator(multi.Locator, multi.Quote) {
+				t.Fatal("misplaced highlight")
+			}
+			multi.Locator.Boxes = nil
+			pair, e := s.Record(multi)
+			if e != nil || len(pair.Locator.Boxes) != 2 || len(multi.Locator.Boxes) > 0 {
+				t.Fatal("derive lines", e)
+			}
+			reloaded, e := s.Event(pair.ID)
+			if e != nil || Digest(reloaded.Locator) != Digest(pair.Locator) {
+				t.Fatal("reread region", e)
+			}
+		}
+		if i == 30 {
 			q, e := s.Save(Question{Original: "Curated cell"})
 			if e != nil {
 				t.Fatal(e)

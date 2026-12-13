@@ -349,3 +349,17 @@ break. Submit the original `quote`, locator and hashes for review. The
 server recomputes the map, rejects alterations and verifies it on local
 replay. Redacted handoffs omit this aid. No map changes the search index,
 saved question, rank, source bytes or quotation digest.
+
+## Draw a PDF selection
+
+Use `locator.boxes` when provided. Each normalized display rectangle is
+`[left,top,right,bottom]` in page image coordinates, starting at the upper
+left. The union remains in `locator.box` for compatibility. When the array
+is absent use that single box. The reader splits the verified span by line
+breaks, vertical separation and wide gaps, up to 128 rectangles. Check
+the original page and reading order whenever multiple marks appear.
+
+New evidence records derive the display groups again. Supplied coordinates
+must agree. Portable verification checks page and byte ranges, glyph
+counts, positive areas and the union. A new excerpt check against the
+retained edition still needs its original file and the isolated reader.

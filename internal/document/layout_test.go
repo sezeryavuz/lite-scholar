@@ -136,6 +136,22 @@ func TestDigitalLayouts(t *testing.T) {
 				t.Errorf("region %d, page %d: measured %v, expected %v, visible ends %v", index, n, pt, v.Region, ink)
 				continue
 			}
+			marks, ok := p.Highlights(span)
+			if !ok || len(marks) != 1 || marks[0] != box {
+				t.Error("single region", index, n, len(marks))
+			}
+			if strings.Contains(v.Text, "cooled") {
+				next := "Outdoor reading at noon."
+				pos := strings.Index(p.Text[local:], next)
+				if pos < 0 {
+					t.Fatal("second line")
+				}
+				_, pair, found := p.Region(local, local+pos+len(next))
+				marks, ok = p.Highlights(pair)
+				if !found || !ok || len(marks) != 2 || marks[0] != box || !visibleInk(p, marks[1]) {
+					t.Error("separate lines", index, len(marks))
+				}
+			}
 			mapped++
 			totals[gold.Layout]++
 		}

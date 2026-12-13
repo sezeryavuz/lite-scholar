@@ -94,6 +94,10 @@ func TestDiscretionaryHyphen(t *testing.T) {
 		if !valid || span != [2]int{0, 12} {
 			t.Fatal("glyph map", span)
 		}
+		marks, ok := view.Pages[0].Highlights(span)
+		if !ok || len(marks) != 2 || marks[0][3] >= marks[1][1] || !visibleInk(view.Pages[0], marks[0]) || !visibleInk(view.Pages[0], marks[1]) {
+			t.Fatal("line-end highlights", marks)
+		}
 	}
 }
 

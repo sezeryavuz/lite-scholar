@@ -47,6 +47,13 @@ func (s *Store) mapPDF(id string, l *Locator, verify *Locator) error {
 	if !ok {
 		return Unmapped
 	}
+	marks, ok := view.Highlights(span)
+	if !ok {
+		return Unmapped
+	}
+	if len(marks) > 1 {
+		l.Boxes = marks
+	}
 	l.Box = box[:]
 	l.Glyphs = span[:]
 	l.Printed = view.Printed
@@ -56,7 +63,7 @@ func (s *Store) mapPDF(id string, l *Locator, verify *Locator) error {
 	return nil
 }
 func checkPDF(view document.Page, l Locator, ref Locator) error {
-	if !slices.Equal(l.Box, ref.Box) || !slices.Equal(l.Glyphs, ref.Glyphs) || l.Printed != ref.Printed {
+	if (l.Boxes != nil && !slices.Equal(l.Boxes, ref.Boxes)) || !slices.Equal(l.Box, ref.Box) || !slices.Equal(l.Glyphs, ref.Glyphs) || l.Printed != ref.Printed {
 		return Conflict
 	}
 	start, end := ref.Bytes[0]-view.Start, ref.Bytes[1]-view.Start

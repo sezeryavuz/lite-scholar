@@ -26,7 +26,7 @@ const omittedQuote = "quotation omitted by rights"
 // A redacted locator retains only numerical coordinates. A section name,
 // printed label or user note can itself reproduce restricted words.
 func omittedLocator(l Locator) Locator {
-	return Locator{Paragraph: l.Paragraph, Page: l.Page, Bytes: l.Bytes, Box: l.Box, Glyphs: l.Glyphs}
+	return Locator{Paragraph: l.Paragraph, Page: l.Page, Bytes: l.Bytes, Box: l.Box, Boxes: l.Boxes, Glyphs: l.Glyphs}
 }
 
 func (s *Store) Bundle(x Export) (Bundle, error) {

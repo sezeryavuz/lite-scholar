@@ -22,6 +22,9 @@ func (p Page) upright(a, z int) (rect, bool) {
 	if !ok {
 		return rect{}, false
 	}
+	return p.orient(b)
+}
+func (p Page) orient(b [4]float64) (rect, bool) {
 	switch p.Rotation {
 	case 0:
 		return rect{b[0], b[1], b[2], b[3]}, true

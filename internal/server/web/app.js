@@ -311,14 +311,16 @@ async function inspect(h,jump,evidenceID,target){
           canvas.width=img.width;canvas.height=img.height
           const c=canvas.getContext('2d')
           c.drawImage(img,0,0)
-          const [x,y,r,b]=loc.box
-          const region=[x*img.width-6,y*img.height-6,(r-x)*img.width+12,(b-y)*img.height+12]
-          c.lineWidth=3;c.strokeStyle='#b94f00';c.strokeRect(...region)
-          c.fillStyle='#ffc11344';c.fillRect(...region)
+          for(const [x,y,r,b] of loc.boxes||[loc.box]){
+            const region=[x*img.width-6,y*img.height-6,(r-x)*img.width+12,(b-y)*img.height+12]
+            c.lineWidth=3;c.strokeStyle='#b94f00';c.strokeRect(...region)
+            c.fillStyle='#ffc11344';c.fillRect(...region)
+          }
         }
         img.onerror=()=>showError(Error('Page unavailable. Check the helper and current rights.'))
         img.src='/v1/editions/'+m.id+'/page?number='+loc.page
         span.append(el('p','Printed '+(loc.printed||'unknown')+' · original SHA-256'),el('code',m.original),canvas)
+        if(loc.boxes?.length)span.append(el('p',loc.boxes.length+' highlighted regions. Compare each line and the reading order before confirming.','warning'))
         const table=detail('Table cell · describe a printed value',
           el('p','Copy the full single-line caption and labels, including the table number and unit. Confirm the sign against the page. Keep your own note separate from the exact printed footnote.'))
         for(const k of ['table','caption','row','column','unit','note','footnote']){

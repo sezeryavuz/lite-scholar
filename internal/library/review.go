@@ -19,6 +19,7 @@ type Locator struct {
 	Printed   string            `json:"printed,omitempty"`
 	Bytes     [2]int            `json:"utf8_bytes,omitempty"`
 	Box       []float64         `json:"box,omitempty"`
+	Boxes     [][4]float64      `json:"boxes,omitempty"`
 	Glyphs    []int             `json:"glyphs,omitempty"`
 	Table     string            `json:"table,omitempty"`
 	Caption   string            `json:"caption,omitempty"`
@@ -166,7 +167,8 @@ func (s *Store) passage(id, section string, a, z int, verify *Locator) (Passage,
 	}
 	return result, nil
 }
-func (s *Store) CheckQuote(v Event) error {
+func (s *Store) CheckQuote(v Event) error { return s.checkQuote(v, nil) }
+func (s *Store) checkQuote(v Event, derived *Locator) error {
 	if v.Locator == nil || v.Reviewer == "" || !v.Confirm || v.Quote == "" {
 		return Invalid
 	}
@@ -188,7 +190,7 @@ func (s *Store) CheckQuote(v Event) error {
 	if m.Original != v.Original {
 		return Conflict
 	}
-	if m.Media != "application/pdf" && (len(l.Box) > 0 || len(l.Glyphs) > 0 || l.Printed != "" || l.Table != "" || l.Caption != "" || l.Row != "" || l.Column != "" || l.Unit != "" || l.Note != "" || l.Footnote != "" || len(v.Regions) > 0) {
+	if m.Media != "application/pdf" && (len(l.Box) > 0 || len(l.Boxes) > 0 || len(l.Glyphs) > 0 || l.Printed != "" || l.Table != "" || l.Caption != "" || l.Row != "" || l.Column != "" || l.Unit != "" || l.Note != "" || l.Footnote != "" || len(v.Regions) > 0) {
 		return Conflict
 	}
 	if m.Original != "" {
@@ -198,6 +200,11 @@ func (s *Store) CheckQuote(v Event) error {
 	}
 	if m.Media == "application/pdf" && (len(l.Box) != 4 || l.Box[2] <= l.Box[0] || l.Box[3] <= l.Box[1] || l.Box[0] < 0 || l.Box[1] < 0 || l.Box[2] > 1 || l.Box[3] > 1) {
 		return Invalid
+	}
+	if derived != nil {
+		*derived = l
+		derived.Reading = p.Locator.Reading
+		derived.Boxes = p.Locator.Boxes
 	}
 	return nil
 }
@@ -287,14 +294,11 @@ func (s *Store) Record(v Event) (Event, error) {
 				return v, Conflict
 			}
 		}
-		if e := s.CheckQuote(v); e != nil {
+		var loc Locator
+		if e := s.checkQuote(v, &loc); e != nil {
 			return v, e
 		}
-		if v.Locator.Reading == nil {
-			loc := *v.Locator
-			loc.Reading = document.ReadingMap([]byte(v.Quote))
-			v.Locator = &loc
-		}
+		v.Locator = &loc
 	case "decision", "adjudication":
 		if e := s.validateScreen(v); e != nil {
 			return v, e

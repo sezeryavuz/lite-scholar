@@ -175,7 +175,7 @@ func sharedEvidence(v library.Event) library.Event {
 	out := library.Event{ID: v.ID, Run: v.Run, Edition: v.Edition, Kind: v.Kind, Original: v.Original, Hash: v.Hash, Quote: v.Quote, QuoteHash: v.QuoteHash, Confirm: v.Confirm}
 	if v.Locator != nil {
 		l := v.Locator
-		out.Locator = &library.Locator{Section: l.Section, Page: l.Page, Printed: l.Printed, Paragraph: l.Paragraph, Bytes: l.Bytes, Box: l.Box, Glyphs: l.Glyphs}
+		out.Locator = &library.Locator{Section: l.Section, Page: l.Page, Printed: l.Printed, Paragraph: l.Paragraph, Bytes: l.Bytes, Box: l.Box, Boxes: l.Boxes, Glyphs: l.Glyphs}
 	}
 	return out
 }

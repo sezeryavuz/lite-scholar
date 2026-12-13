@@ -155,12 +155,14 @@ func VerifyBytes(data []byte, expected string) (map[string]any, error) {
 		if v.Kind != "evidence" {
 			continue
 		}
+		if !coherentLocator(v.Locator, v.Quote) || v.Hash == "" || hits[v.Edition].Hash != v.Hash {
+			return nil, Damaged
+		}
 		if v.Quote == "" && !v.Confirm {
 			h, err := hex.DecodeString(v.QuoteHash)
 			l := v.Locator
 			entry := provenance[v.Edition]
-			if declared == 0 || err != nil || len(h) != 32 || v.Hash == "" || hits[v.Edition].Hash != v.Hash ||
-				l == nil || l.Page < 1 || l.Bytes[0] < 0 || l.Bytes[1] <= l.Bytes[0] || l.Bytes[1]-l.Bytes[0] > 2048 ||
+			if declared == 0 || err != nil || len(h) != 32 ||
 				Digest(*l) != Digest(omittedLocator(*l)) || v.Note != "" || v.Scope != "" ||
 				local && (entry.Hash != v.Hash || entry.Permission == nil || entry.Permission.Quote) {
 				return nil, Damaged
@@ -168,7 +170,7 @@ func VerifyBytes(data []byte, expected string) (map[string]any, error) {
 			declared--
 			continue
 		}
-		if !v.Confirm || v.Hash == "" || hits[v.Edition].Hash != v.Hash || Hash([]byte(v.Quote)) != v.QuoteHash || v.Locator == nil || v.Locator.Page < 1 || v.Locator.Bytes[0] < 0 || v.Locator.Bytes[1]-v.Locator.Bytes[0] != len(v.Quote) || strings.Contains(v.Quote, "\f") {
+		if !v.Confirm || v.Quote == "" || Hash([]byte(v.Quote)) != v.QuoteHash || strings.Contains(v.Quote, "\f") {
 			return nil, Damaged
 		}
 		if v.Locator.Reading != nil && (b.Request.Audience != "local" || !reflect.DeepEqual(v.Locator.Reading, document.ReadingMap([]byte(v.Quote)))) {
