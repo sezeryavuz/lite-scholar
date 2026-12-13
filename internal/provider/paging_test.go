@@ -29,7 +29,7 @@ func pageCase(t *testing.T, q Query) []byte {
 		row := obj{"title": "Shade", "id": id}
 		switch q.Provider {
 		case "arxiv":
-			fmt.Fprintf(&xml, `<entry><id>https://arxiv.org/abs/2601.%05dv1</id><title>Shade</title></entry>`, id)
+			fmt.Fprintf(&xml, `<entry><id>https://arxiv.org/abs/2601.%05dv1</id><title>Shade</title><published>2026-01-01T00:00:00Z</published><updated>2026-01-01T00:00:00Z</updated><author><name>Example</name></author></entry>`, id)
 		case "datacite":
 			row["id"] = doi
 			row["attributes"] = obj{"doi": doi, "titles": []any{obj{"title": "Noon"}}}
@@ -63,7 +63,7 @@ func pageCase(t *testing.T, q Query) []byte {
 	count := size + 1
 	switch q.Provider {
 	case "arxiv":
-		return []byte(fmt.Sprintf(`<feed xmlns:os="http://a9.com/-/spec/opensearch/1.1/"><os:totalResults>%d</os:totalResults><os:startIndex>%d</os:startIndex>%s</feed>`, count, q.Page*size, xml.String()))
+		return []byte(fmt.Sprintf(`<feed xmlns="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/"><os:totalResults>%d</os:totalResults><os:startIndex>%d</os:startIndex>%s</feed>`, count, q.Page*size, xml.String()))
 	case "doaj":
 		if q.Page == 0 {
 			xml.WriteString("<resumptionToken>all:page2+=/</resumptionToken>")

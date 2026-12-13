@@ -20,7 +20,9 @@ const Version = "connector/1.0"
 
 func mapper(id string) string {
 	switch id {
-	case "arxiv", "datacite", "doaj":
+	case "arxiv":
+		return id + "/4"
+	case "datacite", "doaj":
 		return id + "/3"
 	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo", "pubmed":
 		return id + "/2"
@@ -251,16 +253,21 @@ func Translate(q Query) (Template, error) {
 		}
 	case "arxiv":
 		if q.Op == "resolve" {
-			if !arxivID.MatchString(id) {
+			if _, _, ok := preprintID(id); !ok {
 				return t, library.Invalid
 			}
 			put("id_list", id)
 		} else {
-			put("search_query", "all:"+q.Terms)
+			expr, e := arxivExpression(q.Terms, q.Tag)
+			if e != nil {
+				return t, e
+			}
+			put("search_query", expr)
 		}
 		put("start", strconv.Itoa(50*q.Page))
 		put("max_results", "50")
 		put("sortBy", "lastUpdatedDate")
+		put("sortOrder", "descending")
 	case "pubmed":
 		t.Path += "esearch.fcgi"
 		if q.Op == "resolve" {

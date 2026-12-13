@@ -14,9 +14,10 @@ import (
 )
 
 type Record struct {
-	Journal                                                                                         string   `json:"Journal,omitempty"`
-	Serials                                                                                         []string `json:"Serials,omitempty"`
-	OtherTitles                                                                                     []string `json:"OtherTitles,omitempty"`
+	Preprint                                                                                        *Preprint `json:"Preprint,omitempty"`
+	Journal                                                                                         string    `json:"Journal,omitempty"`
+	Serials                                                                                         []string  `json:"Serials,omitempty"`
+	OtherTitles                                                                                     []string  `json:"OtherTitles,omitempty"`
 	ID, Title, Type, Language, Date, Updated, Link, DOI, Version, Status, Parent, External, License string
 	Kids, References, Related                                                                       []string
 	Manuscript                                                                                      bool
@@ -508,7 +509,21 @@ func xmlSafe(b []byte) error {
 			if x.Target != "xml" {
 				return library.Denied
 			}
+		case xml.CharData:
+			if depth == 0 && len(bytes.TrimSpace(x)) > 0 {
+				return library.Invalid
+			}
 		case xml.StartElement:
+			if len(x.Attr) > 128 {
+				return library.Invalid
+			}
+			attrs := map[xml.Name]bool{}
+			for _, a := range x.Attr {
+				if attrs[a.Name] {
+					return library.Invalid
+				}
+				attrs[a.Name] = true
+			}
 			if depth == 0 {
 				roots++
 				if roots > 1 {
@@ -547,13 +562,14 @@ func parseXML(t Template, b []byte) (Page, error) {
 	if t.Query.Op == "jats" {
 		return jats(t, b)
 	}
+	if t.Query.Provider == "arxiv" {
+		return parsePreprints(t.Query, b)
+	}
 	if t.Query.Provider == "doaj" {
 		return doajPage(t, b)
 	}
 	var x struct {
 		XMLName xml.Name
-		Total   *string `xml:"http://a9.com/-/spec/opensearch/1.1/ totalResults"`
-		Offset  *string `xml:"http://a9.com/-/spec/opensearch/1.1/ startIndex"`
 		Channel *struct {
 			Items []entry `xml:"item"`
 			Lang  string  `xml:"language"`
@@ -562,15 +578,6 @@ func parseXML(t Template, b []byte) (Page, error) {
 	}
 	if xml.Unmarshal(b, &x) != nil {
 		return p, library.Invalid
-	}
-	if t.Query.Provider == "arxiv" && t.Query.Op == "search" {
-		if x.Total != nil || x.Offset != nil {
-			if x.Total == nil || x.Offset == nil || strings.TrimSpace(*x.Offset) != strconv.Itoa(t.Query.Page*pageSize(t.Query)) || numbered(&p, t.Query, strings.TrimSpace(*x.Total)) != nil {
-				return p, library.Invalid
-			}
-		} else if len(x.Entries) >= pageSize(t.Query) {
-			p.Status, p.Warning = "partial", "missing OpenSearch count"
-		}
 	}
 	entries := x.Entries
 	lang := ""
@@ -581,7 +588,7 @@ func parseXML(t Template, b []byte) (Page, error) {
 		return p, library.Invalid
 	}
 	for i, item := range entries {
-		if i >= 100 || t.Query.Provider == "arxiv" && i >= 50 {
+		if i >= 100 {
 			p.Status = "truncated"
 			p.Warning = "entry cap"
 			break
@@ -597,7 +604,7 @@ func parseXML(t Template, b []byte) (Page, error) {
 		if id == "" {
 			id = link
 		}
-		if t.Query.Provider != "arxiv" && strings.Contains(id, "://") && !library.SafeLink(id) {
+		if strings.Contains(id, "://") && !library.SafeLink(id) {
 			id = "redacted-" + library.Hash([]byte(id))
 			p.Warning = "untrusted source key · local digest only"
 			p.Status = "partial"
@@ -618,16 +625,6 @@ func parseXML(t Template, b []byte) (Page, error) {
 			}
 		}
 		typ := "news"
-		if t.Query.Provider == "arxiv" {
-			typ = "preprint"
-			requested := ""
-			if t.Query.Op == "resolve" {
-				requested = t.Query.ID
-			}
-			if !matchArxiv(id, requested) || requested != "" && len(entries) != 1 {
-				return p, library.Invalid
-			}
-		}
 		if item.Title == "" {
 			return p, library.Invalid
 		}

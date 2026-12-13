@@ -194,7 +194,7 @@ func (q Question) accepts(m Edition) (bool, string, string) {
 	date := m.Date
 	switch f.DateBasis {
 	case "publication":
-		if !research && m.Lane() != "news" || one(m.Basis, "event", "creation", "activity", "first_seen", "first seen", "observed", "observation") {
+		if !research && m.Lane() != "news" || one(m.Basis, "event", "creation", "activity", "first_seen", "first seen", "observed", "observation", "first submission", "upload") {
 			date = ""
 		}
 	case "event":

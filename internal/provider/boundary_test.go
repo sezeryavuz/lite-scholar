@@ -39,7 +39,7 @@ func emptyCollection(tm Template) string {
 	case "hn_search":
 		return `{"hits":[],"page":0,"nbPages":0}`
 	case "arxiv":
-		return `<feed xmlns="http://www.w3.org/2005/Atom"/>`
+		return `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/"><os:totalResults>0</os:totalResults><os:startIndex>0</os:startIndex></feed>`
 	case "pubmed":
 		return `{"esearchresult":{"count":"0","idlist":[]}}`
 	case "github":

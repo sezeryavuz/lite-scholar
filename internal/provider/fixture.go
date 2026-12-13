@@ -145,7 +145,12 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 			body = fmt.Sprintf(`<rss version="2.0"><channel><language>%s</language><item><guid>n1</guid><title>%s</title><pubDate>Thu, 10 Dec 2026 09:00:00 +0000</pubDate><link>https://example.org/news/%s</link></item></channel></rss>`, lang, title, host)
 		case "export.arxiv.org":
-			body = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"><opensearch:totalResults>1</opensearch:totalResults><opensearch:startIndex>0</opensearch:startIndex><entry><id>https://arxiv.org/abs/2601.00001v2</id><title>Shade sensor benchmark</title><link href="https://example.org/preprint/2"/><published>2026-01-02T00:00:00Z</published><updated>2026-12-09T12:00:00Z</updated></entry></feed>`
+			body = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"><opensearch:totalResults>1</opensearch:totalResults><opensearch:startIndex>0</opensearch:startIndex><entry><id>https://arxiv.org/abs/2601.00001v2</id><title>Shade sensor benchmark</title><author><name>A. Example</name></author><summary>Synthetic field measurements compare a shaded canopy with a control.</summary><category term="cs.LG"/><category term="stat.AP"/><primary_category xmlns="http://arxiv.org/schemas/atom" term="cs.LG"/><journal_ref xmlns="http://arxiv.org/schemas/atom">Synthetic Journal of Measurements 2</journal_ref><doi xmlns="http://arxiv.org/schemas/atom">10.0000/sensor-study</doi><link rel="alternate" href="https://arxiv.org/abs/2601.00001v2"/><published>2026-01-02T00:00:00Z</published><updated>2026-12-09T12:00:00Z</updated></entry></feed>`
+			if f.Refresh && r.URL.Query().Get("id_list") == "" {
+				body = strings.ReplaceAll(body, "2601.00001v2", "2601.00001v3")
+				body = strings.ReplaceAll(body, "2026-12-09T12:00:00Z", "2026-12-12T08:00:00Z")
+				body = strings.ReplaceAll(body, "Shade sensor benchmark", "Shade sensor benchmark with recalibration")
+			}
 		case "eutils.ncbi.nlm.nih.gov":
 			body = `{"esearchresult":{"count":"1","idlist":["31001"]}}`
 			if strings.HasSuffix(path, "esummary.fcgi") {

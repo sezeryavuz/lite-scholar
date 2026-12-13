@@ -101,8 +101,8 @@ func matchArxiv(id, requested string) bool {
 	if !ok {
 		return false
 	}
-	parts := arxivID.FindStringSubmatch(suffix)
-	return len(parts) == 3 && (requested == "" || suffix == requested || parts[1] == requested)
+	base, _, valid := preprintID(suffix)
+	return valid && (requested == "" || suffix == requested || base == requested)
 }
 
 func checkWorkIDs(v any) ([]string, error) {

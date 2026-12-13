@@ -158,15 +158,19 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 				return
 			}
 			q.Language = v.Language
-			q.Terms = v.Abstract(p.ID == "openalex")
+			boolean := p.ID == "openalex" || p.ID == "arxiv"
+			q.Terms = v.Abstract(boolean)
+			if p.ID == "arxiv" {
+				q.Tag = map[string]string{"title": "ti", "abstract": "abs", "author": "au"}[v.Field]
+			}
 			shape.Query = q.Terms
-			if v.Field != "" {
+			if v.Field != "" && q.Tag == "" {
 				shape.Loss = append(shape.Loss, "recheck "+v.Field+" locally · broader provider field")
 			}
 			if v.Exclude > 0 {
 				shape.Loss = append(shape.Loss, "omissions stay local")
 			}
-			if p.ID != "openalex" {
+			if !boolean {
 				shape.Loss = append(shape.Loss, "approximate terms · phrase and Boolean behavior can change")
 			}
 			if p.ID == "hn_search" {
@@ -190,6 +194,9 @@ func optionsFor(p Profile, s library.SearchShape, at time.Time) (o SourceOption,
 		if err != nil {
 			o.Excluded = "mapping or request size needs review"
 			return
+		}
+		if p.ID == "arxiv" {
+			shape.Query = t.Parameters.Get("search_query")
 		}
 		if t.Loss != "" {
 			shape.Loss = append(shape.Loss, t.Loss)

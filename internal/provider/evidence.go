@@ -75,8 +75,8 @@ func review(p Profile) ReviewNotes {
 		}
 		n.Attribution = "publisher, dated link and required author credit · exclude imagery and article text"
 	case "arxiv":
-		source("preprints", "mainly English", "Atom with all-field terms or modern numeric ID and optional version",
-			"https://info.arxiv.org/help/api/user-manual.html", "https://info.arxiv.org/help/license/index.html")
+		source("preprints", "mainly English", "Atom fields, phrases and Boolean operators or a modern or legacy ID with optional version",
+			"https://info.arxiv.org/help/api/user-manual.html", "https://info.arxiv.org/help/arxiv_identifier.html", "https://info.arxiv.org/help/license/index.html")
 	case "pubmed":
 		source("biomedicine", "multilingual with English indexing", "ESearch terms then ESummary by PMID",
 			"https://pubmed.ncbi.nlm.nih.gov/help/", "https://www.ncbi.nlm.nih.gov/sites/books/NBK25499/",

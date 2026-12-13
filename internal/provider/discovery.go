@@ -16,33 +16,34 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
-	Extended     bool   `json:"extended,omitempty"`
-	Action       string `json:"window_action,omitempty"`
-	depth        int
-	older        bool
-	Cache        bool `json:"cache,omitempty"`
-	kept         map[string]library.Coverage
-	retryNotices bool
-	limits       *policy.Limits
-	arrival      func(library.Coverage, []string)
-	due          time.Time
-	progress     func(string) (library.Progress, error)
-	excluded     []string
-	Sources      []string `json:"sources,omitempty"`
-	Offline      []string `json:"outages,omitempty"`
-	Copy         bool     `json:"copy,omitempty"`
-	CloudCopy    bool     `json:"cloud_copy,omitempty"`
-	ChangedPDF   bool     `json:"changed_pdf,omitempty"`
-	Base         string   `json:"base,omitempty"`
-	Resume       bool     `json:"resume,omitempty"`
-	TwoPages     bool     `json:"two_pages,omitempty"`
-	PageGap      string   `json:"page_gap,omitempty"`
-	Bilingual    bool     `json:"bilingual,omitempty"`
-	Scheduled    bool     `json:"-"`
-	AttemptLimit int      `json:"-"`
-	tick         *library.Tick
-	allowed      func() bool
-	delay        time.Duration
+	Extended      bool   `json:"extended,omitempty"`
+	Action        string `json:"window_action,omitempty"`
+	depth         int
+	older         bool
+	Cache         bool `json:"cache,omitempty"`
+	kept          map[string]library.Coverage
+	retryNotices  bool
+	retryPreprint bool
+	limits        *policy.Limits
+	arrival       func(library.Coverage, []string)
+	due           time.Time
+	progress      func(string) (library.Progress, error)
+	excluded      []string
+	Sources       []string `json:"sources,omitempty"`
+	Offline       []string `json:"outages,omitempty"`
+	Copy          bool     `json:"copy,omitempty"`
+	CloudCopy     bool     `json:"cloud_copy,omitempty"`
+	ChangedPDF    bool     `json:"changed_pdf,omitempty"`
+	Base          string   `json:"base,omitempty"`
+	Resume        bool     `json:"resume,omitempty"`
+	TwoPages      bool     `json:"two_pages,omitempty"`
+	PageGap       string   `json:"page_gap,omitempty"`
+	Bilingual     bool     `json:"bilingual,omitempty"`
+	Scheduled     bool     `json:"-"`
+	AttemptLimit  int      `json:"-"`
+	tick          *library.Tick
+	allowed       func() bool
+	delay         time.Duration
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
@@ -106,7 +107,14 @@ func (sc Scenario) Preview() ([]Template, error) {
 			q = Query{Provider: id, Op: "jats", ID: "PMC100.2"}
 		case "pmc_cloud":
 			q = Query{Provider: id, Op: "locate", ID: "PMC100.2"}
-		case "arxiv", "zenodo", "europepmc", "openaire", "openml", "stack":
+		case "arxiv":
+			// A bounded re-read sorted by last change overlaps the previous
+			// sample. Revisit the exact authored version as a separate lookup.
+			if sc.Base != "" && (!sc.Resume || sc.retryPreprint) {
+				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "2601.00001v2"}))
+			}
+			q.Terms = `(ti:shade OR abs:"shaded canopy") AND cat:cs.LG`
+		case "zenodo", "europepmc", "openaire", "openml", "stack":
 		case "trdizin":
 			q.Terms, q.Language = "gölge yaprak sıcaklığı", "tr"
 		case "pubmed":
@@ -278,6 +286,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if id == "arxiv" && item.Preprint != nil {
+			keepPreprint(&meta, item)
+		}
 		if id == "doaj" {
 			meta.Basis = "publication"
 			meta.Note = "Directory activity · " + item.Updated + " · open feed may lag by 30 days"
@@ -405,6 +416,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if p.ID == "arxiv" && item.Preprint != nil {
+		preprintAssertions(&o, item)
+	}
 	if p.ID == "doaj" {
 		o.Fields["journal"] = item.Journal
 		o.Fields["issn"] = strings.Join(item.Serials, ",")
@@ -422,6 +436,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 	}
 	for k, v := range o.Fields {
 		path := "record/" + k
+		if p.ID == "arxiv" {
+			path = preprintPath(k)
+		}
 		if p.ID == "doaj" {
 			switch k {
 			case "title", "other_titles":
@@ -440,6 +457,15 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 			path = titlePath
 		}
 		a := library.Assertion{Raw: v, Normal: strings.TrimSpace(v), Origin: o.ID, Path: path, Transform: mapper(p.ID), Confidence: "parsed fixture"}
+		if p.ID == "arxiv" {
+			switch k {
+			case "link":
+				a.Raw = item.ID
+				a.Transform = mapper(p.ID) + " · synthetic link"
+			case "version", "base_id":
+				a.Raw = item.ID
+			}
+		}
 		if v == "" {
 			a.Omission = "absent or outside permitted fields"
 		}
@@ -466,7 +492,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		fail[p.Host] = 429
 	}
 	gap, _ := Lookup(sc.PageGap)
-	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.retryNotices), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
+	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.retryNotices || sc.retryPreprint), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}

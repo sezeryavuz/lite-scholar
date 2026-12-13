@@ -189,6 +189,33 @@ families, retained files, changed authority and an uncovered fifth page.
 | [GitHub](https://docs.github.com/en/rest/search/search) and [Stack Exchange](https://api.stackexchange.com/docs/wrapper) | Require the completeness flag and count for GitHub searches. An issue must match the selected repository. Reject drafts and pull requests. Scope question IDs by site and respect `has_more`. |
 | [OpenML](https://docs.openml.org/reference/datasets/) and [OpenAIRE Graph](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/) | Reconstruct offsets from the row limit. Graph v4 uses `page_size` in requests and `pageSize` in the response header. A mismatched page or conflicting DOI is invalid. |
 
+### Checking a preprint
+
+In the offline simulator select arXiv, complete a search and save a refresh.
+Compare the pinned v2 lookup with the v3 search result. The two records share
+one work. A second language or a lookup does not add another study. Check
+`published` for the first submission and `updated` for the revision.
+A reported journal DOI stays a separate reference. The example opens a
+reserved example link. The observation retains the original versioned
+identifier and the path used to extract each field.
+
+The [Atom API](https://info.arxiv.org/help/api/user-manual.html) accepts
+fielded terms, quoted phrases, Boolean operators and a separate ID list.
+The adapter groups terms before mapping title, abstract and author fields.
+Keep free-form subject and body restrictions local. Compare the
+[identifier formats](https://info.arxiv.org/help/arxiv_identifier.html)
+on either side of the archive format changes. The synthetic recheck
+overlaps the latest sample sorted by update time. It cannot prove coverage
+of every update between two checks. A missing result count leaves a gap.
+
+Use one connection with at least three seconds between legacy calls.
+Independent installations would need coordination before live use.
+[Metadata terms](https://info.arxiv.org/help/api/tou.html) and
+[paper licenses](https://info.arxiv.org/help/license/index.html) are
+separate. No paper link is followed or redistributed.
+
+### Checking a directory
+
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
 the journal directory. LiteScholar simulates only the open article route.
 The feed can trail current records by 30 days. The preview keeps title
@@ -211,7 +238,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

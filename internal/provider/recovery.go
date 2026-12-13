@@ -102,6 +102,9 @@ func (sc Scenario) ForRecovery(s *library.Store) (Scenario, error) {
 	sc.retryNotices = slices.ContainsFunc(previous.Sources, func(c library.Coverage) bool {
 		return c.Source == "crossref" && c.Operation == "notices"
 	})
+	sc.retryPreprint = slices.ContainsFunc(previous.Sources, func(c library.Coverage) bool {
+		return c.Source == "arxiv" && c.Operation == "resolve"
+	})
 	plan, e := sc.Preview()
 	if e != nil {
 		return sc, e
