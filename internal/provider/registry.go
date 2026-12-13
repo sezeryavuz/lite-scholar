@@ -24,7 +24,7 @@ func mapper(id string) string {
 		return id + "/4"
 	case "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations":
+	case "nasa", "mit", "trt", "w3c", "tubitak", "openalex", "pmc", "pmc_id", "opencitations":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -155,7 +155,7 @@ func Translate(q Query) (Template, error) {
 	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > maxID || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
 		return t, library.Invalid
 	}
-	if p.feed() && (q.From != "" || q.To != "" || q.ID != "" || q.Terms != "") {
+	if p.feed() && (q.Tag != "" || q.Language != "" || q.From != "" || q.To != "" || q.ID != "" || q.Terms != "") {
 		return t, library.Denied
 	}
 	cursorRoute := q.Op == "search" && (p.ID == "crossref" || p.ID == "crossref_polite" || p.ID == "europepmc") || p.ID == "doaj" && q.Op == "pages"

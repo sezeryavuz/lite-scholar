@@ -330,7 +330,10 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Title = item.Type + " " + item.ID
 		}
 		titles := strings.ToLower(item.Title + " " + strings.Join(item.OtherTitles, " "))
-		if (q.Op == "feed" || id == "doaj") && !strings.Contains(titles, "shade") && !strings.Contains(titles, "gölge") {
+		if q.Op == "feed" && (item.Feed == nil || item.Feed.Match == "") {
+			continue
+		}
+		if id == "doaj" && !strings.Contains(titles, "shade") && !strings.Contains(titles, "gölge") {
 			continue
 		}
 		if id == "hn_official" || id == "hn_search" {
@@ -340,6 +343,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if item.Feed != nil {
+			keepFeed(&meta, t, item)
+		}
 		if item.Post != nil {
 			keepStack(&meta, item)
 		}
@@ -453,6 +459,13 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		route := routeFor(id)
 		x.lists[route] = append(x.lists[route], library.HitFor(m, "simulated "+q.Op, "", x.now()))
 		obs := observation(t, m, item, rank, x.now())
+		if item.Feed != nil {
+			first, err := x.store.FirstSeen(m)
+			if err != nil {
+				return err
+			}
+			feedFields(&obs, t, item, m, first)
+		}
 		if parent, ok := x.pubmed[q.Language]; id == "pubmed" && ok && parent.search != "" && q.Op == "resolve" {
 			obs.Rank = parent.offset + rank + 1
 			obs.Reason = "ESearch order · ESummary citation"

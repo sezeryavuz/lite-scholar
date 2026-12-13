@@ -112,6 +112,9 @@ func (s *Store) intervals(r *Run) error {
 				p.Ties = append(p.Ties, obs.Native)
 			}
 		}
+		if p.Basis == "latest" && len(last.FeedKeys) > 0 {
+			p.IDs = slices.Clone(last.FeedKeys)
+		}
 		slices.Sort(p.IDs)
 		slices.Sort(p.Ties)
 		if !preserved && p.Gap == "" && p.Basis == "latest" && len(old.IDs) > 0 {

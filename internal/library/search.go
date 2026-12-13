@@ -57,6 +57,7 @@ type Hit struct {
 	Votes       map[string]int `json:"votes,omitempty"`
 }
 type Coverage struct {
+	FeedKeys    []string `json:"feed_key_hashes,omitempty"`
 	Selection   []string `json:"selected_ids,omitempty"`
 	Translated  string   `json:"provider_translation,omitempty"`
 	Preserved   bool     `json:"preserved,omitempty"`

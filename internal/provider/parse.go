@@ -15,6 +15,7 @@ import (
 )
 
 type Record struct {
+	Feed                                                                                            *FeedEntry       `json:"feed,omitempty"`
 	Post                                                                                            *StackPost       `json:"post,omitempty"`
 	Project                                                                                         *ProjectChange   `json:"project,omitempty"`
 	Product                                                                                         *ResearchProduct `json:"product,omitempty"`
@@ -502,19 +503,6 @@ func xmlSafe(b []byte) error {
 	return nil
 }
 
-type entry struct {
-	ID        string `xml:"id"`
-	GUID      string `xml:"guid"`
-	Title     string `xml:"title"`
-	Date      string `xml:"pubDate"`
-	Published string `xml:"published"`
-	Updated   string `xml:"updated"`
-	Link      struct {
-		Href string `xml:"href,attr"`
-		Text string `xml:",chardata"`
-	} `xml:"link"`
-}
-
 func parseXML(t Template, b []byte) (Page, error) {
 	var p Page
 	if e := xmlSafe(b); e != nil {
@@ -529,69 +517,7 @@ func parseXML(t Template, b []byte) (Page, error) {
 	if t.Query.Provider == "doaj" {
 		return doajPage(t, b)
 	}
-	var x struct {
-		XMLName xml.Name
-		Channel *struct {
-			Items []entry `xml:"item"`
-			Lang  string  `xml:"language"`
-		} `xml:"channel"`
-		Entries []entry `xml:"entry"`
-	}
-	if xml.Unmarshal(b, &x) != nil {
-		return p, library.Invalid
-	}
-	entries := x.Entries
-	lang := ""
-	if x.XMLName.Local == "rss" && x.Channel != nil {
-		entries = x.Channel.Items
-		lang = x.Channel.Lang
-	} else if x.XMLName.Local != "feed" {
-		return p, library.Invalid
-	}
-	for i, item := range entries {
-		if i >= 100 {
-			p.Status = "truncated"
-			p.Warning = "entry cap"
-			break
-		}
-		link := strings.TrimSpace(item.Link.Text)
-		if link == "" {
-			link = item.Link.Href
-		}
-		id := item.GUID
-		if id == "" {
-			id = item.ID
-		}
-		if id == "" {
-			id = link
-		}
-		if strings.Contains(id, "://") && !library.SafeLink(id) {
-			id = "redacted-" + library.Hash([]byte(id))
-			p.Warning = "untrusted source key · local digest only"
-			p.Status = "partial"
-		}
-		if id == "" {
-			id = library.Hash([]byte(item.Title + item.Date))
-			p.Warning = "weak key · review collisions"
-			p.Status = "partial"
-		}
-		date := item.Published
-		if item.Date != "" {
-			date = item.Date
-			for _, layout := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z} {
-				if parsed, e := time.Parse(layout, item.Date); e == nil {
-					date = parsed.UTC().Format(time.RFC3339)
-					break
-				}
-			}
-		}
-		typ := "news"
-		if item.Title == "" {
-			return p, library.Invalid
-		}
-		p.Items = append(p.Items, Record{ID: id, Link: link, Title: item.Title, Language: lang, Date: date, Updated: item.Updated, Type: typ})
-	}
-	return p, nil
+	return readSyndication(b)
 }
 func jats(t Template, b []byte) (Page, error) {
 	var p Page
