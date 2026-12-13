@@ -7,6 +7,7 @@ module.exports=async function findings(page,click,shot) {
   await panel.getByText('Shade always increases crop yield').waitFor()
   await panel.getByText(/Contrary result/).waitFor()
   assert.equal(await panel.locator('.finding mark').count(),1)
+  assert.equal(await panel.getByRole('button',{name:'Review cited summary'}).count(),0)
   await shot('findings')
   await click('Timeline')
   await page.getByLabel('Date basis').selectOption('event')

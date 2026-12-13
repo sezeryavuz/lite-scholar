@@ -59,6 +59,7 @@ func run() error {
 	}
 	root := flags.String("data", filepath.Join(home, ".lite-scholar"), "private data directory")
 	lab := flags.Bool("lab", false, "enable opt-in, scoped local screening roles")
+	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
 	host := flags.Bool("hosted", false, "require verified volume and runtime authentication")
@@ -74,6 +75,9 @@ func run() error {
 		if e = flags.Parse(os.Args[2:]); e != nil {
 			return e
 		}
+	}
+	if *briefs && (*host || cmd != "serve") {
+		return fmt.Errorf("briefs require a local server")
 	}
 	if cmd == "restore" {
 		var revocations []string
@@ -180,6 +184,7 @@ func run() error {
 	}
 	app := server.New(st, l, origin)
 	app.Lab = *lab && !*host
+	app.Briefs = *briefs && !*host && st.Profile.Version == "local/1"
 	if *host {
 		guard, err := volumeGuard(st.Root, *volume, "/proc/self/mountinfo")
 		if err != nil {

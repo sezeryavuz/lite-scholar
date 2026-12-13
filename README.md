@@ -68,6 +68,8 @@ bin/lite-scholar verify --digest aca75fb754c624d598a29141df093358bd68e079c3cd462
 
 Expect review revision **15**, **8** payloads, one quotation digest and `coverage_complete: false`. Compare the two files with `cmp`. A changed decision creates a different revision. Integrity checks detect changed bytes. They cannot establish authorship or scientific validity.
 
+For an optional local reading aid, start a fresh example with `serve --example --briefs --data "$(mktemp -d)"`. Open **Findings → Review cited summary**. Inspect the passage behind `ev1` and review the contrary abstract separately. [Check the scope and current rights](docs/science.md#review-a-cited-summary) before using a claim.
+
 ## Screen the opposite result
 
 ![The screening queue places the contrary abstract beside the highlighted minus two cell on physical page four of the fictional PDF.](docs/assets/table.png)

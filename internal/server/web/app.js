@@ -29,7 +29,7 @@ const field = (name, type='input') => {
   label.append(input)
   return {label, input, get value(){return input.value}}
 }
-let csrf='', run, question, hits=[], events=[], selected, language='en'
+let csrf='', briefs=false, run, question, hits=[], events=[], selected, language='en'
 let navigation=0, inspection=0
 function resetReading(){
   ++navigation
@@ -40,8 +40,9 @@ function resetReading(){
   for(const b of $('tools').querySelectorAll('button'))b.disabled=true
   return navigation
 }
-async function request(path,body,method,signal) {
+async function request(path,body,method,signal,expected) {
   const headers={'X-CSRF':csrf}
+  if(expected)headers['If-Match']='"'+expected+'"'
   if (body!==undefined) {
     headers['Idempotency-Key']=crypto.randomUUID()
     if (!(body instanceof FormData)) {headers['Content-Type']='application/json';body=JSON.stringify(body)}
@@ -73,6 +74,7 @@ $('modal').onclose=()=>{eraseInputs($('panel'));$('panel').replaceChildren()}
 async function start(){
   const session=await request('session')
   csrf=session.csrf
+  briefs=!!session.briefs
   $('welcome').hidden=true
   $('workspace').hidden=document.querySelector('nav').hidden=false
   const qs=await request('searches')
@@ -210,7 +212,7 @@ function filterLane(lane) {
 function markSelection(){
   for(const b of $('list').children) if(b.dataset.edition)b.setAttribute('aria-pressed',String(b.dataset.edition===selected))
 }
-async function inspect(h,jump){
+async function inspect(h,jump,evidenceID){
   const ticket=++inspection
   selected=h.edition
   markSelection()
@@ -221,12 +223,13 @@ async function inspect(h,jump){
   try{result=await request('editions/'+h.edition)}
   catch(e){
     if(ticket!==inspection)return
-    out.replaceChildren(el('p','Edition unavailable. Check access and current rights.'),button('Retry edition',()=>inspect(h,jump)))
+    out.replaceChildren(el('p','Edition unavailable. Check access and current rights.'),button('Retry edition',()=>inspect(h,jump,evidenceID)))
     throw e
   }
   if(ticket!==inspection)return
   const {edition:m,warning}=result
-  const related=events.filter(v=>v.edition===m.id)
+  const prior=new Set(events.map(v=>v.prior).filter(Boolean))
+  const related=events.filter(v=>v.edition===m.id&&!prior.has(v.id))
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
   if(h.matched_by)out.append(el('p','Matched by '+h.matched_by.replaceAll('_',' ')+' · '+(h.matched_date||'undated')))
@@ -239,14 +242,16 @@ async function inspect(h,jump){
   if(m.note)out.append(el('p',m.note))
   if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
   if(m.sha256) {
-    const saved=related.find(v=>v.kind==='evidence')
+    const saved=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID))
+    if(evidenceID&&!saved)throw Error('This citation has changed. Reopen the snapshot and check its history.')
     const path='editions/'+m.id+'/passages?'
     const read=async params=>{
       const p=await request(path+params)
       if(ticket!==inspection)return
       const quote=el('blockquote')
       quote.append(el('mark','[ '+p.quote+' ]'))
-      const verified=related.find(v=>v.kind==='evidence'&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
+      const verified=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID)&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
+      if(evidenceID&&!verified&&!span.hasChildNodes())throw Error('Citation no longer matches. Check the edition and current rights.')
       const label=verified?'Verified quotation · '+verified.reviewer:'Passage candidate'
       const loc=p.locator
       span.replaceChildren(el('small',label),quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
@@ -297,12 +302,17 @@ async function inspect(h,jump){
           adjacent.replaceChildren(image)
         }),adjacent))
       }
-      if(!verified){confirm=button('I compared these words in context',async()=>{
-        await request('evidence',{kind:'evidence',run:run.id,edition:m.id,original_sha256:m.original,related_regions:region?.value?[region.value]:[],sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
-        events=await request('runs/'+run.id+'/reviews');await inspect(h,false)
-      })
-      confirm.disabled=m.media==='application/pdf'
-      span.append(confirm)}
+      if(!verified){
+        const scope=field('Scope for a cited summary (optional)')
+        if(briefs)span.append(scope.label)
+        confirm=button('I compared these words in context',async()=>{
+          if(briefs&&new TextEncoder().encode(scope.value.trim()).length>256)throw Error('Keep the scope within 256 UTF-8 bytes.')
+          await request('evidence',{kind:'evidence',scope:briefs?scope.value.trim():undefined,run:run.id,edition:m.id,original_sha256:m.original,related_regions:region?.value?[region.value]:[],sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
+          events=await request('runs/'+run.id+'/reviews');await inspect(h,false)
+        })
+        confirm.disabled=m.media==='application/pdf'
+        span.append(confirm)
+      }
     }
     const span=el('div')
     const section=field('Section heading'),a=field('Start byte'),z=field('End byte'),literal=field('Unique literal in this edition')
@@ -1119,15 +1129,62 @@ function recordLink(h,target='') {
       await findings()
     },true))
 }
-function inspectLink(id,label) {
+function inspectLink(id,label,evidenceID) {
   const h=hits.find(x=>x.edition===id)
   if(!h)return el('p','Edition unavailable')
   return button(label||h.title,async()=>{
     $('modal').close()
     filterLane('all')
-    await inspect(h,true)
+    await inspect(h,true,evidenceID)
     $('reader').focus()
   })
+}
+async function showBrief(revision,expected) {
+  const id=run.id,ticket=navigation
+  const waiting=el('p','Checking the current revision, rights and passage bytes…')
+  panel('Cited summary',waiting)
+  const back=button('Back to findings',findings)
+  let v
+  try {
+    v=await request('owner/brief/'+id+'?revision='+revision,undefined,'GET',undefined,expected)
+  }catch(e){
+    if(!waiting.isConnected)return
+    waiting.replaceWith(el('p','Summary withheld. Reopen Findings to review the current evidence.','warning'),back)
+    throw e
+  }
+  if(ticket!==navigation||!waiting.isConnected)return
+  const host=$('panel')
+  panel('Cited summary',el('h2',v.outcome),el('p','Coverage · '+v.coverage+'  /  Revision '+v.revision+'  /  Run '+id),
+    el('p','Your saved statements and exact quotations. Review the scope, methods and contrary reports before relying on a claim. A byte match alone cannot establish support.'))
+  if(v.pending?.length)host.append(el('p',quantity(v.pending.length,'claim')+' outside the summary. Check these for contrary reports.','warning'))
+  if(v.stop)host.append(el('p','All statements withheld · '+v.stop,'warning'))
+  for(const line of v.statements||[]){
+    const article=el('section',undefined,'finding')
+    article.append(el('small',line.claim_id+' · '+line.form+' · '+line.stance),el('h3',line.text))
+    for(const ref of line.citations){
+      const l=ref.locator,words=el('blockquote')
+      words.append(el('mark',ref.quote))
+      const loc=(l.section||'Text')+' ¶'+l.paragraph+' · page '+l.page+' · bytes ['+l.utf8_bytes.join(', ')+')'
+      const digests=detail('Verify hashes',el('p','Edition text'),el('code',ref.sha256),el('p','Quotation'),el('code',ref.quote_sha256))
+      if(ref.original_sha256)digests.append(el('p','Original file'),el('code',ref.original_sha256))
+      article.append(el('p','Scope · '+ref.scope),words,el('p',loc),
+        el('p',[ref.lane,ref.source,'edition '+ref.version,ref.warning].join(' · ')),digests,
+        inspectLink(ref.edition,'Inspect '+ref.evidence_id+' in '+ref.edition,ref.evidence_id))
+    }
+    host.append(article)
+  }
+  if(v.pending?.length){
+    host.append(el('h3','Review separately in Findings'))
+    for(const c of v.pending){
+      const label=[c.claim_id,c.stance].join(' · ')
+      host.append(c.edition?row(inspectLink(c.edition,label)):el('p',label))
+    }
+  }
+  host.append(detail('Summary fingerprint',el('code',v.digest)),
+    row(back,button('Recheck summary',()=>showBrief(revision,v.digest))))
+  if(expected)host.append(el('p','Fingerprint and passages verified again.'))
+  $('modal').scrollTop=0
+  back.focus({preventScroll:true})
 }
 async function findings(){
   const report=await request('runs/'+run.id+'/findings')
@@ -1135,6 +1192,7 @@ async function findings(){
     el('p',quantity(report.linked_study_units,'linked study unit')+' · '+quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
     el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
     row(button('Study families',()=>showFamilies(report)),button('Timeline',()=>showTimeline(report)),button('Attention',()=>showAttention(report))))
+  if(briefs)$('panel').append(button('Review cited summary',()=>showBrief(report.revision)))
   if(!report.cards?.length)$('panel').append(el('p','No saved findings yet. Select a result and choose Add interpretation.'))
   for(const f of report.cards||[]){
     const v=f.claim,h=hits.find(x=>x.edition===v.edition)

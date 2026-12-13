@@ -6,7 +6,8 @@ const {chromium}=require('playwright')
 const {once}=require('node:events')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lite-scholar-test-'))
 const bin='bin/lite-scholar'
-const app=spawn(bin,['serve','--lab','--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
+const briefs=process.argv.includes('--briefs')
+const app=spawn(bin,['serve','--lab',...(briefs?['--briefs']:[]),'--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
 const shots=process.env.CAPTURE
 async function main(){
   let line=''
@@ -14,12 +15,13 @@ async function main(){
   const [,origin,code]=line.match(/Open (http:\/\/127.0.0.1:\d+)\nOne-time local code: (\S+)/)
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',args:['--disable-background-networking','--disable-sync','--disable-component-update']})
   try{
-    const page=await browser.newPage({viewport:{width:1390,height:1050},reducedMotion:'reduce'})
-    page.setDefaultTimeout(5000)
+    const context=await browser.newContext({viewport:{width:1390,height:1050},reducedMotion:'reduce'})
+    context.setDefaultTimeout(5000)
+    const page=await context.newPage()
     let external=0
     const errors=[]
-    page.on('pageerror',e=>errors.push(e.message))
-    await page.route('**/*',route=>{
+    context.on('weberror',e=>errors.push(e.error().message))
+    await context.route('**/*',route=>{
       if(new URL(route.request().url()).origin!==origin){external++;return route.abort()}
       return route.continue()
     })
@@ -47,6 +49,12 @@ async function main(){
     await page.waitForSelector('#reader mark')
     assert.equal(await page.textContent('mark'),'[ Shade reduced noon canopy temperature by 2 C in plot A. ]')
     assert.match(await page.innerText('#coverage'),/Partial/)
+    if(briefs){
+      await require('./brief.cjs')(page,click,shot)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     await shot('library')
     await require('./navigation.cjs')(page,origin,click)
     await page.locator('#list button').first().focus()

@@ -27,6 +27,20 @@ scripts/smoke.sh
 
 Stop on a wrong edition, missing context, altered hash, stale status used affirmatively, uncertain permission or an automatic OCR confirmation. Give the reviewer a synthetic case ID, release candidate, expected and observed range, hash comparison, rights decision and missing checks. Do not include licensed text in a public report.
 
+## Review a cited summary
+
+Start `bin/lite-scholar serve --briefs --example --data "$(mktemp -d)"` on loopback. Only the signed-in owner can open **Findings → Review cited summary**. In a new study, enter the scope when comparing words in context, then attach that evidence to your paraphrase or interpretation. The view lists the original statements with their exact quotations. It makes no new inference, accepts no prompt and uses no model. Nothing runs in the background.
+
+* Check the coverage label and pending records first. In the sample, only the plot A finding has a confirmed quotation. The opposing abstract, discussion and unsupported claim stay separate. An unchecked notice status means the source still needs verification.
+* Follow **Inspect ev1 in e2**. Verify the edition, scope, passage and any original file. For each sentence, check whether the passage actually supports the words, considering population, method, limitations and direction. Retain challenges and conflicting observations. Do not count related versions as replications.
+* Use **Recheck summary** before relying on a view that has been open. A new review revision invalidates the old view. If the fingerprint changes or access expires, reopen Findings. Re-examine changed editions instead of copying a quotation. Rejected, stale or incomplete citations withhold the whole set.
+* Independent reviewers must evaluate support and dissent before any publication. The tests below check the links, abstentions and stale-state behavior. The bilingual cases use synthetic labels and no language model.
+
+```sh
+go test -tags sqlite_fts5,sqlite_omit_load_extension -count=1 -v -run 'Test(SixtyBriefs|BriefRejectsInvalidBindings|LocalBriefScope)$' ./internal/library ./internal/server
+node scripts/browser.cjs --briefs
+```
+
 ## Reproduce a ranking regression
 
 ```sh

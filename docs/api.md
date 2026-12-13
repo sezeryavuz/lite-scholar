@@ -48,6 +48,12 @@ range and original and superseded hashes. It never prints the login or tokens.
    settings or schedule anything. [Lab roles](screening.md) require a separate
    launch option and explicit grants.
 
+## Inspect a local cited summary
+
+The local `--briefs` switch defaults off. A personal owner browser session reads `GET /v1/owner/brief/{run}?revision={current}` when `session.briefs` is true. Bearer clients, other roles and hosted libraries cannot use it. Recheck with the quoted ETag in `If-Match`. A stale revision returns 409 and a changed fingerprint returns 412. Discard the old contents on failure. The digest covers the canonical response with `digest` omitted. It provides no signature.
+
+The assembler scans one run at the specified review revision. It accepts at most 128 review events with 64 KiB per event and 1 MiB total, 12 active claims, 1,024 UTF-8 bytes per statement, 24 citation bindings with a nonempty scope up to 256 bytes each, 2,048 bytes per quotation and 8,192 quoted bytes total. The output limit is 48 KiB and the request has a five-second context. Evidence spanning linked table regions needs separate inspection. Claims without verified support appear only as pending identifiers and stances. An invalid binding, lost rights or exceeded context yields an error or an empty, insufficient-evidence response. See [the review procedure](science.md#review-a-cited-summary).
+
 ## Optional metadata reuse
 
 Set `scenario.cache` to true in both the preview and confirmation of a simulation to request [temporary reuse](sources.md#temporary-metadata). Omit it for the default. Inspect `sources[].cache`, `http`, `attempts` and `receipts`. An HTTP 304 is still a dispatched attempt. The owner's settings report includes `metadata_cache` counts. To clear disposable entries, send `{}` to `POST /v1/owner/cache`, review the inventory, then send `{"confirm":"<digest>"}` to the same operation. A conflicting inventory returns 409. No file or permanent snapshot is deleted.

@@ -60,6 +60,7 @@ type Server struct {
 	generation uint64
 	pending    map[string]chan struct{}
 	Lab        bool
+	Briefs     bool
 	Store      *library.Store
 	Ledger     *policy.Ledger
 	Origin     string
@@ -271,7 +272,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if path == "/v1/session" {
 		if !write {
-			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "audience": p.Audience, "scopes": p.Scopes, "library": p.Library, "revision": s.Store.Revision()})
+			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "briefs": s.canBrief(p), "audience": p.Audience, "scopes": p.Scopes, "library": p.Library, "revision": s.Store.Revision()})
 			return
 		}
 		if r.Method == "DELETE" {

@@ -1,6 +1,6 @@
 {
   "name": "lite-scholar-browser-tests",
   "private": true,
-  "scripts": {"test": "node scripts/browser.cjs && node scripts/browser.cjs --catalog && node scripts/browser.cjs --cache"},
+  "scripts": {"test": "node scripts/browser.cjs && node scripts/browser.cjs --catalog && node scripts/browser.cjs --cache && node scripts/browser.cjs --briefs"},
   "devDependencies": {"playwright": "1.66.0"}
 }

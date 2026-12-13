@@ -55,6 +55,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 	case "providers":
 		v = s.providers()
 	case "owner":
+		if id == "brief" {
+			s.brief(w, r, p, op)
+			return
+		}
 		if id == "discovery" {
 			v = s.arrivals(p)
 			break
