@@ -129,13 +129,13 @@ func TestVisibilityProtocol(t *testing.T) {
 		pixels[0] = 255
 		return append(b, pixels...)
 	}
-	for _, bad := range [][]byte{packet(0, 'a', "LSP1"), packet(4, 'a', "LSP2"), packet(0, 0x04000061, "LSP2"), packet(0, 0x80000061, "LSP2")} {
+	for _, bad := range [][]byte{packet(0, 'a', "LSP1"), packet(0, 'a', "LSP2"), packet(4, 'a', "LSP3"), packet(0, 0x04000061, "LSP3"), packet(0, 0x80000061, "LSP3")} {
 		if _, e := decode(bad, 1); e == nil {
 			t.Error("unknown or incompatible protocol")
 		}
 	}
 	for _, v := range []uint32{'a', 0x01000061, 0x02000061, 0x03000061, 0xd800, 0xfffd} {
-		d, e := decode(packet(1, v, "LSP2"), 1)
+		d, e := decode(packet(1, v, "LSP3"), 1)
 		if e != nil || d.Pages[0].Rotation != 1 {
 			t.Fatal(v, e)
 		}

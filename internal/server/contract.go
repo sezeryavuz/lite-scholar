@@ -55,7 +55,7 @@ var operations = []operation{
 	{"GET", "/editions/{id}/integrity", "integrity", "passages:read", "", "integrity", "200", "Rehash permitted local bytes without returning the document."},
 	{"GET", "/editions/{id}/page", "pageImage", "owner", "", "png", "200", "Render one physical page with the isolated helper."},
 	{"POST", "/editions/{id}/locations", "locations", "import:write", "empty", "object", "200", "Check an existing local location without network access."},
-	{"POST", "/editions/{id}/locate", "locate", "import:write", "literal", "bounds", "200", "Locate a unique literal within the selected edition."},
+	{"POST", "/editions/{id}/locate", "locate", "import:write and passages:read", "literal", "bounds", "200", "Locate a unique literal or an opt-in layout reading. Return source UTF-8 byte positions."},
 	{"POST", "/editions/{id}/artifacts", "attach", "import:write", "upload", "imported", "201", "Attach local bytes as a distinct inspectable copy, preserving the original."},
 	{"GET", "/evidence/{id}", "evidence", "passages:read", "", "Event", "200", "Revalidate the full local evidence link before returning the passage."},
 	{"POST", "/evidence", "saveEvidence", "review:write", "Event", "revision", "201", "Append an edition-bound, explicitly reviewed quotation."},

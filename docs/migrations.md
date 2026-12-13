@@ -86,3 +86,14 @@ citations again before reuse. A failed check leaves the original, the
 extracted bytes, the history and installation limits unchanged. Investigate
 the cited page locally. Where the original is a scan, follow the separate
 [transcription procedure](science.md) before using any words.
+
+## Line-end hyphens
+
+Version 4 uses the matched `LSP3` helper. Some text layers yield a control
+value at a hyphenated line end. Only a positive PDFium hyphen identification
+turns that value into U+00AD in new derivatives. An unidentified control
+still prevents a verified region. Existing text is never rewritten. A page
+that previously stored a replacement character can fail to match a fresh
+extraction. Keep the previous pair and perform a separate, permitted import
+and visual comparison. The optional reading map has its own reproducible
+version and cannot silently move a citation.

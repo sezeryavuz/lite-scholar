@@ -483,13 +483,29 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 		return s.importFile(r, b)
 	case "editions":
 		if op == "locate" {
-			var x struct{ Literal string }
+			var x struct {
+				Literal string `json:"literal"`
+				Fold    bool   `json:"fold_layout"`
+			}
 			if !p.allows("passages:read") || library.Decode(b, &x) != nil || len(x.Literal) == 0 || len(x.Literal) > 2048 {
 				return errResult(library.Invalid)
 			}
 			text, e := st.Read(id, false)
 			if e != nil {
 				return errResult(e)
+			}
+			if x.Fold {
+				start, end, count := document.LocateReading(text, x.Literal)
+				if count == 0 {
+					return errResult(library.Missing)
+				}
+				if count > 1 {
+					return errResult(library.Conflict)
+				}
+				if end-start > 2048 {
+					return errResult(library.Invalid)
+				}
+				return 200, M{"start": start, "end": end}
 			}
 			start := bytes.Index(text, []byte(x.Literal))
 			if start < 0 {

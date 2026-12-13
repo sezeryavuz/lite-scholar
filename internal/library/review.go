@@ -3,26 +3,30 @@ package library
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sezeryavuz/lite-scholar/internal/document"
 )
 
 type Locator struct {
-	Section   string    `json:"section,omitempty"`
-	Paragraph int       `json:"paragraph,omitempty"`
-	Page      int       `json:"page,omitempty"`
-	Printed   string    `json:"printed,omitempty"`
-	Bytes     [2]int    `json:"utf8_bytes,omitempty"`
-	Box       []float64 `json:"box,omitempty"`
-	Glyphs    []int     `json:"glyphs,omitempty"`
-	Table     string    `json:"table,omitempty"`
-	Caption   string    `json:"caption,omitempty"`
-	Row       string    `json:"row,omitempty"`
-	Column    string    `json:"column,omitempty"`
-	Unit      string    `json:"unit,omitempty"`
-	Note      string    `json:"note,omitempty"`
-	Footnote  string    `json:"footnote,omitempty"`
+	Reading   *document.Reading `json:"reading,omitempty"`
+	Section   string            `json:"section,omitempty"`
+	Paragraph int               `json:"paragraph,omitempty"`
+	Page      int               `json:"page,omitempty"`
+	Printed   string            `json:"printed,omitempty"`
+	Bytes     [2]int            `json:"utf8_bytes,omitempty"`
+	Box       []float64         `json:"box,omitempty"`
+	Glyphs    []int             `json:"glyphs,omitempty"`
+	Table     string            `json:"table,omitempty"`
+	Caption   string            `json:"caption,omitempty"`
+	Row       string            `json:"row,omitempty"`
+	Column    string            `json:"column,omitempty"`
+	Unit      string            `json:"unit,omitempty"`
+	Note      string            `json:"note,omitempty"`
+	Footnote  string            `json:"footnote,omitempty"`
 }
 type Event struct {
 	Form      string   `json:"form,omitempty"`
@@ -154,6 +158,7 @@ func (s *Store) passage(id, section string, a, z int, verify *Locator) (Passage,
 	before := bytes.Split(b[lo:a], []byte{'\n'})
 	after := bytes.Split(b[z:hi], []byte{'\n'})
 	result := Passage{id, m.Hash, string(b[a:z]), Hash(b[a:z]), Locator{Section: section, Paragraph: para, Page: page, Bytes: [2]int{a, z}}, string(bytes.Join(before[max(0, len(before)-2):], []byte{'\n'})), string(bytes.Join(after[:min(2, len(after))], []byte{'\n'})), m.Warning(s.Now())}
+	result.Locator.Reading = document.ReadingMap(b[a:z])
 	if m.Media == "application/pdf" {
 		if err := s.mapPDF(id, &result.Locator, verify); err != nil {
 			return p, err
@@ -169,6 +174,9 @@ func (s *Store) CheckQuote(v Event) error {
 	p, e := s.passage(v.Edition, l.Section, l.Bytes[0], l.Bytes[1], &l)
 	if e != nil {
 		return e
+	}
+	if l.Reading != nil && !reflect.DeepEqual(l.Reading, p.Locator.Reading) {
+		return Conflict
 	}
 	if v.Hash != p.Hash || p.Quote != v.Quote || v.QuoteHash != p.QuoteHash || l.Page != p.Locator.Page || l.Paragraph != p.Locator.Paragraph || l.Bytes != p.Locator.Bytes {
 		return Conflict
@@ -281,6 +289,11 @@ func (s *Store) Record(v Event) (Event, error) {
 		}
 		if e := s.CheckQuote(v); e != nil {
 			return v, e
+		}
+		if v.Locator.Reading == nil {
+			loc := *v.Locator
+			loc.Reading = document.ReadingMap([]byte(v.Quote))
+			v.Locator = &loc
 		}
 	case "decision", "adjudication":
 		if e := s.validateScreen(v); e != nil {

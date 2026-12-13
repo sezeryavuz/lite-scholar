@@ -78,6 +78,7 @@ async function main(){
     assert.match(await page.innerText('#coverage'),/Partial/)
     if(process.argv.includes('--compare')){
       await require('./compare.cjs')(page,click,shot)
+      await require('./reading.cjs')(page,click,shot)
       assert.equal(external,0)
       assert.deepEqual(errors,[])
       return

@@ -16,6 +16,9 @@ static int pos(int n,int dim){return n<0?0:n>dim?dim:n;}
 static unsigned int character(FPDF_TEXTPAGE text,int i){
     unsigned int u=FPDFText_GetUnicode(text,i);
     if(u>0x10ffff)return UNMAPPED|0xfffd;
+    // PDFium substitutes a control for some line-end hyphens. Preserve
+    // this position as one soft hyphen only when PDFium labels it as such.
+    if(u==2 && FPDFText_IsHyphen(text,i)==1)u=0xad;
     if(u=='\r'||u=='\n'||u=='\t'||u==' '||u==0xa0)return u;
     if(FPDFText_HasUnicodeMapError(text,i)!=0 || FPDFText_IsGenerated(text,i)!=0)
         u|=UNMAPPED;
@@ -62,7 +65,7 @@ int main(int argc,char **argv){
     if(!d||FPDFDoc_GetAttachmentCount(d)!=0)return 17;
     int count=FPDF_GetPageCount(d);
     if(count<1||count>200||selected<0||selected>count)return 18;
-    emit("LSP2",4);number(count);
+    emit("LSP3",4);number(count);
     int total=0;
     for(int i=0;i<count;i++){
         if(selected && selected!=i+1)continue;

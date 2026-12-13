@@ -113,7 +113,7 @@ func models() M {
 		"limits": "limits=Limits reset?=boolean confirm?=string", "confirmation": "confirm?=string", "withdrawal": "edition=string confirm?=string",
 		"local": "mode?=string revision?=integer plan?=string base?=string",
 		"job":   "job?=string state=string run?=string status_url?=string",
-		"empty": "", "literal": "literal=string", "bounds": "start=integer end=integer",
+		"empty": "", "literal": "literal=string fold_layout?=boolean", "bounds": "start=integer end=integer",
 		"alertPage": "items=Alert[] next_cursor?=string",
 		"notices":   "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
 		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",

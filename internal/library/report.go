@@ -3,7 +3,10 @@ package library
 import (
 	"encoding/hex"
 	"encoding/json"
+	"reflect"
 	"strings"
+
+	"github.com/sezeryavuz/lite-scholar/internal/document"
 )
 
 // Reporting is descriptive. The search strategy and observation details
@@ -166,6 +169,9 @@ func VerifyBytes(data []byte, expected string) (map[string]any, error) {
 			continue
 		}
 		if !v.Confirm || v.Hash == "" || hits[v.Edition].Hash != v.Hash || Hash([]byte(v.Quote)) != v.QuoteHash || v.Locator == nil || v.Locator.Page < 1 || v.Locator.Bytes[0] < 0 || v.Locator.Bytes[1]-v.Locator.Bytes[0] != len(v.Quote) || strings.Contains(v.Quote, "\f") {
+			return nil, Damaged
+		}
+		if v.Locator.Reading != nil && (b.Request.Audience != "local" || !reflect.DeepEqual(v.Locator.Reading, document.ReadingMap([]byte(v.Quote)))) {
 			return nil, Damaged
 		}
 		quotes++

@@ -165,6 +165,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 			if v.Locator != nil {
 				ptr := *v.Locator
 				ptr.Note = ""
+				ptr.Reading = nil
 				v.Locator = &ptr
 			}
 		}

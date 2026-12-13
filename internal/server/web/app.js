@@ -57,6 +57,8 @@ async function request(path,body,method,signal,expected) {
     const v=await r.json()
     const retry=r.headers.get('Retry-After')
     if(r.status===429&&v.error?.code==='rate'&&retry)throw Error('Local session limit reached. Retry in '+retry+' seconds.')
+    if(path.endsWith('/locate')&&r.status===409)throw Error('Several matches. Clear the literal and enter the original byte range.')
+    if(path.endsWith('/locate')&&r.status===404)throw Error('No unique match. Check the exact spelling, line breaks and edition.')
     if(v.error?.code==='unverifiable_region')throw Error('The text layer and visible page could not be matched. No quotation was verified. Inspect the printed page and choose another passage.')
     if(path==='evidence'&&v.error?.code==='edition_mismatch')throw Error('These words, coordinates or table labels do not match this edition. Check the row, header, sign, unit and printed note on the page.')
     if(reviewWrite&&r.status===412){
@@ -276,18 +278,29 @@ async function inspect(h,jump,evidenceID,target){
     const saved=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID))
     if(evidenceID&&!saved)throw Error('This citation has changed. Reopen the snapshot and check its history.')
     const path='editions/'+m.id+'/passages?'
-    const read=async params=>{
+    let latestRead=0
+    const read=async (params,sequence=++latestRead)=>{
       const p=await request(path+params)
-      if(ticket!==inspection)return
-      if(target&&!span.hasChildNodes()&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
+      if(ticket!==inspection||sequence!==latestRead)return
+      if(target&&sequence===1&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
       const quote=el('blockquote')
       quote.append(el('mark','[ '+p.quote+' ]'))
       const verified=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID)&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
-      if(evidenceID&&!verified&&!span.hasChildNodes())throw Error('Citation no longer matches. Check the edition and current rights.')
+      if(evidenceID&&!verified&&sequence===1)throw Error('Citation no longer matches. Check the edition and current rights.')
       const label=verified?'Verified quotation · '+verified.reviewer:'Passage candidate'
       const loc=p.locator
       span.replaceChildren(el('small',label),quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
         detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),el('pre',(p.before||'')+p.quote+(p.after||'')))
+      if(loc.reading){
+        const map=loc.reading
+        const explanation=detail('Reading map · '+map.version,
+          el('p','This spelling helps locate words. Verify the original quotation above. A joined word may be a hyphenated compound.'),
+          el('p','Lookup spelling · '+map.text),
+          el('p','Extracted spelling · '+p.quote.replaceAll('\u00ad','⟦soft hyphen⟧').replace(/\r\n?|\n/g,'↵')),
+          el('p','UTF-8 offsets below start at zero within each excerpt.'))
+        for(const change of map.changes)explanation.append(el('p',change.rule+' · original ['+change.raw.join(', ')+') → lookup ['+change.read.join(', ')+')'))
+        span.append(explanation)
+      }
       let confirm,region
       if(m.media==='application/pdf') {
         const canvas=el('canvas')
@@ -350,12 +363,29 @@ async function inspect(h,jump,evidenceID,target){
     }
     const span=el('div')
     const section=field('Section heading'),a=field('Start byte'),z=field('End byte'),literal=field('Unique literal in this edition')
-    out.append(span,detail('Locate another passage',section.label,literal.label,row(a.label,z.label),button('Inspect bytes',async()=>{
+    const fold=field('Join line-end hyphens and expand ligatures for lookup')
+    fold.input.type='checkbox'
+    out.append(span,detail('Locate another passage',section.label,literal.label,fold.label,
+      el('p','Use the complete word in the same case. For a repeated match, clear the text and enter the original byte range instead.'),
+      row(a.label,z.label),button('Inspect bytes',async()=>{
+      if(literal.value&&(a.value||z.value))throw Error('Choose a literal or a byte range. Clear the other input first.')
+      const sequence=++latestRead
+      span.replaceChildren(el('p','Reading the requested passage…'))
       const params=new URLSearchParams({section:section.value})
-      if(literal.value){const selection=await request('editions/'+m.id+'/locate',{literal:literal.value});params.set('start',selection.start);params.set('end',selection.end)}
-      if(a.value)params.set('start',a.value)
-      if(z.value)params.set('end',z.value)
-      return read(params)
+      try{
+        if(literal.value){
+          const selection=await request('editions/'+m.id+'/locate',{literal:literal.value,fold_layout:fold.input.checked})
+          if(ticket!==inspection||sequence!==latestRead)return
+          params.set('start',selection.start);params.set('end',selection.end)
+        }else{
+          if(a.value)params.set('start',a.value)
+          if(z.value)params.set('end',z.value)
+        }
+        await read(params,sequence)
+      }catch(error){
+        if(ticket!==inspection||sequence!==latestRead)return
+        span.replaceChildren(el('p',error.message,'warning'))
+      }
     })))
     try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:m.source==='fixture'?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))

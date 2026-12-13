@@ -20,7 +20,7 @@ import (
 )
 
 const MiB = 1 << 20
-const PDFTool = "PDFium 8206 · glyph map/3"
+const PDFTool = "PDFium 8206 · glyph map/4"
 
 var invalid = errors.New("unmapped or unsafe document")
 var active = make(chan struct{}, 1)
@@ -124,7 +124,7 @@ func Read(parent context.Context, helper string, data []byte, page int) (Documen
 func decode(b []byte, selected int) (Document, error) {
 	var d Document
 	d.Quality = "mapped"
-	if !bytes.HasPrefix(b, []byte("LSP2")) {
+	if !bytes.HasPrefix(b, []byte("LSP3")) {
 		return d, invalid
 	}
 	b = b[4:]

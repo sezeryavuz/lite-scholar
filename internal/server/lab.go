@@ -106,9 +106,6 @@ func permittedWrite(p *Principal, method, path string) bool {
 	// Use the contract before looking up an idempotency key. A later client
 	// with the same actor may have fewer permissions than the original.
 	name := routeName(method, path)
-	if name == "locate" && !p.allows("passages:read") {
-		return false
-	}
 	for _, op := range operations {
 		if op.Name != name {
 			continue

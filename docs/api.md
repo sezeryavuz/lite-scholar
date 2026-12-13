@@ -329,3 +329,23 @@ the counts, edition and coordinates. The private bundle must also show
 a permission record that withholds quotation. A withheld quote contributes
 zero checked quote digests. Do not distribute a local bundle. It can
 contain search terms, analysis, bibliographic records and reviewer notes.
+
+## Locate joined words without changing the quote
+
+On an edition with permitted text, call `POST /v1/editions/{id}/locate`
+with `import:write` and `passages:read`. The ordinary body `{"literal":"field"}`
+requires an exact match. Opt in with `{"literal":"field","fold_layout":true}`
+to find a printed `ﬁeld` too. Use the same case and use the desired joined
+spelling in the request. The response gives `start` and exclusive `end` in
+the original UTF-8 derivative. A missing spelling gives 404. Multiple matches,
+including overlaps and different spellings of one reading, give 409. Split
+ligatures cannot satisfy a match. The source span must fit in 2,048 bytes.
+
+Read those bounds from the passages endpoint. When spelling differs,
+`locator.reading` includes version `layout/1`, the lookup text and a list
+of `raw` and `read` byte ranges relative to each excerpt. Unchanged intervals
+map byte for byte. An empty output range marks a removed hyphen or line
+break. Submit the original `quote`, locator and hashes for review. The
+server recomputes the map, rejects alterations and verifies it on local
+replay. Redacted handoffs omit this aid. No map changes the search index,
+saved question, rank, source bytes or quotation digest.

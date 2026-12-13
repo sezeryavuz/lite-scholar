@@ -220,3 +220,22 @@ reject merged, wrapped or repeated headers and some complex reading orders.
 Use a separate cited region on each supported page and record the limitation
 when a label cannot be matched. Inspect all units, signs and note markers.
 Geometric agreement cannot tell whether the table answers the question.
+
+## Inspect a joined word
+
+Open **Locate another passage**. Use the exact, case-sensitive spelling
+first. When necessary, check **Join line-end hyphens and expand ligatures
+for lookup**. A unique hit still selects the source bytes. Open **Reading
+map** and compare the extracted spelling and the physical lines. In the
+synthetic `ﬁeld sıcak-` followed by `lığı` on the next line, a lookup for
+`field sıcaklığı` expands one glyph and removes the printed wrap. The
+quotation retains both.
+
+The mapping covers Latin ligatures U+FB00 through U+FB06 and a soft or
+line-end hyphen between letters. Literal hyphens inside a word, mathematical
+minus signs, numeric ranges, indentation, blank lines and explicit physical
+page breaks remain. A joined word can be wrong in a compound or across
+columns. Check surrounding text and both ends of a wrapped phrase before
+confirming it. No normalization can resolve an ambiguous reading.
+Run `go test -count=1 -run 'Test(Reading|Discretionary|MappedQuotation|LayoutLookup)' ./internal/...`
+and `node scripts/browser.cjs --compare` for a controlled demonstration.
