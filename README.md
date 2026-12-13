@@ -84,8 +84,8 @@ Choose **Refresh locally**, close the comparison and select the field table. In 
 
 ### Try a connected search with local fixtures
 
-1. Choose **Simulate discovery**. Review the public example terms and select sources. For a document, confirm **one** synthetic Cloud PDF or JATS copy. Private questions stay local.
-2. Choose **Preview selected routes**. Check each host, request shape, disclosure and limit. **Run simulation** consumes the same installation allowance as other requests. No request leaves the application. Inspect the permitted edition, the opposing report and a dated news item.
+1. Choose **Simulate discovery**. Review the public example terms and select sources. Adjust priority under **Source order and purpose**. For a document, confirm **one** synthetic Cloud PDF or JATS copy. Private questions stay local.
+2. Choose **Preview selected routes**. Check the [local matches, route estimates](docs/api.md#review-simulated-disclosure) and exact public values. **Run simulation** consumes the same installation allowance as other requests. No request leaves the application. Page arrivals are provisional until the snapshot closes. Inspect the permitted edition, the opposing report and a dated news item.
 3. Reopen the simulator. Change an outage under **Simulation options** and run again. A new snapshot keeps the old result available. Clear the outage and use **Preview gap recovery** to retry only missing work. Review **Changes** and the saved coverage report.
 
 The [scripted study](scripts/study.py) starts empty, checks a PDF region, follows a discussion, refreshes and reopens the export. It uses synthetic consent and review assertions solely for testing.

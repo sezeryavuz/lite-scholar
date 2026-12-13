@@ -121,3 +121,6 @@ release.
 | Dated discussion lists | fe55f8b | passed | Two independent date orders, 20 roots per topic. Precision@10 of 45/60 newest first and 47/60 oldest first per language |
 | Cross-topic discussion | 365a2eb | passed | 120 roots per question. Production scoring and fusion yield precision@10 of 46/60 and recall@20 of 60/60 per language. Research 60/60 at both cutoffs |
 | Independent field review | 365a2eb | blocked | Human reviewers, fresh held-out judgments and separately authorized field evidence |
+| Page allocation | ab9af35 | passed | All four first pages before any second page. Priority tests for missing language and added families. One resumed page after a simulated 429 |
+| Admission forecasts | 63eeb39 | passed | Twelve initial starts, eleven after one recent request, six with longer spacing. UTC boundary, disabled source and manual reserve checks. Balances and receipts unchanged |
+| Provisional arrivals | d331631 | passed | Session separation, revoked title, changed policy and preview limits. Browser cancellation after the first arrival retained one observation, one debit and incomplete coverage |

@@ -201,3 +201,22 @@ bounds. Post `mode` set to `local` with that `plan` digest and `revision`
 to `/v1/searches/{id}/runs`. Each separate operation needs its own key.
 A local session can make 240 requests per minute. On a rate response, honor
 `Retry-After`. A retry does not change the original idempotency key.
+
+## Review simulated disclosure
+
+An owner can post `scenario` to `/v1/simulations`. Review the list of public
+templates in order. A `windows` entry gives its maximum starts **in isolation**
+under the current account balance, host cadence, cooldown and UTC day. These
+numbers share the pools and totals in `budget`. The first response may establish
+an included balance. Network conditions and later responses can reduce capacity.
+The estimate simulates zero-byte replies against disposable ledger copies.
+It cannot reserve capacity or authorize access.
+
+Inspect `GET /v1/owner/discovery` in the same session. During review this
+contains up to five accessible local matches. Confirm the unchanged proposal
+with its digest and a fresh request key. During that call the same read returns
+provisional page status and samples. Check `state` and `digest` before using
+these titles. The view expires when the operation finishes or access ends.
+After a cancellation, reopen the saved question to check for a partial snapshot.
+The owner must preview any continuation separately. The saved coverage report
+groups pages by route, while individual timestamps record when they were read.
