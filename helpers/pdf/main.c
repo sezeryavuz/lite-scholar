@@ -10,8 +10,10 @@ static int pos(int n,int dim){return n<0?0:n>dim?dim:n;}
 #define MAX_FILE (25*1024*1024)
 int main(int argc,char **argv){
     if(argc!=2)return 1;
-    int check=!strcmp(argv[1],"check");
-    int selected=atoi(argv[1]);
+    int sibling=!strcmp(argv[1],"check-sibling");
+    int check=!strcmp(argv[1],"check")||sibling;
+    if(!check && (!*argv[1] || strlen(argv[1])>3 || strspn(argv[1],"0123456789")!=strlen(argv[1])))return 1;
+    int selected=check?0:atoi(argv[1]);
     limit(RLIMIT_CPU,25);limit(RLIMIT_CORE,0);limit(RLIMIT_FSIZE,0);
 #ifdef __linux__
     limit(RLIMIT_AS,512*1024*1024);
@@ -22,6 +24,9 @@ int main(int argc,char **argv){
     FPDF_SetSandBoxPolicy(FPDF_POLICY_MACHINETIME_ACCESS,0);
     isolate();
     if(canaries())return 13;
+    if(sibling){
+        if(open("lite-sibling.canary",O_RDONLY)>=0 || (errno!=EPERM&&errno!=EACCES))return 26;
+    }
     if(check){puts("PDFium containment active");return 0;}
     unsigned char *buf=malloc(MAX_FILE+1);
     if(!buf)return 15;
