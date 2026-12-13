@@ -1,0 +1,231 @@
+package server
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
+	"github.com/sezeryavuz/lite-scholar/internal/provider"
+)
+
+func schema(name string) M {
+	if strings.HasSuffix(name, "[]") {
+		return M{"type": "array", "items": schema(strings.TrimSuffix(name, "[]"))}
+	}
+	switch name {
+	case "string", "integer", "number", "boolean", "object":
+		return M{"type": name}
+	case "any":
+		return M{}
+	}
+	return M{"$ref": "#/components/schemas/" + name}
+}
+
+func fields(names string) M {
+	props := M{}
+	var required []string
+	for _, field := range strings.Fields(names) {
+		key, model, _ := strings.Cut(field, "=")
+		if !strings.HasSuffix(key, "?") {
+			required = append(required, key)
+		}
+		key = strings.TrimSuffix(key, "?")
+		props[key] = schema(model)
+	}
+	m := M{"type": "object", "properties": props}
+	if len(required) > 0 {
+		m["required"] = required
+	}
+	return m
+}
+
+// Type-backed responses keep nested coverage, event and locator fields aligned
+// with their actual JSON representation.
+func describe(t reflect.Type, models M) M {
+	if t == reflect.TypeFor[time.Time]() {
+		return M{"type": "string", "format": "date-time"}
+	}
+	if t == reflect.TypeFor[json.RawMessage]() {
+		return M{}
+	}
+	switch t.Kind() {
+	case reflect.Pointer:
+		return describe(t.Elem(), models)
+	case reflect.String:
+		return schema("string")
+	case reflect.Bool:
+		return schema("boolean")
+	case reflect.Float32, reflect.Float64:
+		return schema("number")
+	case reflect.Int, reflect.Int64, reflect.Uint, reflect.Uint64:
+		return schema("integer")
+	case reflect.Interface:
+		return M{}
+	case reflect.Slice, reflect.Array:
+		a := M{"type": "array", "items": describe(t.Elem(), models)}
+		if t.Kind() == reflect.Array {
+			a["minItems"] = t.Len()
+			a["maxItems"] = t.Len()
+		}
+		return a
+	case reflect.Map:
+		return M{"type": "object", "additionalProperties": describe(t.Elem(), models)}
+	case reflect.Struct:
+		name := t.Name()
+		if models[name] != nil {
+			return schema(name)
+		}
+		props := M{}
+		models[name] = M{"type": "object", "properties": props}
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			if !f.IsExported() {
+				continue
+			}
+			key, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if key == "-" {
+				continue
+			}
+			if key == "" {
+				key = f.Name
+			}
+			props[key] = describe(f.Type, models)
+		}
+		return schema(name)
+	default:
+		return M{}
+	}
+}
+func models() M {
+	definitions := M{}
+	for _, model := range []any{library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+		describe(reflect.TypeOf(model), definitions)
+	}
+	for name, params := range map[string]string{
+		"session":     "library=string csrf?=string role?=string revision?=integer audience?=string scopes?=string[]",
+		"client":      "run=string role?=string passages?=boolean alias?=string",
+		"clientGrant": "token=string actor=string expires=string scopes=string[] role=string run=string",
+		"binding":     "provider=string operation=string value?=string handle?=string confirm?=string",
+		"revocation":  "actor=string", "sourceLimits": "provider=string disabled?=boolean rate?=number confirm?=string",
+		"limits": "limits=Limits reset?=boolean confirm?=string", "confirmation": "confirm?=string", "withdrawal": "edition=string confirm?=string",
+		"local": "mode?=string revision?=integer plan?=string base?=string",
+		"job":   "job?=string state=string run?=string status_url?=string",
+		"empty": "", "literal": "literal=string", "bounds": "start=integer end=integer",
+		"notices": "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
+		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",
+		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
+		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
+		"metadata": "edition=Edition warning=string", "imported": "edition=string count=integer",
+		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
+		"exportPreview": "id=string digest=string hashes=object omissions?=any request=Export",
+		"failure":       "request_id?=string error?=object state?=string",
+		"upload":        "file=string metadata=string",
+	} {
+		definitions[name] = fields(params)
+	}
+	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
+	definitions["upload"].(M)["properties"] = M{
+		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},
+		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (text, csl, pdf, bibtex or ris), title, version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
+	}
+	definitions["artifact"] = M{"oneOf": []M{schema("exportPreview"), schema("Bundle")}}
+	definitions["page"] = M{"allOf": []M{schema("Run"), fields("total=integer next_cursor?=string")}}
+	return definitions
+}
+func parameter(name, where, kind string, required bool) M {
+	return M{"name": name, "in": where, "schema": schema(kind), "required": required}
+}
+
+func describeOperation(op operation) M {
+	spec := M{"summary": op.Summary, "operationId": op.Name, "x-permission": op.Permission}
+	var params []M
+	if strings.Contains(op.Path, "{id}") {
+		params = append(params, parameter("id", "path", "string", true))
+	}
+	if op.Permission == "public" || op.Permission == "bootstrap" {
+		spec["security"] = []M{}
+	} else {
+		params = append(params, parameter("X-Library", "header", "string", false))
+		if op.Permission == "owner" {
+			spec["security"] = []M{{"browser": []string{}}}
+		}
+	}
+	if op.Method != "GET" {
+		browserOnly := op.Permission == "owner"
+		params = append(params, parameter("Origin", "header", "string", browserOnly || op.Permission == "bootstrap"))
+		if op.Permission != "bootstrap" {
+			params = append(params, parameter("X-CSRF", "header", "string", browserOnly))
+		}
+		if !strings.HasPrefix(op.Path, "/owner/") && op.Path != "/session" {
+			params = append(params, parameter("Idempotency-Key", "header", "string", true), parameter("If-Match", "header", "string", op.Name == "adjudicate"))
+		}
+	}
+	if op.Input != "" {
+		media := "application/json"
+		input := schema(op.Input)
+		if op.Input == "code" {
+			media = "text/plain"
+			input = schema("string")
+		}
+		if op.Input == "upload" {
+			media = "multipart/form-data"
+		}
+		spec["requestBody"] = M{"required": op.Input != "empty", "content": M{media: M{"schema": input}}}
+	}
+	query := map[string]string{"snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "passage": "section start end", "pageImage": "number"}[op.Name]
+	for _, key := range strings.Fields(query) {
+		kind := "string"
+		if key == "limit" || key == "start" || key == "end" || key == "number" {
+			kind = "integer"
+		}
+		p := parameter(key, "query", kind, key == "number")
+		if key == "limit" {
+			p["schema"] = M{"type": "integer", "minimum": 1, "maximum": 100, "default": 25}
+		}
+		params = append(params, p)
+	}
+	if len(params) > 0 {
+		spec["parameters"] = params
+	}
+	responses := M{"default": M{"description": "Denied, invalid or unavailable. Inspect the HTTP status and error code.", "content": M{"application/json": M{"schema": schema("failure")}}}}
+	for _, code := range strings.Fields(op.Status) {
+		media := "application/json"
+		result := schema(op.Output)
+		if op.Output == "png" {
+			media = "image/png"
+			result = M{"type": "string", "format": "binary"}
+		}
+		responses[code] = M{"description": op.Summary, "content": M{media: M{"schema": result}}}
+	}
+	if op.Name == "hits" {
+		responses["503"] = M{"description": "No origin succeeded or the request could not be served.", "content": M{"application/json": M{"schema": M{"anyOf": []M{schema("Run"), schema("failure")}}}}}
+	}
+	if op.Method == "GET" && op.Permission != "public" && op.Name != "pageImage" && op.Name != "download" && op.Name != "capacity" && op.Name != "session" {
+		params = append(params, parameter("If-None-Match", "header", "string", false))
+		spec["parameters"] = params
+		responses["304"] = M{"description": "The authorized representation is unchanged."}
+	}
+	spec["responses"] = responses
+	return spec
+}
+
+func OpenAPI() M {
+	paths := M{}
+	for _, op := range operations {
+		if paths[op.Path] == nil {
+			paths[op.Path] = M{}
+		}
+		paths[op.Path].(M)[strings.ToLower(op.Method)] = describeOperation(op)
+	}
+	return M{
+		"openapi":    "3.1.0",
+		"info":       M{"title": "LiteScholar local research API", "version": "1.0.0", "description": "Local snapshots and controlled simulations only. Browser writes need the exact Origin and X-CSRF. Owner controls require a browser. Bearer clients have a single library, snapshot, expiry and limited scopes. Ordinary writes require an 8–128 byte Idempotency-Key for 24 hours. Use a fresh operation ID for each secret-management action."},
+		"servers":    []M{{"url": "/v1"}},
+		"security":   []M{{"browser": []string{}}, {"client": []string{}}},
+		"components": M{"securitySchemes": M{"browser": M{"type": "apiKey", "in": "cookie", "name": "lite"}, "client": M{"type": "http", "scheme": "bearer"}}, "schemas": models()},
+		"paths":      paths,
+	}
+}

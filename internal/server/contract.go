@@ -1,0 +1,109 @@
+package server
+
+import (
+	"strings"
+)
+
+// A path is accepted only with a listed verb and every required component.
+// The same catalog generates the reference consumed by disposable clients.
+type operation struct {
+	Method, Path, Name, Permission, Input, Output, Status, Summary string
+}
+
+var operations = []operation{
+	{"GET", "/openapi.json", "contract", "public", "", "object", "200", "Read this interface without accessing a library."},
+	{"POST", "/session", "login", "bootstrap", "code", "session", "200", "Exchange one local code with the exact Origin header."},
+	{"GET", "/session", "session", "session", "", "session", "200", "Inspect the current identity, scopes and review revision."},
+	{"DELETE", "/session", "logout", "session", "", "object", "200", "Revoke the current session or bearer token."},
+	{"GET", "/collections", "collection", "records:read", "", "object", "200", "Inspect the active library and profile."},
+	{"GET", "/capacity", "capacity", "capacity:read", "", "object", "200", "Read storage pressure and reservations."},
+	{"GET", "/providers", "catalog", "records:read", "", "object", "200", "List operation profiles without any provider request."},
+	{"GET", "/owner/providers", "settings", "owner", "", "object", "200", "Read masked session and installation limits offline."},
+	{"POST", "/owner/provider-bindings", "bind", "owner", "binding", "object", "200", "Add or replace a session-only synthetic value. A new operation ID is required for rotation."},
+	{"DELETE", "/owner/provider-bindings", "disconnect", "owner", "binding", "object", "200", "Erase the current binding and invalidate its handle."},
+	{"POST", "/owner/provider-test", "testBinding", "owner", "binding", "object", "200", "Preview or confirm a one-request synthetic probe."},
+	{"POST", "/owner/source-limits", "sourceLimits", "owner", "sourceLimits", "object", "200", "Preview or confirm a source stop or slower spacing."},
+	{"POST", "/owner/limits", "limits", "owner", "limits", "object", "200", "Preview or confirm ceilings without resetting usage."},
+	{"POST", "/owner/cleanup", "cleanup", "owner", "confirmation", "object", "200", "Preview and confirm eligible disposable files only."},
+	{"POST", "/owner/withdraw", "withdraw", "owner", "withdrawal", "object", "200", "Preview and apply a rights withdrawal."},
+	{"POST", "/owner/clients", "grantClient", "owner", "client", "clientGrant", "201", "Create a short-lived grant on one approved snapshot."},
+	{"POST", "/owner/revoke-client", "revokeClient", "owner", "revocation", "object", "200", "Revoke a local client by actor."},
+	{"POST", "/example", "example", "import:write", "empty", "saved", "201", "Load the authored study in an empty library or reopen it."},
+	{"POST", "/imports", "import", "import:write", "upload", "imported", "201", "Import a permitted local file and a rights declaration."},
+	{"GET", "/searches", "questions", "search:local", "", "Question[]", "200", "List saved question revisions."},
+	{"POST", "/searches", "saveQuestion", "search:local", "Question", "questionID", "201", "Save a new immutable question. Supply previous for a revision."},
+	{"GET", "/searches/{id}", "question", "search:local", "", "Question", "200", "Read a question and reviewed variants."},
+	{"POST", "/searches/{id}/preview", "localPreview", "search:local", "empty", "object", "200", "Preview the exact local strategy."},
+	{"GET", "/searches/{id}/runs", "listRuns", "search:local", "", "string[]", "200", "List saved snapshot IDs, newest first."},
+	{"POST", "/searches/{id}/runs", "run", "search:local", "local", "job", "202", "Run local search and optionally compare to a base snapshot."},
+	{"GET", "/jobs/{id}", "job", "search:local", "", "job", "200", "Read job state including interruption."},
+	{"GET", "/runs/{id}", "snapshot", "records:read", "", "page", "200", "Read a scoped snapshot and a page of ranked editions."},
+	{"GET", "/runs/{id}/hits", "hits", "records:read", "", "page", "200", "Page hits with a signed, snapshot-specific cursor. An all-failed result returns 503."},
+	{"GET", "/runs/{id}/coverage", "coverage", "records:read", "", "Coverage[]", "200", "Inspect gaps, attempted routes and source limits without fan-out."},
+	{"GET", "/runs/{id}/diff", "compare", "search:local", "", "Change[]", "200", "Compare two snapshots or the previous base with recovery context."},
+	{"GET", "/runs/{id}/screening", "panel", "screen:read", "", "object", "200", "Read a blinded panel or adjudication queue when lab mode is enabled."},
+	{"GET", "/runs/{id}/reviews", "events", "review:read", "", "Event[]", "200", "Inspect the library review history for visible editions."},
+	{"GET", "/editions/{id}", "edition", "records:read", "", "metadata", "200", "Read scoped metadata and the current status warning."},
+	{"GET", "/editions/{id}/passages", "passage", "passages:read", "", "Passage", "200", "Read a bounded UTF-8 span and locator. Offsets are half-open."},
+	{"GET", "/editions/{id}/integrity", "integrity", "passages:read", "", "integrity", "200", "Rehash permitted local bytes without returning the document."},
+	{"GET", "/editions/{id}/page", "pageImage", "owner", "", "png", "200", "Render one physical page with the isolated helper."},
+	{"POST", "/editions/{id}/locations", "locations", "import:write", "empty", "object", "200", "Check an existing local location without network access."},
+	{"POST", "/editions/{id}/locate", "locate", "import:write", "literal", "bounds", "200", "Locate a unique literal within the selected edition."},
+	{"POST", "/editions/{id}/artifacts", "attach", "import:write", "upload", "imported", "201", "Attach local bytes as a distinct inspectable copy, preserving the original."},
+	{"GET", "/evidence/{id}", "evidence", "passages:read", "", "Event", "200", "Revalidate the full local evidence link before returning the passage."},
+	{"POST", "/evidence", "saveEvidence", "review:write", "Event", "revision", "201", "Append an edition-bound, explicitly reviewed quotation."},
+	{"POST", "/relations", "saveRelation", "review:write", "Event", "revision", "201", "Append a typed relationship with rationale."},
+	{"POST", "/decisions", "decide", "review:write or screen:write", "Event", "revision", "201", "Append a reasoned decision. A lab reviewer must send If-Match."},
+	{"POST", "/adjudications", "adjudicate", "adjudicate:write", "Event", "revision", "201", "Resolve two blinded decisions using their IDs and If-Match."},
+	{"POST", "/claims", "saveClaim", "review:write", "Event", "revision", "201", "Save interpretation and evidence links. Preserve unsupported findings."},
+	{"POST", "/notices", "saveNotice", "review:write", "Event", "revision", "201", "Record a dated edition warning."},
+	{"POST", "/notice-imports", "importNotices", "owner", "notices", "object", "200", "Preview and confirm a local notice CSV."},
+	{"POST", "/simulations", "simulate", "owner", "simulation", "object", "200 201", "Preview or confirm synthetic discovery. Each file requires confirmation."},
+	{"POST", "/context", "context", "owner", "context", "object", "200 201", "Preview or confirm a paced official thread or recent sample."},
+	{"POST", "/expansions", "expand", "owner", "expansion", "object", "200 201", "Preview or confirm a bounded citation graph using approved fixture seeds."},
+	{"GET", "/subscriptions", "subscriptions", "owner", "", "Subscription[]", "200", "Inspect stepped schedules, including revoked grants."},
+	{"POST", "/subscriptions", "subscribe", "owner", "subscription", "object", "200 201", "Preview or confirm an expiring synthetic calendar."},
+	{"POST", "/subscriptions/{id}/pause", "pause", "owner", "empty", "object", "200", "Pause and block the next scheduled read."},
+	{"POST", "/subscriptions/{id}/resume", "resume", "owner", "empty", "object", "200", "Resume a paused grant before it expires."},
+	{"POST", "/subscriptions/{id}/step", "step", "owner", "step", "saved", "201", "Simulate one occurrence against the real installation ledger."},
+	{"DELETE", "/subscriptions/{id}", "unsubscribe", "owner", "empty", "object", "200", "Revoke a calendar grant."},
+	{"GET", "/alerts", "alerts", "review:read", "", "Alert[]", "200", "Read the latest 100 alerts with acknowledgment history."},
+	{"POST", "/alerts/{id}/ack", "acknowledge", "review:write", "empty", "object", "200", "Acknowledge an in-app change."},
+	{"POST", "/exports", "export", "export:create", "Export", "exportPreview", "200", "Preview a pinned local or redacted bundle. A replay checks current rights."},
+	{"POST", "/exports/{id}/confirm", "confirmExport", "export:create", "digest", "Bundle", "200", "Confirm the reviewed digest for this audience."},
+	{"GET", "/exports/{id}", "download", "export:create", "", "artifact", "200", "Read a preview or download confirmed canonical bytes before expiry."},
+}
+
+func route(method, path string) bool {
+	path = strings.TrimPrefix(path, "/v1")
+	for _, op := range operations {
+		if op.Method != method {
+			continue
+		}
+		prefix, suffix, dynamic := strings.Cut(op.Path, "{id}")
+		if !dynamic {
+			if path == op.Path {
+				return true
+			}
+			continue
+		}
+		if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) || len(path) <= len(prefix)+len(suffix) {
+			continue
+		}
+		id := path[len(prefix) : len(path)-len(suffix)]
+		if len(id) > 128 {
+			continue
+		}
+		valid := true
+		for _, r := range id {
+			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '_' || r == '-') {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return true
+		}
+	}
+	return false
+}

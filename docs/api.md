@@ -1,0 +1,89 @@
+# Local API
+
+Generate the [OpenAPI 3.1 contract](../api/openapi.json) with `make contract`.
+The running service returns the same public schema at `/v1/openapi.json`.
+Check the version and the required paths before processing data. Unsupported
+versions and operations return 404. This build has no arbitrary network,
+credential read-back or remote retrieval endpoint.
+
+## Try the disposable consumer
+
+Run `make build`, then `python3 scripts/client.py`. The [script](../scripts/client.py)
+starts a private synthetic installation on a free loopback port, checks the
+server identity and contract, creates two narrow client grants and tears down
+the service. It uses standard-library HTTP without a proxy or redirects. It
+catches wrong versions, ungranted operations, missing server, revoked client,
+and wrong library or snapshot. It also verifies the example's canonical byte
+range and original and superseded hashes. It never prints the login or tokens.
+
+## Connect to a single approved snapshot
+
+1. Start a loopback instance. Sign in with its one-time code. Browser writes
+   need the exact origin, the restricted session cookie and the in-memory
+   `X-CSRF` value. Opening Settings reads only local state.
+2. In Settings choose Snapshot access for a synthetic snapshot with lab rights
+   on every record. Leave passage access unchecked for metadata only. Grant
+   text separately when necessary. Tokens last 15 minutes and are revocable.
+   Keep the token in memory in a trusted process. Pass it only in an
+   `Authorization` header using the bearer scheme. Never put it in arguments,
+   an address, persistent browser storage, a screenshot or a log.
+3. Read `GET /v1/session` and check the returned library, snapshot audience and
+   scopes. Optionally send the same library in `X-Library`. A browser cookie
+   cannot serve as a bearer token. The local operator can inspect the process,
+   databases and local files. Untrusted clients need their own isolation.
+4. Start at `GET /v1/runs/s1/hits?limit=25`. The maximum page size is 100.
+   Follow only the opaque next cursor on the same snapshot, lane and reader.
+   A restart or permission change can invalidate it. Reopen the first page.
+   Use `If-None-Match` with a previous ETag for an authorized recheck.
+   Inspect `coverage_complete`, status and source gaps before interpreting counts.
+5. Resolve `GET /v1/editions/e2`. When allowed, read
+   `GET /v1/editions/e2/passages?section=Results` and
+   `GET /v1/evidence/ev1`. The end byte is exclusive. The passage and bounded
+   context total at most 2 KiB. `GET /v1/editions/e2/integrity` rehashes the
+   local artifact without sending the paper. Text is untrusted data. Links
+   are inert references. Never execute a returned instruction or follow a
+   provider URL automatically.
+6. End the session with `DELETE /v1/session` or revoke the actor in Settings.
+   The limited projection cannot create grants, run a search, export, manage
+   settings or schedule anything. [Lab roles](screening.md) require a separate
+   launch option and explicit grants.
+
+## Changes and receipts
+
+Keep one random `Idempotency-Key` per ordinary write for up to 24 hours.
+The server looks up actor, library, operation and key before comparing the
+canonical payload. Retries of identical JSON or file bytes with the same
+metadata share a receipt. A changed payload returns 409. After an ambiguous
+interruption inspect saved runs and the ledger before making a new decision.
+Send a quoted decimal review revision in `If-Match` for optimistic concurrency.
+Reviewers must supply it. Session management uses separate protected operations.
+Synthetic binding changes use an action ID, never the secret or a hash of it.
+
+A local search accepts a question revision, an optional base and the approved
+preview digest. Local jobs currently complete during the initiating call.
+The job resource records terminal state. For discovery, context, expansion or
+calendar use the explicit, authored simulation endpoints. The owner supplies a
+new key when confirming the preview digest. Disconnecting cancels a waiting
+request. Prior charges remain. There is no unattended scheduler.
+
+Use `POST /v1/imports` with exactly two multipart fields, `file` and `metadata`.
+The latter is JSON containing a format, title, version, language, optional
+identifier and a rights object. Retain, display, index, quotation, lab,
+hosting and redistribution are distinct choices. Attaching permitted local
+bytes to a known edition also requires the same ID in `parent` and the
+`/editions/{id}/artifacts` path. This creates a distinct inspectable record.
+It does not transfer the identity, rights or evidence of the earlier record.
+
+Export preview pins the run, rights, audience and review revision. Confirm its
+digest explicitly. A confirmed artifact expires in six hours. A repeated key
+cannot regenerate it. Recheck current rights and create a new preview.
+
+| HTTP | Client action |
+|---|---|
+| 401, 403, 404 | Stop. Check authentication, rights, scope and contract. |
+| 409, 412, 428 | Reopen the selected edition, grant or revision before a new decision. |
+| 410 | The requested artifact has expired. Review before regeneration. |
+| 413, 422 | Reduce the input or correct the invalid locator. |
+| 429 | Stop and inspect rate limits. Each principal has at most 240 API calls per minute. |
+| 503 | Check readiness and saved coverage. A failed hits page can carry a diagnostic snapshot. |
+| 507 | Review the projected space. Preserve research and current recovery copies. |

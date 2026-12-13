@@ -43,6 +43,7 @@ func (r Rights) Allows(t time.Time) bool {
 }
 
 type Edition struct {
+	AttachedTo string          `json:"attached_to,omitempty"`
 	ID         string          `json:"id,omitempty"`
 	Work       string          `json:"work,omitempty"`
 	Study      string          `json:"study,omitempty"`

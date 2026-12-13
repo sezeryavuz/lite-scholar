@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
@@ -168,6 +169,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "unsupported_version_or_route")
 		return
 	}
+	if !route(r.Method, path) {
+		fail(w, 404, "unsupported_version_or_route")
+		return
+	}
+	if path == "/v1/openapi.json" {
+		send(w, 200, OpenAPI())
+		return
+	}
 	write := r.Method != "GET"
 	if write && r.URL.RawQuery != "" {
 		fail(w, 422, "no_write_query")
@@ -304,6 +313,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		digest = library.Digest(body)
 	}
+	if p.Audience != "" {
+		// A newly issued grant may reuse a lab alias on another snapshot.
+		// Recheck the current audience before consulting a durable receipt.
+		var x struct{ Run, Edition string }
+		if json.Unmarshal(b, &x) != nil || x.Run != p.Audience || !s.visible(p, x.Edition) {
+			fail(w, 403, "scope")
+			return
+		}
+	}
 	op := r.Method + " " + path
 	args := []any{p.Actor, p.Library, op, library.Hash([]byte(idem))}
 	pendingKey := library.Digest(args)
@@ -408,7 +426,19 @@ func (s *Server) cursor(id string, offset int) string {
 	v := strconv.Itoa(offset)
 	mac := hmac.New(sha256.New, s.signing)
 	mac.Write([]byte(s.Store.Library + "|" + id + "|" + v))
-	return v + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	data := binary.BigEndian.AppendUint32(nil, uint32(offset))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(data))
+}
+func (s *Server) readCursor(filter, token string, limit int) int {
+	v, e := base64.RawURLEncoding.DecodeString(token)
+	if e != nil || len(v) != 36 {
+		return -1
+	}
+	n := int(binary.BigEndian.Uint32(v))
+	if n <= 0 || n >= limit || !hmac.Equal([]byte(s.cursor(filter, n)), []byte(token)) {
+		return -1
+	}
+	return n
 }
 
 // Maintain only expires local state. It has no provider or scheduling authority.

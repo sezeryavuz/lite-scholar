@@ -138,7 +138,11 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				return
 			}
 			offset := 0
-			filter := id + "|" + q.Get("lane")
+			var visible []string
+			for _, h := range run.Hits {
+				visible = append(visible, h.Edition)
+			}
+			filter := library.Digest([]any{id, q.Get("lane"), visible, p.Actor, p.Audience})
 			if lane := q.Get("lane"); lane != "" {
 				hits := []library.Hit{}
 				for _, h := range run.Hits {
@@ -149,9 +153,8 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				run.Hits = hits
 			}
 			if token := q.Get("cursor"); token != "" {
-				n, _, _ := strings.Cut(token, ".")
-				offset, _ = strconv.Atoi(n)
-				if offset < 0 || offset > len(run.Hits) || s.cursor(filter, offset) != token {
+				offset = s.readCursor(filter, token, len(run.Hits))
+				if offset < 0 {
 					fail(w, 422, "cursor")
 					return
 				}
@@ -176,6 +179,31 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		if !s.visible(p, id) {
 			fail(w, 404, "not_found")
 			return
+		}
+		if op == "integrity" {
+			if !p.allows("passages:read") {
+				fail(w, 403, "scope")
+				return
+			}
+			m, err := st.Edition(id)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			result := M{"sha256": m.Hash, "checked": true}
+			if _, err = st.Read(id, false); err != nil {
+				failure(w, err)
+				return
+			}
+			if m.Original != "" {
+				if _, err = st.Read(id, true); err != nil {
+					failure(w, err)
+					return
+				}
+				result["original_sha256"] = m.Original
+			}
+			v = result
+			break
 		}
 		if op == "page" {
 			s.page(w, r, p, id)
@@ -214,6 +242,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m.Rights = library.Rights{Basis: m.Rights.Basis, Attribution: m.Rights.Attribution}
 				m.Note = ""
 				m.Native = ""
+				m.AttachedTo = ""
 			}
 			v = M{"edition": m, "warning": m.Warning(st.Now())}
 		} else {
@@ -506,8 +535,8 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 	reader := multipart.NewReader(bytes.NewReader(b), params["boundary"])
 	var body []byte
 	var info struct {
-		Title, Format, Version, Language, Identifier string
-		Rights                                       library.Rights
+		Title, Format, Version, Language, Identifier, Parent string
+		Rights                                               library.Rights
 	}
 	for i := 0; i < 2; i++ {
 		part, e := reader.NextRawPart()
@@ -532,9 +561,28 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 	if len(body) == 0 {
 		return errResult(library.Invalid)
 	}
+	_, parent, action := parts(r.URL.Path)
+	if action == "artifacts" {
+		if parent == "" || info.Parent != parent || info.Format != "text" && info.Format != "pdf" {
+			return errResult(library.Conflict)
+		}
+		base, err := s.Store.Edition(parent)
+		if err != nil {
+			return errResult(err)
+		}
+		if info.Title == "" {
+			info.Title = base.Title
+		}
+	} else if info.Parent != "" {
+		return errResult(library.Invalid)
+	}
 	info.Rights.Reviewer = "owner"
 	info.Rights.Reviewed = s.Store.Time()
 	m := library.Edition{Title: info.Title, Language: info.Language, Version: info.Version, Native: info.Identifier, Source: "local", Rights: info.Rights}
+	if info.Parent != "" {
+		m.AttachedTo = info.Parent
+		m.Note = "User-provided copy · verify identity and edition separately"
+	}
 	if m.Native == "" {
 		m.Native = library.Hash(body)
 	}
