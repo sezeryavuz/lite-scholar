@@ -12,7 +12,29 @@ module.exports=async function indexDate(page,click){
     const preview=await panel.textContent()
     assert.ok(preview.includes('FIRST_PDATE:[2024-01-01 TO 2026-12-10]'))
     assert.equal(preview.includes('FIRST_IDATE:[2026-11-11 TO 2026-12-10]'),refresh)
+    // Hold the saved-question read at a deterministic boundary. Both
+    // snapshots have the first title, so that title alone cannot signal
+    // that the refreshed list is ready for use.
+    let release,waiting
+    if(refresh){
+      const saved=new URL('/v1/searches/*',page.url()).href
+      const gate=new Promise(resolve=>{release=resolve})
+      await page.route(saved,async route=>{
+        const response=await route.fetch({maxRedirects:0})
+        await gate
+        await route.fulfill({response})
+      },{times:1})
+      waiting=page.waitForRequest(saved,{timeout:30000})
+    }
     await click('Run simulation')
+    if(refresh){
+      try{
+        await waiting
+        assert.equal(await page.locator('#modal').evaluate(dialog=>dialog.open),true)
+        assert.equal(await page.getByRole('button',{name:'Stop discovery'}).isDisabled(),true)
+        await panel.getByText('Snapshot saved. Opening the new results…').waitFor()
+      }finally{release()}
+    }
     await page.locator('#modal').waitFor({state:'hidden',timeout:30000})
     await page.locator('#list').getByText('Noon heat exposure under shade').waitFor()
     assert.equal(await page.locator('#list').getByText(late).count(),refresh?1:0)

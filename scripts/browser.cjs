@@ -103,8 +103,9 @@ async function main(){
     }
     // Keep independent studies in separate temporary libraries. This also
     // keeps each case within the unchanged per-session request policy.
-    if(process.argv.includes('--repository')){
-      await require('./repository.cjs')(page,click)
+    if(process.argv.includes('--repository')||process.argv.includes('--loading')){
+      if(process.argv.includes('--repository'))await require('./repository.cjs')(page,click)
+      await require('./loading.cjs')(page,click)
       assert.equal(limited,0)
       assert.equal(external,0)
       assert.deepEqual(errors,[])

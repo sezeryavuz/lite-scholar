@@ -128,10 +128,11 @@ function resultSamples(items){
 async function runDiscovery(scenario,plan,shown){
   const controller=new AbortController()
   const cancel=()=>controller.abort()
+  const stop=button('Stop discovery',cancel)
   const pages=el('section'),summary=el('p','Reading the first approved page…')
   summary.setAttribute('role','status')
   panel('Discovery in progress',el('h2','Provisional results'),el('p','The first five accessible titles per page are shown. Ranking and coverage are final only after a snapshot closes.'),
-    row(button('Stop discovery',cancel),summary),shown,pages)
+    row(stop,summary),shown,pages)
   $('modal').scrollTop=0
   $('modal').addEventListener('close',cancel,{once:true})
   let seen=0,timer,finished=false
@@ -171,10 +172,26 @@ async function runDiscovery(scenario,plan,shown){
     clearTimeout(timer)
     $('modal').removeEventListener('close',cancel)
   }
-  // The close event is queued. Finish clearing the progress panel before
-  // opening the next view and registering its one-time cleanup.
+  // Keep the preceding snapshot inert until the saved run has actually
+  // rendered. A delayed lookup cannot replace a newer navigation or open
+  // transient details after the owner has dismissed this view.
+  const dialog=$('modal'),ticket=navigation
+  const active=()=>dialog.open&&pages.isConnected&&!controller.signal.aborted
+  if(!active())return
+  stop.disabled=true
+  summary.textContent='Snapshot saved. Opening the new results…'
+  try{
+    const saved=await request('searches/'+x.question)
+    if(!active()||navigation!==ticket)return
+    await openQuestion(saved,x.run)
+  }catch(e){
+    if(!active())return
+    summary.textContent='Snapshot saved. Reopen it from Library to try again.'
+    throw e
+  }
+  if(!active()||run?.id!==x.run)return
+  // The close event is queued. Clear it before opening a temporary review.
   await dismissPanel()
-  await openQuestion(await request('searches/'+x.question),x.run)
   if(run?.id!==x.run||$('modal').open)return
   if(x.location_review)showLocations(x.location_review)
   else if(x.transient==='discarded')$('message').textContent='The earlier location check was discarded. A new lookup needs another preview.'
