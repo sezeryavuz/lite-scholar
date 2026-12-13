@@ -62,7 +62,7 @@ func (m metrics) record(t *testing.T, q prompt, mode string, list []library.Hit,
 		m[name] = new(scores)
 	}
 	p, r := m[name].add(list, keys)
-	if mode == "fusion" || mode == "discussions" || strings.HasPrefix(mode, "candidate-") {
+	if mode == "unfiltered-recent" || mode == "fusion" || mode == "discussions" || strings.HasPrefix(mode, "candidate-") {
 		t.Logf("%s %s P@10 %d/10 R@20 %d/10", q.ID, mode, p, r)
 	}
 }
@@ -84,7 +84,7 @@ func (m metrics) check(t *testing.T) {
 		if (strings.HasPrefix(name, "fusion-") || strings.HasPrefix(name, "candidate-fusion-")) && (p < .70 || r < .90 || s.Worst < .70) {
 			t.Error("research threshold", name)
 		}
-		if (strings.HasPrefix(name, "discussions-") || strings.HasPrefix(name, "candidate-discussion-")) && (p < .60 || r < .80 || s.Worst < .70) {
+		if (strings.HasPrefix(name, "discussions-") || strings.HasPrefix(name, "candidate-discussion-") || strings.HasPrefix(name, "unfiltered-recent-")) && (p < .60 || r < .80 || s.Worst < .70) {
 			t.Error("discussion threshold", name)
 		}
 	}
@@ -159,8 +159,10 @@ func TestIndependentDiscussion(t *testing.T) {
 		}
 		// Stress the discussion scores with two explicit date orders. A
 		// newest-first feed is not a relevance-ordered discussion provider.
+		pool := map[string][]library.Hit{}
 		chronology := map[string][]library.Hit{}
 		for _, m := range editions {
+			pool[m.Source] = append(pool[m.Source], library.HitFor(m, "unfiltered date stress", "", st.Now()))
 			if !strings.HasPrefix(m.ID, "D"+strings.Split(q.ID, "-")[0]+"-") {
 				continue
 			}
@@ -188,6 +190,19 @@ func TestIndependentDiscussion(t *testing.T) {
 			}
 			results.record(t, q, "candidate-discussion-"+order, fused, g.Include)
 		}
+		for _, seq := range pool {
+			slices.SortFunc(seq, func(a, b library.Hit) int {
+				if a.Date == b.Date {
+					return strings.Compare(a.Edition, b.Edition)
+				}
+				return strings.Compare(b.Date, a.Date)
+			})
+		}
+		all := replayCandidates(t, st, q, pool)
+		if len(all) != 120 {
+			t.Fatal("incomplete unfiltered pool")
+		}
+		results.record(t, q, "unfiltered-recent", all, g.Include)
 		local := ranked(t, st, q)
 		routes := map[string][]library.Hit{"local": local}
 		for _, h := range local {
