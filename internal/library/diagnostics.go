@@ -17,7 +17,7 @@ type Activity struct {
 }
 
 func NewActivity(operation string) Activity {
-	if !one(operation, "bind", "disconnect", "testBinding", "sourceLimits", "limits", "withdraw", "grantClient", "revokeClient", "example", "import", "saveQuestion", "localPreview", "run", "locate", "attach", "saveEvidence", "saveRelation", "decide", "adjudicate", "saveClaim", "saveNotice", "importNotices", "simulate", "context", "expand", "subscribe", "pause", "resume", "step", "unsubscribe", "acknowledge", "export", "confirmExport") {
+	if !one(operation, "bind", "disconnect", "testBinding", "clearCache", "sourceLimits", "limits", "withdraw", "grantClient", "revokeClient", "example", "import", "saveQuestion", "localPreview", "run", "locate", "attach", "saveEvidence", "saveRelation", "decide", "adjudicate", "saveClaim", "saveNotice", "importNotices", "simulate", "context", "expand", "subscribe", "pause", "resume", "step", "unsubscribe", "acknowledge", "export", "confirmExport") {
 		operation = "write"
 	}
 	return Activity{ID("req"), operation, time.Now()}

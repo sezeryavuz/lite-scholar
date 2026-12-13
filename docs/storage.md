@@ -58,8 +58,12 @@ saved records. A posture change cannot convert a local library for hosting.
 - The hosted ceiling for eligible disposable metadata is 16 MiB or six hours.
   Diagnostics use at most 10 MiB or 72 hours. Whichever bound arrives first
   applies. A source-specific restriction can disallow a cache altogether.
-  Simulation runs currently retain authorized synthetic observations in the
-  saved library and do not cache provider response bodies.
+  The optional in-memory [metadata cache](sources.md#temporary-metadata)
+  subtracts any existing cache files from its ceiling. It counts serialized
+  fields plus 1,024 bytes per entry for overhead. This is an accounting
+  allowance. Test actual memory separately. A warning or worse stops
+  retention. The application keeps no raw provider response bodies in this
+  cache. Saved observations use their own rights and storage rules.
 - Keep independent encrypted backups on a separately controlled destination.
   Never count those copies as reclaimable disk. Review [recovery](migrations.md)
   before changes to state, rights or software.

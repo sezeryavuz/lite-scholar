@@ -52,7 +52,7 @@ function discoveryPreview(profiles,scenario,plan,local){
     ...(b.confirmed_files?[el('p','Separate file · up to '+b.file_limit+' decoded bytes in '+b.confirmation_seconds+' seconds for the selected edition.')]:[]),
     row(confirm,button('Edit sources',()=>discoveryPicker(profiles,scenario))),shown,
     el('h3','Approved order for this preview'),
-    el('p','Current windows share the ledger. Each estimate assumes this route runs alone. A balance check, outage, competing request or cancellation can reduce it. No provider response cache is used.'),
+    el('p','Current windows share the ledger. Each estimate assumes this route runs alone. A balance check, outage, competing request or cancellation can reduce it. '+(scenario.cache?'Only complete anonymous OpenAlex and Crossref fixture pages are eligible for temporary reuse. Refresh always checks again and may return a gap.':'Metadata reuse is off for this run.')),
     detail('Excluded sources · '+excluded.length,...excluded.map(p=>el('p',p.id+' · '+reason(p)))))
   for(const [i,t] of plan.templates.entries()){
     const w=plan.windows[i]
@@ -142,6 +142,7 @@ async function discoveryPicker(profiles,draft){
   const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
   const outage=field('Simulate an outage',['none',...ids])
   const bilingual=toggle('Review English and Turkish variants',draft?.bilingual??(resume&&question.protocol.bilingual==='true'))
+  const reuse=toggle('Allow temporary reuse of complete OpenAlex and Crossref fixture metadata',draft?.cache)
   const pages=toggle('Follow a second page of results',draft?.two_pages??(resume&&question.protocol.two_pages==='true'))
   const gap=field('Interrupt page two',['none','crossref','hn_search'])
   const cloud=toggle('Confirm one CC0 synthetic Cloud PDF · PMC100.2',draft?.cloud_copy)
@@ -158,7 +159,7 @@ async function discoveryPicker(profiles,draft){
         order.splice(i,1)
         order.unshift(id)
         updateOrder()
-        priorities.querySelector('button')?.focus()
+        priorities.querySelector('button:not(:disabled)')?.focus()
       })
       up.disabled=i===0
       priorities.append(row(up,el('p',suggestion(id))))
@@ -167,7 +168,8 @@ async function discoveryPicker(profiles,draft){
   for(const [,f] of sources)f.input.onchange=updateOrder
   updateOrder()
   const preview=async retry=>{
-    const scenario={sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
+    const scenario={cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
@@ -184,6 +186,6 @@ async function discoveryPicker(profiles,draft){
     detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label)),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
-    detail('Simulation options',bilingual.label,pages.label,gap.label,changed.label,outage.label),buttons)
+    detail('Simulation options',bilingual.label,pages.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
   $('modal').scrollTop=0
 }

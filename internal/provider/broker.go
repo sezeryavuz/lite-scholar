@@ -95,7 +95,7 @@ func wait(ctx context.Context, d time.Duration) error {
 		return nil
 	}
 }
-func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response) {
+func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cachePlan) (out Response) {
 	c := &out.Coverage
 	c.Source = t.Query.Provider
 	c.Request = t.URL()
@@ -104,6 +104,12 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 	c.Fingerprint = library.Digest(t)
 	c.Loss = t.Loss
 	c.Cache = "not cached"
+	if cached.stale {
+		c.Cache = "expired or invalid · new request required"
+	}
+	if cached.validator != "" {
+		c.Cache = "previous page unverified" + cached.age(b.Now())
+	}
 	c.Page = t.Query.Page + 1
 	c.Started = b.Now().UTC().Format(time.RFC3339Nano)
 	defer func() { c.Finished = b.Now().UTC().Format(time.RFC3339Nano); c.Receipts = out.Receipts }()
@@ -183,6 +189,10 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			b.Ledger.Settle(v.ID, policy.Result{Status: "cancelled"})
 			c.Status = "denied"
 			return
+		}
+		conditional := cached.valid(b.Now()) && req.Header.Get("Authorization") == "" && req.Header.Get("Agent") == ""
+		if conditional {
+			req.Header.Set("If-None-Match", cached.validator)
 		}
 		c.Attempts++
 		c.Credits += v.Credits
@@ -272,6 +282,15 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			case res.StatusCode == 304:
 				x.Status = "partial"
 				c.Reason = "not modified · retained snapshot required"
+				if conditional && e == nil && len(data) == 0 && b.Ledger.CachedView(a, cached.bytes) == nil && cached.revalidated(res.Header, now) {
+					out.Page = cached.view
+					x.Status = out.Page.Status
+					c.Observed = len(out.Page.Items)
+					c.Total = out.Page.Total
+					c.Validator = library.Hash([]byte(cached.validator))
+					c.Cache = "revalidated" + cached.age(now)
+					c.Reason = ""
+				}
 			case res.StatusCode >= 500:
 				if pause := nextDelay(res.Header, now); pause.After(x.Pause) {
 					x.Pause = pause
@@ -318,6 +337,18 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			return
 		}
 		c.Status = x.Status
+		if cached.cache != nil && res != nil {
+			if res.StatusCode == 200 && err == nil && req.Header.Get("Authorization") == "" && req.Header.Get("Agent") == "" && (x.Status == "ok" || x.Status == "empty") && b.authorized(ctx, g, t, nil) {
+				if cached.save(out.Page, res.Header, b.Now()) {
+					c.Cache = "stored · age 0s"
+				} else {
+					c.Cache = "not cached"
+				}
+			} else if res.StatusCode == 401 || res.StatusCode == 403 || x.Status == "invalid" || res.StatusCode == 200 || res.StatusCode == 304 && x.Status == "partial" || strings.Contains(strings.ToLower(res.Header.Get("Cache-Control")), "no-store") {
+				cached.forget()
+				c.Cache = "not cached"
+			}
+		}
 		if !retry {
 			return
 		}

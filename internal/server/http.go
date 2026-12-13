@@ -54,6 +54,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	cache      provider.MetadataCache
 	flights    provider.Flights
 	VolumeOK   func() bool
 	generation uint64
@@ -71,7 +72,9 @@ type Server struct {
 }
 
 func New(st *library.Store, l *policy.Ledger, origin string) *Server {
-	return &Server{Store: st, Ledger: l, Origin: origin, Bootstrap: library.ID("login"), signing: []byte(library.ID("key")), sessions: map[string]*Principal{}, clients: make(chan struct{}, 32), uploads: make(chan struct{}, 1)}
+	s := &Server{Store: st, Ledger: l, Origin: origin, Bootstrap: library.ID("login"), signing: []byte(library.ID("key")), sessions: map[string]*Principal{}, clients: make(chan struct{}, 32), uploads: make(chan struct{}, 1)}
+	st.OnWithdrawal = s.cache.Clear
+	return s
 }
 func (s *Server) issue(p Principal) string {
 	tok := library.ID("access")
@@ -94,6 +97,9 @@ func (s *Server) auth(r *http.Request) (*Principal, string) {
 	for k, v := range s.sessions {
 		if !v.Expiry.After(s.Store.Now()) {
 			v.erase()
+			if v.Role == "owner" {
+				s.cache.RemoveOwner(v.Actor)
+			}
 			delete(s.sessions, k)
 		} else {
 			v.bound(s.Store.Now())
@@ -270,6 +276,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.Method == "DELETE" {
 			p.erase()
+			if p.Role == "owner" {
+				s.cache.RemoveOwner(p.Actor)
+			}
 			delete(s.sessions, key)
 			c := s.cookie("")
 			c.MaxAge = -1
@@ -523,6 +532,9 @@ func (s *Server) Maintain() {
 	for k, p := range s.sessions {
 		if !p.Expiry.After(s.Store.Now()) {
 			p.erase()
+			if p.Role == "owner" {
+				s.cache.RemoveOwner(p.Actor)
+			}
 			delete(s.sessions, k)
 		} else {
 			p.bound(s.Store.Now())
@@ -535,5 +547,6 @@ func (s *Server) Maintain() {
 		_, _ = s.Store.Clean(p.Digest)
 	}
 	_ = s.Store.Expire()
+	s.constrainCache()
 	_, _ = s.Store.DB.Exec("delete from receipt where expires<=?", s.Store.Now().Unix())
 }

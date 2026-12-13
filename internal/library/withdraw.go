@@ -63,6 +63,9 @@ func (s *Store) Revoke(id string) error {
 	if e = tx.Commit(); e != nil {
 		return e
 	}
+	if s.OnWithdrawal != nil {
+		s.OnWithdrawal()
+	}
 	return s.retryPurge()
 }
 

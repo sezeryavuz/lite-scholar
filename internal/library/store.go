@@ -132,6 +132,7 @@ func Defaults(host bool) Profile {
 }
 
 type Store struct {
+	OnWithdrawal  func()
 	intake        sync.Mutex
 	space         space
 	DB            *sql.DB

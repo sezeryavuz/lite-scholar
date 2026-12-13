@@ -3,6 +3,7 @@
 package provider
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"net/http"
@@ -188,6 +189,15 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 			}
 		default:
 			code = 503
+		}
+	}
+	if code == 200 && (host == "api.crossref.org" || host == "api.openalex.org") && r.Header.Get("Agent") == "" && r.Header.Get("Authorization") == "" {
+		tag := fmt.Sprintf("\"ls-%x\"", sha256.Sum256([]byte(body)))
+		h.Set("ETag", tag)
+		h.Set("Cache-Control", "public, max-age=3600")
+		if r.Header.Get("If-None-Match") == tag {
+			code = 304
+			body = ""
 		}
 	}
 	return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil

@@ -88,3 +88,30 @@ func (l *Ledger) Share(a Request, sender string, receipts []string) error {
 		return nil
 	})
 }
+
+// CachedView checks processing rights and per-view byte ceilings. There is no
+// provider request to charge. A disabled operation cannot serve cached data.
+func (l *Ledger) CachedView(a Request, bytes int) error {
+	if a.File || a.Probe || !a.Free || a.Run == "" || !a.Max.Valid() || bytes <= 0 {
+		return deny("unavailable view")
+	}
+	return l.change(func(s *state, t time.Time) error {
+		if s.Hosts[a.Host].Blocked || a.Start.After(t) || !t.Before(a.Start.Add(time.Minute)) {
+			return deny("run window")
+		}
+		p := s.Operator.clamp(s.Limits.Clamp(a.Max))
+		r := s.Runs[a.Run]
+		if r.Start != 0 && r.Start != a.Start.UnixMilli() {
+			return deny("run window")
+		}
+		if bytes > min(a.Bytes, p.Bytes-r.Used.Bytes) {
+			return deny("view size")
+		}
+		for _, rule := range []Rule{s.Operator.Routes[a.Route], s.Preferences[a.Route]} {
+			if rule.Disabled || rule.Bytes > 0 && bytes > rule.Bytes {
+				return deny("disallowed view")
+			}
+		}
+		return nil
+	})
+}

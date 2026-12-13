@@ -48,6 +48,10 @@ range and original and superseded hashes. It never prints the login or tokens.
    settings or schedule anything. [Lab roles](screening.md) require a separate
    launch option and explicit grants.
 
+## Optional metadata reuse
+
+Set `scenario.cache` to true in both the preview and confirmation of a simulation to request [temporary reuse](sources.md#temporary-metadata). Omit it for the default. Inspect `sources[].cache`, `http`, `attempts` and `receipts`. An HTTP 304 is still a dispatched attempt. The owner's settings report includes `metadata_cache` counts. To clear disposable entries, send `{}` to `POST /v1/owner/cache`, review the inventory, then send `{"confirm":"<digest>"}` to the same operation. A conflicting inventory returns 409. No file or permanent snapshot is deleted.
+
 ## Changes and receipts
 
 Use one random `Idempotency-Key` for an ordinary write and its retries.

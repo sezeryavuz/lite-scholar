@@ -33,7 +33,8 @@ func (s *Server) settings(p *Principal) M {
 	}
 	usage, spaceErr := s.Store.Space()
 	health, err := s.Store.Operations()
-	return M{"effective_spacing_ms": spacing, "operations": health, "operations_available": err == nil && spaceErr == nil, "pending_requests": len(s.pending), "storage": usage, "lab": s.Lab, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
+	s.cache.Constrain(s.Store.Profile, usage, s.Store.Now())
+	return M{"metadata_cache": s.cache.Report(p.Actor, s.Store.Now()), "effective_spacing_ms": spacing, "operations": health, "operations_available": err == nil && spaceErr == nil, "pending_requests": len(s.pending), "storage": usage, "lab": s.Lab, "binding": binding, "profiles": s.providers(), "profile": s.Store.Profile, "ledger": v, "history_available": e == nil, "persistence": "disabled", "backup": "no independent destination configured"}
 }
 func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
 	if age := s.Store.Now().Sub(p.Auth); (age < 0 || age > 15*time.Minute) && !(r.Method == "DELETE" && r.URL.Path == "/v1/owner/provider-bindings") {
@@ -66,6 +67,23 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			return
 		}
 		send(w, 200, M{"withdrawn": true})
+	case "/v1/owner/cache":
+		var in struct{ Confirm string }
+		if library.Decode(b, &in) != nil {
+			failure(w, library.Invalid)
+			return
+		}
+		s.constrainCache()
+		count, total, digest, err := s.cache.Discard(p.Actor, p.Library, in.Confirm, s.Store.Now())
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		if in.Confirm == "" {
+			send(w, 200, M{"digest": digest, "bytes": total, "entries": count})
+			return
+		}
+		send(w, 200, M{"cleared": count})
 	case "/v1/owner/cleanup":
 		var in struct{ Confirm string }
 		if library.Decode(b, &in) != nil {
@@ -151,6 +169,9 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			failure(w, library.Conflict)
 			return
 		}
+		if x.Disabled {
+			s.cache.RemoveOwner(p.Actor)
+		}
 		p.plan = ""
 		p.preview = ""
 		send(w, 200, s.settings(p))
@@ -205,6 +226,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 					return
 				}
 				s.generation++
+				s.cache.Clear()
 				for _, session := range s.sessions {
 					session.plan = ""
 					session.stopProbes()
@@ -230,4 +252,13 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 	default:
 		fail(w, 403, "disabled")
 	}
+}
+
+func (s *Server) constrainCache() {
+	usage, e := s.Store.Space()
+	if e != nil {
+		s.cache.Clear()
+		usage = library.Footprint{}
+	}
+	s.cache.Constrain(s.Store.Profile, usage, s.Store.Now())
 }

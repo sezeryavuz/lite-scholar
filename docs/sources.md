@@ -76,6 +76,21 @@ printf '%s' '{"routes":{"mit":{"disabled":true},"crossref":{"spacing_ms":2000}}}
 
 Review the entire current and proposed object. A deliberate change requires the identical input with `--confirm` and the displayed digest. Resetting UI preferences leaves the operator ceiling and past consumption intact. See [storage consent](storage.md) for separate cache and diagnostics ceilings. The default response path stores no cache.
 
+## Temporary metadata
+
+Select **Simulate discovery → Simulation options → Allow temporary reuse** for a single run. This opt-in applies to complete first-page anonymous OpenAlex and Crossref search or identifier fixtures. A new search may reuse permitted fields after checking the caller, rights partition, request, policy version, digest, clock, limits and expiry. The coverage line shows the disposition and age. Credentials, notices, files, cursor pages, partial results, schedules and other providers stay outside this path.
+
+A manual refresh, recovery or outage exercise always needs a fresh check. A conditional request spends an attempt. Only a matching valid 304 can reuse a previous page. An unavailable source leaves a gap. Stored snapshots remain available under their own rights. Unsupported directives, missing freshness guarantees, no-store, private responses, ambiguous validators and unrecognized fields disallow reuse.
+
+- The authored response allows one hour. Earlier applicable policy or response expiry wins. General ceilings are seven days for open metadata and one day for bibliographic facts locally, six hours for both on a small host. No hit or revalidation moves the original retention deadline.
+- At capacity the least recently used page goes first. A zero cache allowance disables retention. Settings shows the oldest page age and accounted bytes by source. **Inspect temporary pages** previews an explicit discard. A changed page invalidates that confirmation.
+- Signing out, expiration, source disablement, reset, withdrawal or process exit clears the affected in-memory data. Discard never erases the attempt ledger, receipts or saved evidence. The simulator uses a closed validator format and requires a positive max-age. No generic HTTP cache is available.
+
+```sh
+GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider ./internal/server -run 'Test.*Cache'
+node scripts/browser.cjs --cache
+```
+
 ## Add a source
 
 1. For a feed, add a unique short ID, fixed HTTPS host and path, `feed` operation, allowed fields, date basis, rights class, fallback and review reference. Fill in the review notes. Leave live access off. Use a reserved example domain and an authored RSS or Atom body in a test. The [extension test](../internal/provider/contract_test.go) demonstrates an in-memory registration, a Turkish title, UTC conversion, rejected terms, a shared pool and a stop switch. W3C uses the same engine with a static profile.

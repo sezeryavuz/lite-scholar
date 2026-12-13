@@ -16,6 +16,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	Cache        bool `json:"cache,omitempty"`
 	limits       *policy.Limits
 	arrival      func(library.Coverage, []string)
 	due          time.Time
@@ -39,6 +40,9 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
+	if sc.Cache && (sc.Scheduled || !slices.Contains(sc.Sources, "openalex") && !slices.Contains(sc.Sources, "crossref")) {
+		return nil, library.Invalid
+	}
 	if sc.CloudCopy && (sc.Copy || !slices.Contains(sc.Sources, "pmc_cloud")) || sc.Copy && !slices.Contains(sc.Sources, "pmc") ||
 		sc.ChangedPDF && !sc.CloudCopy || sc.Scheduled && (sc.CloudCopy || sc.Copy) || sc.Resume && sc.Base == "" {
 		return nil, library.Invalid

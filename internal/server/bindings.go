@@ -309,7 +309,13 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 			return errResult(e)
 		}
 	}
-	out, e := sc.OnPage(view.record).WithLimits(status.Limits).Discover(r.Context(), s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))
+	ctx := r.Context()
+	if sc.Cache {
+		s.constrainCache()
+		partition := library.Digest([]any{scope, sc.TwoPages, sc.Bilingual})
+		ctx = s.cache.Attach(ctx, p.Actor, s.Store.Library, partition, sc.Base != "" || len(sc.Offline) > 0 || sc.PageGap != "")
+	}
+	out, e := sc.OnPage(view.record).WithLimits(status.Limits).Discover(ctx, s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))
 	if e != nil {
 		return errResult(e)
 	}

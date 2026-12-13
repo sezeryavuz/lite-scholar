@@ -162,7 +162,7 @@ async function openRun(id){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
-    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,quantity(c.attempts||0,'attempt'),c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
+    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()
@@ -710,7 +710,13 @@ function providerControls(x){
     el('p','Never enter real credentials. This simulator accepts test values only. OpenAlex uses a simulated bearer header. The Crossref polite pool uses a contact header. Values expire after 15 minutes or on sign-out. A privileged operator can read runtime memory.'),el('p','Disconnect erases the local value. Revoke or rotate any exposed key in OpenAlex account settings. For Crossref, stop sending the address and contact the provider about earlier records. A sent request cannot be recalled.'),access.label,secret.label,controls)
   testPanel.ontoggle=()=>{if(!testPanel.open)secret.input.value=''}
   wrap.append(testPanel)
-  wrap.append(el('h3','Source policies'),el('p','All live routes are off. Only authored responses can be enabled here. Provider balances, shared IP capacity and undocumented resets are unknown. No response cache.'),
+  const cached=Object.values(x.metadata_cache||{}).reduce((n,v)=>n+v.entries,0)
+  if(cached)wrap.append(button('Inspect temporary pages',async()=>{
+    const plan=await request('owner/cache',{})
+    panel('Temporary pages',el('h2',quantity(plan.entries,'cached page')),el('p',plan.bytes+' accounted bytes in memory. Discarding these pages preserves saved observations, decisions, evidence and request receipts.'),
+      button('Discard temporary pages',async()=>{await request('owner/cache',{confirm:plan.digest});await providers()}),button('Back to settings',providers))
+  }))
+  wrap.append(el('h3','Source policies'),el('p','All live routes are off. Only authored responses can be enabled here. Provider balances, shared IP capacity and undocumented resets are unknown. Temporary reuse is optional per simulation. No raw response bodies are stored.'),
     el('p','Remaining for tests and scheduled simulations · '+x.ledger.automatic_attempts_left+' attempts · '+x.ledger.automatic_bytes_left+' bytes. Confirmed file slots left · '+x.ledger.remaining.downloads+' · '+x.ledger.file_bytes_left+' bytes.'))
   for(const p of x.profiles.sources){
     const usage=x.ledger.sources?.[p.id]||{}
@@ -719,6 +725,7 @@ function providerControls(x){
     const choice=x.ledger.preferences?.[p.id]||{}
     const info=x.profiles.operations[p.id]
     const notes=info.review_notes
+    const temporary=x.metadata_cache?.[p.id]
     const local=p.id==='notice_csv'
     const available=info.operations.some(o=>o.fixture)
     const policies=info.operations.map(o=>{
@@ -754,8 +761,9 @@ function providerControls(x){
       el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
       el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
       el('p',p.reviewer+' · '+p.review+' to '+p.expires),
+      el('p',temporary?quantity(temporary.entries,'cached page')+' · oldest '+temporary.oldest_seconds+'s · '+temporary.bytes+' accounted bytes in memory':'Not cached'),
       detail('Origin and terms',el('p',notes.area+' · '+notes.language),el('p',notes.grammar),el('p',notes.evidence),el('p',notes.credit),
-        el('p',notes.upstream_allowance+' · reset '+notes.upstream_reset+' · response cache '+notes.cache),
+        el('p',notes.upstream_allowance+' · reset '+notes.upstream_reset+' · default response cache '+notes.cache),
         ...notes.references.map(link=>el('p',link))),
       el('p',(usage.Attempts||0)+' metadata requests · '+(usage.Bytes||0)+' bytes · '+(usage.Credits||0)+' included units · '+(usage.Files||0)+' files. Last host status · '+(host.LastStatus||'unknown')+' · in flight '+Number(Boolean(host.Active))),
       el('p',host.Blocked?'Host paused':host.Pause?'Cooldown boundary '+new Date(host.Pause).toISOString():'No recorded cooldown'),

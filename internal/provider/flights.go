@@ -66,7 +66,14 @@ func (b *Broker) request(ctx context.Context, g Grant, t Template, fail Response
 	if g.Run == "" || g.Start.After(now) || !g.Limits.Valid() || b.Ledger == nil || !b.authorized(ctx, g, t, nil) {
 		return fail
 	}
+	plan := planCache(ctx, g, t, now)
+	if plan.mode == "reuse" && plan.valid(now) && b.Ledger.CachedView(t.Admission(g), plan.bytes) == nil && b.authorized(ctx, g, t, nil) && b.Now().Before(expiry) && plan.valid(b.Now()) {
+		return plan.hit(t, b.Now())
+	}
 	scope, key := b.selectFlight(ctx, g, t)
+	if plan.cache != nil {
+		key.partition = library.Digest([]any{key.partition, plan.key, plan.mode, plan.validator, plan.epoch})
+	}
 	f := scope.flights
 	f.mu.Lock()
 	if f.active == nil {
@@ -107,7 +114,7 @@ func (b *Broker) request(ctx context.Context, g Grant, t Template, fail Response
 		close(one.done)
 		f.mu.Unlock()
 	}()
-	v = b.perform(ctx, g, t)
+	v = b.perform(ctx, g, t, plan)
 	return v
 }
 
