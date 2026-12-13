@@ -204,3 +204,15 @@ release.
 | Failed citations | c28ac1c | passed | Ten record failures and a damaged correction. Removed and restored an authored object while reading. The browser kept unrelated evidence and withheld dependent claims. Denied a limited client |
 | Related regions | c28ac1c | failed | Repeated region, two dependent reads after damage and eight resealed exports with invalid links |
 | Continued table | 3cd1f39 | passed | Three linked cells on physical pages 4–6, 320 px keyboard navigation, both export forms, damage, restoration, eight tamper cases. Original 60 generated PDFs byte-identical |
+| Integrated checks | 7c329d4 | passed | Sixteen local macOS checks. [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49150650738) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49150653673) each passed all four jobs. Linux amd64 busy peaks 52,326,400 and 52,596,736 bytes |
+| Citation selection | 7c329d4 | failed | A bare PMID became a hit after one attempt. Four inconsistent summary batches passed a new identity test |
+| Citation selection | df71f95 | passed | [PMID cases](../internal/provider/pubmed_test.go) covered a one-request resume, changing or reordered selections, separate notice types and a disjoint leap-day split. Ordered bilingual batches at 320 px |
+| National coverage | df71f95 | failed | One language instead of two, dropped facets, conflicting year accepted and missing DOI operation |
+| National coverage | 6b62230 | passed | [Year and language facets](../internal/provider/trdizin_test.go), two searches and one work, interruption after DOI recheck, retained retraction and separate correction. 360 px reader. 564 classified cases across 47 fixture operations |
+| Bibliographic dates | 6b62230 | failed | Five inconsistent records and a false empty response without a count. Index date unsupported |
+| Bibliographic dates | a26e2c8 | passed | [Recovery](../internal/provider/europepmc_test.go) kept 2023 publication separate from 2026 indexing in two windows, timeline and local replay. New version preserved, count-only change kept the edition. 340 px browser |
+| Shared response fields | a26e2c8 | failed | Twelve nested arrays or pointers were shared across callers |
+| Shared response fields | 8e24b1f | passed | [Isolation test](../internal/provider/copy_test.go), three race runs and one debit for 20 simultaneous readers |
+| Transient lookup | 8e24b1f | failed | A location became a durable hit. Two incomplete responses were accepted |
+| Transient lookup | d86f2af | passed | [Twelve concurrent confirmations](../internal/server/locations_test.go) returned one temporary review. No copies in receipts, files or exports. Four 320 px checks after correcting delayed dialog cleanup. Disabling blocked the next request. Replay cost zero attempts |
+| Operational access | d86f2af | blocked | [Offline examples](sources.md) establish no provider permission, real contact safety, eligibility, absolute coverage or ongoing availability |
