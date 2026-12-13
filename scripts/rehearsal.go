@@ -30,10 +30,12 @@ type M = map[string]any
 
 var cmd *exec.Cmd
 var csrf, cookie string
+var logCapture bytes.Buffer
+var canaries [][]byte
 var count, egress int
 var inbound int
 var executable string
-var client = &http.Client{Transport: &http.Transport{Proxy: nil, DisableCompression: true}, Timeout: 80 * time.Second}
+var client = &http.Client{Transport: &http.Transport{Proxy: nil, DisableCompression: true}, Timeout: 80 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func must(e error) {
 	if e != nil {
@@ -77,6 +79,8 @@ func call(path string, data any, want int) []byte {
 	}
 	body, e := io.ReadAll(res.Body)
 	must(e)
+	checkPrivate(body)
+	checkPrivate(library.JSON(res.Header))
 	count++
 	inbound += len(b)
 	egress += len(body)
@@ -87,7 +91,9 @@ func start() {
 	bootstrap := library.ID("one-time")
 	cmd = exec.Command(executable, "serve", "--hosted", "--data", "/data", "--origin", site, "--volume-id", "fixture-volume-1")
 	cmd.Stdin = strings.NewReader(bootstrap)
-	cmd.Stderr = os.Stderr
+	logCapture.Reset()
+	cmd.Stdout, cmd.Stderr = &logCapture, &logCapture
+	canaries = append(canaries, []byte(bootstrap))
 	must(cmd.Start())
 	until := time.Now().Add(10 * time.Second)
 	for {
@@ -107,6 +113,61 @@ func start() {
 	}
 	call("/v1/runs/s1/hits", nil, 401)
 	csrf = obj(call("/v1/session", bootstrap, 200))["csrf"].(string)
+}
+func checkPrivate(b []byte) {
+	for _, marker := range canaries {
+		if bytes.Contains(b, marker) {
+			panic("unexpected private value")
+		}
+	}
+}
+func finishService() error {
+	e := cmd.Wait()
+	checkPrivate(logCapture.Bytes())
+	return e
+}
+func checkFiles() {
+	must(filepath.Walk("/data", func(path string, f os.FileInfo, e error) error {
+		if e != nil {
+			return e
+		}
+		checkPrivate([]byte(path))
+		if f.IsDir() {
+			return nil
+		}
+		if !f.Mode().IsRegular() || f.Size() > 32*library.MiB {
+			panic("unexpected rehearsal object")
+		}
+		b, e := os.ReadFile(path)
+		if e == nil {
+			checkPrivate(b)
+		}
+		return e
+	}))
+}
+func ephemeral() string {
+	show := "/v1/owner/providers"
+	bind := "/v1/owner/provider-bindings"
+	before := obj(call(show, nil, 200))["ledger"].(M)["used"]
+	handle := ""
+	for _, source := range []string{"openalex", "crossref_polite"} {
+		value := "fixture-" + library.ID("private")
+		canaries = append(canaries, []byte(value))
+		if source == "crossref_polite" {
+			value += "@example.invalid"
+		}
+		add := obj(call(bind, M{"provider": source, "value": value, "handle": handle, "operation": library.ID("op")}, 200))
+		if add["configured"] != true {
+			panic("binding failed")
+		}
+		handle = add["handle"].(string)
+		call("/v1/owner/provider-test", M{"provider": source, "handle": handle, "operation": library.ID("op")}, 200)
+	}
+	after := obj(call(show, nil, 200))["ledger"].(M)["used"]
+	if library.Digest(before) != library.Digest(after) {
+		panic("unexpected request during preview")
+	}
+	return handle
 }
 func sample(pid int) float64 {
 	data, _ := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
@@ -411,7 +472,7 @@ func main() {
 	defer func() {
 		if cmd.ProcessState == nil {
 			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+			_ = finishService()
 		}
 	}()
 	fmt.Printf("startup to authenticated response %s\n", time.Since(setup))
@@ -492,14 +553,14 @@ func main() {
 		cut = time.Now()
 		client.CloseIdleConnections()
 		must(cmd.Process.Signal(syscall.SIGTERM))
-		must(cmd.Wait())
+		must(finishService())
 	})
 	fmt.Printf("client calls %d request body bytes %d response body bytes %d\n", count, inbound, egress)
 	for _, abrupt := range []bool{false, true} {
 		if abrupt {
 			cut = time.Now()
 			must(cmd.Process.Kill())
-			if cmd.Wait() == nil {
+			if finishService() == nil {
 				panic("expected interruption")
 			}
 		}
@@ -509,6 +570,10 @@ func main() {
 			panic("restart drift")
 		}
 		fmt.Printf("replacement abrupt=%t downtime since restart request %s to verified digest %s\n", abrupt, time.Since(cut), retry)
+	}
+	handle := ephemeral()
+	if library.Hash(call(id, nil, 200)) != digest {
+		panic("binding affected export")
 	}
 	// The marker is exclusively owned by this newly created disposable
 	// mount. Simulate losing it while the library remains open.
@@ -520,12 +585,19 @@ func main() {
 	must(os.WriteFile("/data/.volume-id", marker, 0600))
 	call("/readyz", nil, 503)
 	must(cmd.Process.Signal(syscall.SIGTERM))
-	must(cmd.Wait())
+	must(finishService())
 	start()
 	if library.Hash(call(id, nil, 200)) != digest {
 		panic("volume recovery drift")
 	}
+	end := obj(call("/v1/owner/providers", nil, 200))
+	if end["binding"].(M)["configured"] != false || end["persistence"] != "disabled" {
+		panic("unexpected restored binding")
+	}
+	call("/v1/owner/provider-test", M{"provider": "crossref_polite", "handle": handle, "operation": library.ID("op")}, 403)
 	fmt.Println("runtime mount change blocked readiness and data access, restart verified the original export")
 	must(cmd.Process.Signal(syscall.SIGTERM))
-	must(cmd.Wait())
+	must(finishService())
+	checkFiles()
+	fmt.Println("session-only rotation and two previews used zero attempts, prior handle denied, output and volume checked")
 }
