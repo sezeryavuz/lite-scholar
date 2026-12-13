@@ -7,6 +7,7 @@
 !helpers/
 !helpers/pdf/
 !helpers/pdf/main.c
+!helpers/pdf/isolation.h
 !helpers/pdf/build.sh
 !cmd/
 !cmd/lite-scholar/

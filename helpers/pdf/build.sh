@@ -30,4 +30,5 @@ cp "$tmp"/lib/libpdfium.* "$out/"
 rpath='$ORIGIN'
 if [ "$(uname)" = Darwin ]; then rpath=@loader_path; fi
 cc -O2 -Wall -Wextra -Werror -Wno-deprecated-declarations -fstack-protector-strong -I"$tmp/include" helpers/pdf/main.c -L"$out" -lpdfium -Wl,-rpath,"$rpath" -lm -o "$out/lite-pdf"
-"$out/lite-pdf" check </dev/null
+probe=$("$out/lite-pdf" check </dev/null 2>&1)
+printf '%s\n' "$probe"

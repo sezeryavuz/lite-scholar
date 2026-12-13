@@ -35,6 +35,9 @@ func run() error {
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
 	}
+	if cmd == "ocr" {
+		return ocr(os.Args[2:])
+	}
 	if cmd == "convert" {
 		return convert(os.Args[2:])
 	}

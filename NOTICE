@@ -32,3 +32,11 @@ https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8206
 Retain PDFIUM-LICENSE and the entire licenses directory produced by the build
 next to the library, including PDFium, font, codec, Unicode and utility notices.
 The source tree contains the wrapper only.
+
+The optional local transcription build uses independently supplied Tesseract
+5.5.5 and tessdata_fast (Apache-2.0), and Leptonica 1.85.0 (BSD-2-Clause).
+No engine, language file or font is included in the source tree.
+https://github.com/tesseract-ocr/tesseract/blob/5.5.5/LICENSE
+https://github.com/tesseract-ocr/tessdata_fast/blob/87416418657359cb625c412a48b6e1d6d41c29bd/LICENSE
+https://github.com/DanBloomberg/leptonica/blob/1.85.0/leptonica-license.txt
+Keep their notices and review native codec dependencies before redistribution.
