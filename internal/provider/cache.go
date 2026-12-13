@@ -259,7 +259,7 @@ func (p cachePlan) save(page Page, h http.Header, now time.Time) bool {
 	}
 	p.forget()
 	end := freshUntil(h, now)
-	if !now.Before(end) || page.Status != "ok" && page.Status != "empty" || len(page.Text) > 0 || page.Next != "" || page.Warning != "" {
+	if !now.Before(end) || page.Status != "ok" && page.Status != "empty" || len(page.Text) > 0 || page.Next != "" || page.Warning != "" || page.Locations != nil || page.Omitted != 0 || page.Expires != "" || page.Translation != "" {
 		return false
 	}
 	src, ok := Lookup(p.provider)
@@ -279,8 +279,13 @@ func (p cachePlan) save(page Page, h http.Header, now time.Time) bool {
 	for _, r := range page.Items {
 		x := Record{ID: r.ID, Title: r.Title, Type: r.Type, DOI: r.DOI, Date: r.Date, Updated: r.Updated, Language: r.Language, Version: r.Version, Link: r.Link, Status: r.Status}
 		if p.provider == "openalex" {
+			x.Work = cachedWork(r.Work)
 			x.References = r.References
 			x.Related = r.Related
+		} else if p.provider == "crossref" {
+			x.Crossref = cachedDeposit(r.Crossref)
+			x.References = r.References
+			x.OtherTitles = r.OtherTitles
 		}
 		if library.Digest(r) != library.Digest(x) {
 			return false
@@ -380,4 +385,55 @@ func (c *MetadataCache) Discard(owner, libraryID, confirm string, now time.Time)
 		}
 	}
 	return len(items), total, digest, nil
+}
+
+// Copy each approved bibliographic field explicitly. A future field must
+// not silently enter the cache, even when added inside a nested object.
+func cachedDeposit(d *DOIDeposit) *DOIDeposit {
+	if d == nil {
+		return nil
+	}
+	out := &DOIDeposit{
+		Publication: d.Publication, Online: d.Online, Print: d.Print, Issued: d.Issued, Posted: d.Posted,
+		Created: d.Created, Deposited: d.Deposited, DatePath: d.DatePath, Authors: d.Authors,
+		Funders: d.Funders, ReferenceDOIs: d.ReferenceDOIs, MissingReferences: d.MissingReferences,
+		Journal: d.Journal, Publisher: d.Publisher, Kind: d.Kind, OmittedLinks: d.OmittedLinks,
+	}
+	for _, pair := range []struct {
+		source []DOIResource
+		dst    *[]DOIResource
+	}{{d.Licenses, &out.Licenses}, {d.Links, &out.Links}} {
+		for _, link := range pair.source {
+			if !library.SafeLink(link.URL) {
+				return nil
+			}
+			*pair.dst = append(*pair.dst, DOIResource{URL: link.URL, Format: link.Format, Version: link.Version, Purpose: link.Purpose, Start: link.Start})
+		}
+	}
+	// Updated deposits are rechecked explicitly. Exclude notices here.
+	return out
+}
+
+func cachedLocation(v *WorkLocation) *WorkLocation {
+	if v == nil || v.PDF != "" && !library.SafeLink(v.PDF) || v.Landing != "" && !library.SafeLink(v.Landing) {
+		return nil
+	}
+	return &WorkLocation{ID: v.ID, DOI: v.DOI, Source: v.Source, Version: v.Version, License: v.License, Open: v.Open, Landing: v.Landing, PDF: v.PDF}
+}
+
+func cachedWork(w *OpenWork) *OpenWork {
+	if w == nil || w.Retracted == "true" || w.Pulled == "true" {
+		return nil
+	}
+	x := &OpenWork{RawID: w.RawID, RawDate: w.RawDate, Precision: w.Precision, Year: w.Year, Kind: w.Kind, PMID: w.PMID, PMCID: w.PMCID,
+		PDF: w.PDF, TEI: w.TEI, Searchable: w.Searchable, Retracted: w.Retracted, Pulled: w.Pulled, AbstractIndex: w.AbstractIndex,
+		Primary: cachedLocation(w.Primary), Best: cachedLocation(w.Best), LocationCount: w.LocationCount, Authors: w.Authors}
+	for _, loc := range w.Locations {
+		safe := cachedLocation(&loc)
+		if safe == nil {
+			return nil
+		}
+		x.Locations = append(x.Locations, *safe)
+	}
+	return x
 }

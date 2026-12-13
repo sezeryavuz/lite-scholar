@@ -319,7 +319,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		return nil
 	}
 	if q.Op == "notices" {
-		return x.applyNotices(reply.Page.Items)
+		return x.checkNotices(t, reply.Page.Items)
 	}
 	if q.Op == "pdf" && len(reply.Original) > 0 {
 		d, e := document.Read(context.Background(), document.Binary(), reply.Original, 0)
@@ -415,8 +415,8 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		}
 		// Notice state is separate from the identity of a bibliographic
 		// observation. Do not mint a fresh edition for a status-only update.
-		if id == "crossref" {
-			meta.Note = "Authored response · "
+		if id == "crossref" || id == "crossref_polite" || id == "openalex" {
+			meta.Note = "Synthetic bibliographic record · inspect the source edition"
 		} else if id != "pubmed" && id != "trdizin" && id != "openml" {
 			meta.Status = noticeAction(item.Status)
 		}
@@ -462,11 +462,16 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	if e != nil {
 		return e
 	}
+	if id == "crossref" || id == "crossref_polite" {
+		if err := x.checkNotices(t, items); err != nil {
+			return err
+		}
+	}
 	for i, m := range saved {
 		item, rank := items[i], ranks[i]
-		if id == "crossref" || id == "pubmed" || id == "trdizin" || id == "openml" {
+		if id == "openalex" || id == "pubmed" || id == "trdizin" || id == "openml" {
 			if action := noticeAction(item.Status); action != "" && action != m.Status {
-				reporter, note := "Crossref simulation", strings.Join(item.References, ", ")
+				reporter, note := "OpenAlex simulation", "Work "+item.ID+" · status flag, review the affected edition"
 				if id == "pubmed" {
 					reporter, note = "PubMed simulation", "PMID "+item.ID+" · Retracted Publication"
 				}
@@ -522,29 +527,6 @@ func noticeAction(status string) string {
 		return "concern"
 	}
 	return ""
-}
-
-func (x *simulationState) applyNotices(records []Record) error {
-	for _, m := range records {
-		action := noticeAction(m.Status)
-		if action == "" {
-			continue
-		}
-		matches, e := x.store.Search(library.Question{Query: "crossref:" + m.ID, Mode: "identifier"}, 100)
-		if e != nil {
-			return e
-		}
-		for _, h := range matches {
-			if h.Status == action {
-				continue
-			}
-			_, e = x.store.Record(library.Event{Edition: h.Edition, Kind: "notice", Action: action, Reviewer: "fixture", Reporter: "Crossref simulation", Note: strings.Join(m.References, ", ")})
-			if e != nil {
-				return e
-			}
-		}
-	}
-	return nil
 }
 
 func observation(t Template, m library.Edition, item Record, i int, now time.Time) library.Observation {

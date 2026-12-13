@@ -21,9 +21,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite", "openaire", "stack":
 		return id + "/4"
-	case "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "openalex", "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "hn_search", "hn_official":
+	case "crossref", "crossref_polite", "pmc", "pmc_id", "opencitations", "hn_search", "hn_official":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -169,7 +169,6 @@ func Translate(q Query) (Template, error) {
 	}
 	v := t.Parameters
 	put := v.Set
-	page := strconv.Itoa(q.Page + 1)
 	id := q.ID
 	if q.From != "" || q.To != "" {
 		if _, e := time.Parse(time.DateOnly, q.From); e != nil {
@@ -181,55 +180,9 @@ func Translate(q Query) (Template, error) {
 		t.Loss = "apply exact date interval locally"
 	}
 	switch p.ID {
-	case "openalex":
-		switch q.Op {
-		case "search":
-			put("search", q.Terms)
-			put("per_page", "50")
-			put("page", page)
-			if q.From != "" {
-				put("filter", "from_publication_date:"+q.From+",to_publication_date:"+q.To)
-				t.Loss = ""
-			}
-		case "incoming":
-			if !work.MatchString(id) {
-				return t, library.Invalid
-			}
-			put("filter", "cites:"+id)
-			put("per_page", "10")
-			put("page", page)
-		default:
-			if work.MatchString(id) {
-				t.Path += "/" + id
-			} else if doi := library.DOI(id); doi != "" {
-				t.Path += "/https://doi.org/" + doi
-			} else {
-				return t, library.Invalid
-			}
-		}
-	case "crossref", "crossref_polite":
-		if q.Op == "search" {
-			put("query.bibliographic", q.Terms)
-			put("rows", "50")
-			t.Loss = "bibliographic approximation · review Boolean and field loss"
-			if q.From != "" {
-				if q.Clock == "index" {
-					put("filter", "from-index-date:"+q.From+",until-index-date:"+q.To)
-				} else {
-					put("filter", "from-pub-date:"+q.From+",until-pub-date:"+q.To)
-				}
-			}
-			if q.Cursor != "" {
-				put("cursor", q.Cursor)
-			} else {
-				put("cursor", "*")
-			}
-		} else {
-			doi := library.DOI(id)
-			if doi == "" {
-				return t, library.Invalid
-			}
-			t.Path += "/" + doi
+	case "openalex", "crossref", "crossref_polite":
+		if e := worksRequest(&t); e != nil {
+			return t, e
 		}
 	case "pmc_id":
 		if doi := library.DOI(id); doi != "" {

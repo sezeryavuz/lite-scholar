@@ -8,12 +8,13 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
 type Record struct {
+	Crossref                                                                                        *DOIDeposit       `json:"doi_deposit,omitempty"`
+	Work                                                                                            *OpenWork         `json:"work,omitempty"`
 	HN                                                                                              *HNIdentity       `json:"hn,omitempty"`
 	Repository                                                                                      *RepositoryRecord `json:"repository,omitempty"`
 	Feed                                                                                            *FeedEntry        `json:"feed,omitempty"`
@@ -63,17 +64,6 @@ func first(v any) any {
 	}
 	return nil
 }
-func dateParts(v any) string {
-	var a []string
-	for i, n := range arr(first(dict(v)["date-parts"])) {
-		s := str(n)
-		if i > 0 && len(s) == 1 {
-			s = "0" + s
-		}
-		a = append(a, s)
-	}
-	return strings.Join(a, "-")
-}
 func Parse(t Template, b []byte) (Page, error) {
 	if len(b) == 0 || len(b) > t.MaxBytes {
 		return Page{}, library.Invalid
@@ -110,6 +100,9 @@ func Parse(t Template, b []byte) (Page, error) {
 			r.Link = ""
 		}
 		when := r.Date
+		if r.Work != nil && r.Work.RawDate != "" {
+			when = r.Work.RawDate
+		}
 		if t.Query.Clock == "index" || t.Query.Clock == "updated" || t.Query.Clock == "datestamp" {
 			when = r.Updated
 		}
@@ -163,37 +156,14 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	bad := library.Invalid
 	switch q.Provider {
 	case "openalex":
-		if q.Op == "search" || q.Op == "incoming" {
-			items = m["results"]
-			if n, e := strconv.Atoi(str(dict(m["meta"])["count"])); e != nil {
-				return p, bad
-			} else {
-				p.Total = &n
-				if n > pageSize(q)*(q.Page+1) {
-					p.Next = strconv.Itoa(q.Page + 1)
-				}
-			}
-		} else {
-			items = []any{m}
+		var e error
+		if items, e = openalexPage(&p, q, m); e != nil {
+			return p, e
 		}
 	case "crossref", "crossref_polite":
-		if m["status"] != "ok" {
-			return p, bad
-		}
-		msg := dict(m["message"])
-		if q.Op == "search" {
-			items = msg["items"]
-			p.Next = str(msg["next-cursor"])
-			if n, e := strconv.Atoi(str(msg["total-results"])); e != nil {
-				return p, bad
-			} else {
-				p.Total = &n
-				if len(arr(items)) < 50 && n <= 50*(q.Page+1) {
-					p.Next = ""
-				}
-			}
-		} else {
-			items = []any{msg}
+		var e error
+		if items, e = crossrefPage(&p, q, m); e != nil {
+			return p, e
 		}
 	case "hn_search":
 		if e := hnSearchPage(&p, q, m); e != nil {
@@ -286,36 +256,17 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		r := Record{ID: str(a["id"]), Title: str(a["title"]), Type: "article", Language: str(a["language"]), DOI: str(a["doi"]), Link: str(a["url"])}
 		switch q.Provider {
 		case "openalex":
-			r.ID = strings.TrimPrefix(r.ID, "https://openalex.org/")
-			if !work.MatchString(r.ID) {
-				return p, bad
+			var e error
+			if r, e = openalexRecord(q, a); e != nil {
+				return p, e
 			}
-			r.Title = str(a["display_name"])
-			r.Date = str(a["publication_date"])
-			var err error
-			if r.References, err = checkWorkIDs(a["referenced_works"]); err != nil {
-				return p, err
+			if r.Work.LocationCount > len(r.Work.Locations) {
+				p.Status, p.Warning = "partial", "reported locations exceed selected copies"
 			}
-			if r.Related, err = checkWorkIDs(a["related_works"]); err != nil {
-				return p, err
-			}
-			loc := dict(a["primary_location"])
-			r.Version = str(loc["version"])
-			r.License = str(loc["license"])
-			r.Link = str(loc["landing_page_url"])
 		case "crossref", "crossref_polite":
-			r.DOI = str(a["DOI"])
-			r.ID = library.DOI(r.DOI)
-			r.Title = str(first(a["title"]))
-			r.Date = dateParts(a["published"])
-			r.Updated = str(dict(a["indexed"])["date-time"])
-			r.Link = str(a["URL"])
-			for _, k := range []string{"updated-by", "update-to"} {
-				for _, u := range arr(a[k]) {
-					rel := dict(u)
-					r.References = append(r.References, k+":"+str(rel["DOI"]))
-					r.Status = str(rel["type"])
-				}
+			var e error
+			if r, e = crossrefRecord(q, a); e != nil {
+				return p, e
 			}
 		case "hn_search":
 			var e error

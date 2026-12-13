@@ -113,12 +113,17 @@ func checkWorkIDs(v any) ([]string, error) {
 	if a == nil {
 		return nil, library.Invalid
 	}
+	if len(a) > 10000 {
+		return nil, library.Invalid
+	}
+	seen := map[string]bool{}
 	out := make([]string, 0, len(a))
 	for _, item := range a {
 		id := strings.TrimPrefix(str(item), "https://openalex.org/")
-		if !work.MatchString(id) {
+		if !work.MatchString(id) || seen[id] {
 			return nil, library.Invalid
 		}
+		seen[id] = true
 		out = append(out, id)
 	}
 	return out, nil
@@ -134,7 +139,7 @@ func validateIdentity(q Query, r Record) error {
 			}
 		case "search":
 		default:
-			if work.MatchString(q.ID) && q.ID != r.ID || library.DOI(q.ID) != "" && library.DOI(q.ID) != library.DOI(r.DOI) {
+			if work.MatchString(q.ID) && q.ID != r.ID || library.DOI(q.ID) != "" && library.DOI(q.ID) != library.DOI(r.DOI) && !r.Work.hasDOI(library.DOI(q.ID)) {
 				return library.Conflict
 			}
 		}

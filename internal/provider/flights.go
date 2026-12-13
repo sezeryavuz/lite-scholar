@@ -170,6 +170,8 @@ func (r Response) clone() Response {
 		if x.Dataset != nil {
 			x.Dataset.Tags = slices.Clone(x.Dataset.Tags)
 		}
+		x.Work = x.Work.clone()
+		x.Crossref = x.Crossref.clone()
 		x.HN = copyValue(x.HN)
 		x.Feed = copyValue(x.Feed)
 		x.Repository = copyValue(x.Repository)

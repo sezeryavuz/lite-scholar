@@ -63,7 +63,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "api.crossref.org":
 			notice := ""
 			if f.Refresh {
-				notice = `,"updated-by":[{"type":"correction","DOI":"10.0000/notice"}]`
+				notice = `,"updated-by":[{"type":"correction","DOI":"10.0000/notice","updated":{"date-parts":[[2026,12,10]]},"source":"publisher"}]`
 			}
 			item := `{"DOI":"10.0000/plot-a","title":["Shade and canopy temperature in plot A"],"published":{"date-parts":[[2025,12,9]]},"language":"en","URL":"https://example.org/article/a"` + notice + `}`
 			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "from-index-date:") {
