@@ -105,3 +105,25 @@ Only review access outside a snapshot projection can read the full stream.
 `POST /v1/alerts/{id}/ack` records acknowledgment. Changes on the same
 family can contain several mentions. Inspect their source snapshot before
 counting studies. Withdrawal can remove those details afterwards.
+
+## Run a complete study from an empty directory
+
+After building the application and helper, run `python3 -B scripts/study.py`.
+Use `--out` followed by a **new** directory to retain the fictional library,
+`results.png` and two evidence bundles. The command talks only to a
+disposable loopback server. It previews the authored English and Turkish
+strategy, checks the one versioned file requested, keeps the contrary report
+and confirms the matching edition in a test assertion. It inspects physical
+page 4, printed page 3. The automated record is labeled as a simulation and
+carries no scientific endorsement.
+
+The first run includes both HN routes, a dataset and dated NASA, MIT and TRT
+entries. The refresh intentionally loses the OpenAlex route and records a
+Crossref correction. Immediately repeating a feed check would violate its
+minimum interval. The missing checks stay visible and the earlier snapshot
+is still available. No matching file is downloaded twice.
+
+The script reopens the same installation and byte-compares each export
+three times without increasing provider counters. New investigations have
+new random IDs and timestamps, so compare a replay to its own approved
+digest. Use the fixed example in `scripts/smoke.sh` to compare installations.
