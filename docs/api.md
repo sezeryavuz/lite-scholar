@@ -573,3 +573,30 @@ time. `assertions.date.raw` records Unix seconds, while `fields.date` is UTC.
 Index position and official lookup have different meanings. A lookup has no
 rank. Missing index matches can reflect scope, lag or ranking. No comparison
 establishes completeness, post wording or support for a finding.
+
+## Compare scholarly lookup modes
+
+Set `scenario.academic` in `POST /v1/simulations`. Inspect the ordered
+request preview, including losses, then confirm the same body and digest
+with a new idempotency key. Only the authored values below are available.
+No typed DOI, private question or arbitrary location goes to a provider.
+
+| Value | Select | Look for |
+|---|---|---|
+| omitted | OpenAlex or Crossref | Topic words and publication window |
+| `fields` | Either or both | `search.title_and_abstract` versus `query.title` |
+| `doi` | Either or both | Journal record `10.0000/plot-a`, one lookup per registry |
+| `location` | OpenAlex, clear Crossref | `10.0000/preprint-a` matched within work W100 |
+| `notice` | Crossref, clear OpenAlex | Correction `10.0000/notice` points to `10.0000/plot-a` |
+
+For example, start with `{"scenario":{"sources":["crossref"],"academic":"doi"}}`.
+The single result starts with a dated negative check. On refresh add
+`base` inside `scenario` and keep `academic` unchanged. The correction has
+a separate DOI and event date. Compare the saved hit to the current
+edition. The earlier run stays byte-for-byte stable.
+
+Look in the saved observations for `requested_doi`, `doi`, `doi_match` and
+`notices`. A field assertion names the source path and transformation.
+Individual notices and secondary locations require manual review and
+cannot use temporary pages. A new field choice needs a fresh run. A retry
+is restricted to the failed part of the original strategy.

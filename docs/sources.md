@@ -698,3 +698,44 @@ age can accompany a failed official refresh. A deleted or absent item cannot
 be restored from index text. The [browser exercise](../scripts/hn.cjs) checks
 pointer separation, navigation and a fresh sample preview at 320 px. See
 [the API example](api.md#inspect-a-hacker-news-story-and-its-replies).
+
+## From a work to an edition
+
+Choose **Simulate discovery** and keep only OpenAlex. Under **Academic
+lookup** select the secondary DOI. Check the request preview before
+running. In the result, expand **OpenAlex work and locations**. The
+requested identifier matches a submitted copy at Orchard archive.
+Field Notes lists a different DOI for the published article. Only the
+archive copy reports `cc-by`. Neither flag grants file access. Cached
+content flags, PDF addresses and an indexed abstract are discovery clues.
+The demo keeps bibliographic facts and omits the abstract and paper.
+
+Next choose Crossref alone with **Journal DOI**. Expand **Crossref deposit
+and notices**. Compare the publication day, the registration timestamp and
+the later print month. A cached lookup keeps the time of the last actual
+check. A title match and an identifier lookup serve different purposes.
+Only ranked search observations contribute rank votes.
+
+With the same library, start a new question using **Crossref notice DOI**.
+The publisher's correction points to the journal deposit. The correction
+itself stays unchecked. A new library without that deposit shows a gap.
+A successful check can attach a notice only to one accessible registry
+record with the same source, native identifier and normalized DOI. Several
+versions, unknown update types and conflicting dates require review. A
+notice cannot alter another registry, uploaded PDF or an existing citation.
+For a retracted work, a later explicit reinstatement needs a full date after
+the adverse report. A negative result cannot reverse a retraction.
+
+Check the [work fields](https://help.openalex.org/data/works/attributes/)
+and [location fields](https://help.openalex.org/data/locations/) separately.
+The [Crossref response format](https://github.com/CrossRef/rest-api-doc/blob/master/api_format.md)
+distinguishes `updated-by` on the article from `update-to` on the notice.
+Keep the [update source](https://www.crossref.org/documentation/retrieve-metadata/retraction-watch/)
+and both identifiers. Treat a missing relation as limited coverage. The
+examples, publishers and test identifiers here are fictional. No live
+access, coverage or rights assessment follows from this exercise.
+
+```sh
+GOPROXY=off go test -tags=sqlite_fts5,sqlite_omit_load_extension -count=1 -run '^Test(Academic|Crossref|DOI|OpenWork|Deposit)' ./internal/provider ./internal/library
+node scripts/browser.cjs --academic
+```
