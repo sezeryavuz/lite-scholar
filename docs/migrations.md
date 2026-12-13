@@ -121,3 +121,18 @@ independent record only with fresh permission. Opening a library leaves
 historical titles and reviewer names unchanged. Pair old software only
 with its corresponding backup. Earlier readers cannot distinguish a manual
 file selection from a ranked retrieval in newer snapshots.
+
+## Findings from earlier development builds
+
+An earlier browser could open a different saved passage from the same edition.
+The stored citation ID is unchanged. Open **Findings** again and check the
+exact range and digest before copying a result. A source link can have more
+than one valid quotation.
+
+Some earlier clients could save a finding with no run, no edition for a body
+citation, a blank reason, or an incorrect source label. The current reader
+keeps that history and marks an invalid binding for review. An incomplete
+claim has no verified passage links on its card. Check the original snapshot
+and revise the finding under its own reviewer. If no run was recorded, enter
+a new, independent finding in the intended snapshot. A missing run cannot be
+reconstructed from matching words alone. No upgrade rewrites these events.

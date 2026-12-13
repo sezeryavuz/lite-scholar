@@ -72,7 +72,7 @@ var operations = []operation{
 	{"POST", "/relations", "saveRelation", "review:write", "Event", "revision", "201", "Append a typed relationship with rationale."},
 	{"POST", "/decisions", "decide", "review:write or screen:write", "Event", "revision", "201", "Append a reasoned decision. A lab reviewer must send If-Match."},
 	{"POST", "/adjudications", "adjudicate", "adjudicate:write", "Event", "revision", "201", "Resolve two blinded decisions using their IDs and If-Match."},
-	{"POST", "/claims", "saveClaim", "review:write", "Event", "revision", "201", "Save interpretation and evidence links. Preserve unsupported findings."},
+	{"POST", "/claims", "saveClaim", "review:write", "Event", "revision", "201", "Append a statement and rationale for one run. Match each cited passage to the same run and edition. Keep unresolved and unsupported entries visible."},
 	{"POST", "/notices", "saveNotice", "review:write", "Event", "revision", "201", "Record a dated edition warning."},
 	{"POST", "/announcements", "saveAnnouncement", "owner", "linkRequest", "digest", "200 201", "Preview or save an owner-authored local announcement and permitted permalink. Requires local opt-in."},
 	{"POST", "/notice-imports", "importNotices", "owner", "notices", "noticeResult", "200", "Preview and confirm a local notice CSV."},

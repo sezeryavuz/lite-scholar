@@ -1479,6 +1479,7 @@ async function findings(){
     const v=f.claim,h=hits.find(x=>x.edition===v.edition)
     const article=el('section',undefined,'finding')
     article.append(el('small',(v.form||'interpretation')+' · '+v.stance),el('h3',v.claim),el('p',v.reason))
+    if(f.binding_issue)article.append(el('p','Finding needs review. '+f.binding_issue,'warning'))
     if(h){
       const meta=el('dl')
       for(const [key,value] of [['Topic match',h.why],['Source',h.source+' · '+h.lane],['Date',h.date||'undated'],['Review',[f.method,f.warning].join(' · ')],['Popularity','No count recorded']])meta.append(el('dt',key),el('dd',value))

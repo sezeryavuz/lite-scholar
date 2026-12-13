@@ -313,13 +313,7 @@ func (s *Store) Record(v Event) (Event, error) {
 			return v, Conflict
 		}
 	case "claim":
-		if !one(v.Form, "", "paraphrase", "interpretation") || v.Form == "paraphrase" && len(v.Evidence) == 0 {
-			return v, Invalid
-		}
-		if v.Claim == "" || v.Reason == "" || !one(v.Stance, "supports", "challenges", "mixed", "unresolved", "unsupported", "abstract only", "discussion") {
-			return v, Invalid
-		}
-		if one(v.Stance, "supports", "challenges", "mixed") && (len(v.Evidence) == 0 || v.Edition == "" || m.Lane() != "research" && m.Lane() != "data") {
+		if !claimContext(v, m) {
 			return v, Invalid
 		}
 		seen := map[string]bool{}
@@ -329,7 +323,7 @@ func (s *Store) Record(v Event) (Event, error) {
 			}
 			seen[ref] = true
 			ev, er := s.Event(ref)
-			if er != nil || ev.Kind != "evidence" || v.Run != "" && ev.Run != v.Run || v.Edition != "" && ev.Edition != v.Edition {
+			if er != nil || ev.Kind != "evidence" || ev.Run != v.Run || ev.Edition != v.Edition {
 				return v, Conflict
 			}
 			ed, er := s.Edition(ev.Edition)

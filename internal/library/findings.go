@@ -20,11 +20,12 @@ type Suggestion struct {
 	Reason  string `json:"reason,omitempty"`
 }
 type Finding struct {
-	Claim    Event    `json:"claim,omitempty"`
-	Warning  string   `json:"warning,omitempty"`
-	Study    string   `json:"study,omitempty"`
-	Method   string   `json:"method,omitempty"`
-	Verified []string `json:"verified,omitempty"`
+	BindingIssue string   `json:"binding_issue,omitempty"`
+	Claim        Event    `json:"claim,omitempty"`
+	Warning      string   `json:"warning,omitempty"`
+	Study        string   `json:"study,omitempty"`
+	Method       string   `json:"method,omitempty"`
+	Verified     []string `json:"verified,omitempty"`
 }
 type Findings struct {
 	Issues      []ReviewIssue   `json:"issues,omitempty"`
@@ -206,7 +207,19 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 		if studied[ev.Edition] {
 			f.Study = units.root(ev.Edition)
 		}
+		if !claimContext(ev, m) {
+			f.BindingIssue = "Check the original snapshot, source type, statement and rationale."
+			out.Cards = append(out.Cards, f)
+			continue
+		}
+		seen := map[string]bool{}
 		for _, id := range ev.Evidence {
+			if seen[id] {
+				f.BindingIssue = "The same citation was supplied twice."
+				f.Verified = nil
+				break
+			}
+			seen[id] = true
 			v := evidence[id]
 			if v.ID != "" && v.Edition == ev.Edition && v.Confirm && v.Run == ev.Run {
 				f.Verified = append(f.Verified, id)

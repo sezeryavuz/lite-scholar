@@ -184,6 +184,16 @@ func (s *Store) CompileBrief(ctx context.Context, id string, revision int) (Brie
 		if len(v.Pending)+len(v.Statements) >= 12 {
 			return v.finish("review context limit"), nil
 		}
+		var m Edition
+		if claim.Edition != "" {
+			m, e = s.Edition(claim.Edition)
+			if e != nil {
+				return v.finish("edition unavailable"), nil
+			}
+		}
+		if !claimContext(claim, m) {
+			return v.finish("claim needs review"), nil
+		}
 		switch claim.Stance {
 		case "supports":
 			support = true

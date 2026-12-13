@@ -55,6 +55,11 @@ func TestSixtyBriefs(t *testing.T) {
 			}
 			key := fmt.Sprintf("local-%02d-%d", i+1, j+1)
 			inputs = append(inputs, Input{Meta: Edition{ID: key, Native: key, Version: fmt.Sprint(j + 1), Kind: "article", Source: "fixture", Language: lang, Title: topic, Rights: ExampleRights()}, Text: []byte("Results\n" + sentence + "\n\nUnrelated discussion.")})
+			// Supply the stated source for the five abstract-only abstentions.
+			// The body, expected sentences and labels stay fixed.
+			if count == 0 && i%3 == 2 {
+				inputs[len(inputs)-1].Meta.Abstract = sentence
+			}
 			gold = append(gold, sentence)
 		}
 		eds, err := s.Import(inputs)
