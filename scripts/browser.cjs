@@ -20,6 +20,8 @@ async function main(){
     const page=await context.newPage()
     let external=0
     const errors=[]
+    let limited=0
+    page.on('response',response=>{if(response.status()===429)limited++})
     context.on('weberror',e=>errors.push(e.error().message))
     await context.route('**/*',route=>{
       if(new URL(route.request().url()).origin!==origin){external++;return route.abort()}
@@ -99,6 +101,17 @@ async function main(){
       assert.deepEqual(errors,[])
       return
     }
+    // Keep independent studies in separate temporary libraries. This also
+    // keeps each case within the unchanged per-session request policy.
+    if(process.argv.includes('--data')){
+      await require('./deposits.cjs')(page,click)
+      await click('New question')
+      await require('./datasets.cjs')(page,click)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--catalog')){
       await require('./notices.cjs')(page,click)
       await require('./strategy.cjs')(page,click,shot)
@@ -112,11 +125,8 @@ async function main(){
       await click('New question')
       await require('./index-date.cjs')(page,click)
       await click('New question')
-      await require('./deposits.cjs')(page,click)
-      await click('New question')
-      await require('./datasets.cjs')(page,click)
-      await click('New question')
       await require('./locations.cjs')(page,click)
+      assert.equal(limited,0)
       assert.equal(external,0)
       assert.deepEqual(errors,[])
       console.log('Offline catalog and question editor passed')
