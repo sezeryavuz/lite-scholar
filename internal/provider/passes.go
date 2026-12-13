@@ -24,6 +24,7 @@ func (sc Scenario) OnPage(fn func(library.Coverage, []string)) Scenario {
 }
 
 type searchPass struct {
+	validUntil   time.Time
 	current      Template
 	order, added int
 	route, clock string
@@ -104,6 +105,12 @@ func (x *simulationState) passes(ctx context.Context, sc Scenario, b *Broker, g 
 				case !sc.TwoPages || q.Page >= 1:
 					c.Status, c.Reason = "partial", "outside approved page range"
 				default:
+					until, e := time.Parse(time.RFC3339, c.NextExpiry)
+					if e != nil || !until.After(x.now()) {
+						c.Status, c.Reason = "partial", "continuation expired · restart the date window"
+						break
+					}
+					p.validUntil = until
 					p.current = next
 					queue = append(queue, p)
 				}
@@ -145,6 +152,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 		return stop("observation cap")
 	}
 	a := grant(t, g)
+	if !p.validUntil.IsZero() && p.validUntil.Before(a.Expiry) {
+		a.Expiry = p.validUntil
+	}
 	if t.File {
 		if slices.Contains(sc.Sources, "pmc_id") && !x.checked["pmc_id"] {
 			return stop("unresolved version")

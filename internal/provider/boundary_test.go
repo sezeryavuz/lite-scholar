@@ -19,7 +19,7 @@ func emptyCollection(tm Template) string {
 	case "recent", "releases":
 		return "[]"
 	case "pages":
-		return "<OAI-PMH><ListRecords/></OAI-PMH>"
+		return `<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><error code="noRecordsMatch"/></OAI-PMH>`
 	case "incoming", "outgoing":
 		if tm.Query.Provider == "opencitations" {
 			return "[]"

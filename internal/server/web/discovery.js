@@ -18,7 +18,7 @@ function suggestion(id){
     hn_official:'Inspect two specific discussion items',
     unpaywall:'Look up available locations without downloading',
     opencitations:'Citation links for an identified work',
-    doaj:'Open journal metadata',
+    doaj:'Article directory · catalogue changes may lag by 30 days',
     openaire:'Repository research outputs',
     github:'Public project leads',
     openml:'Machine learning datasets',
@@ -144,7 +144,7 @@ async function discoveryPicker(profiles,draft){
   const bilingual=toggle('Review English and Turkish variants',draft?.bilingual??(resume&&question.protocol.bilingual==='true'))
   const reuse=toggle('Allow temporary reuse of complete OpenAlex and Crossref fixture metadata',draft?.cache)
   const pages=toggle('Follow a second page of results',draft?.two_pages??(resume&&question.protocol.two_pages==='true'))
-  const gap=field('Interrupt page two',['none','crossref','hn_search'])
+  const gap=field('Interrupt page two',['none','crossref','hn_search','doaj'])
   const cloud=toggle('Confirm one CC0 synthetic Cloud PDF · PMC100.2',draft?.cloud_copy)
   const changed=toggle('Simulate changed PDF bytes at the same location',draft?.changed_pdf)
   if(draft){outage.input.value=draft.outages[0]||'none';gap.input.value=draft.page_gap||'none'}

@@ -31,7 +31,7 @@ github_discussions	api.github.com	/graphql	discussions	key	blocked	none	updated	
 stack	api.stackexchange.com	/2.3/search/advanced	search	anonymous	link	site and question link	activity	300/day conservative, backoff, one identical/min, depth 25	discourse	https://api.stackexchange.com/docs/throttle	Attribution and revision license required
 discourse	manual	/	feed	anonymous	link	topic link	activity	6h minimum, 100 entries, 1 MiB	github	https://meta.discourse.org/t/finding-discourse-rss-feeds/264134	Named public instance required
 openml	www.openml.org	/api/v1/json/data/list	search resolve	anonymous	facts	ID name status version	upload	unknown	datacite	https://www.openml.org/terms	CC BY attribution and per-record license
-doaj	doaj.org	/oai	pages	anonymous	open	ID journal metadata	datestamp	free lag up to 30 days	crossref	https://doaj.org/docs/oai-pmh/	REST unverified, exclude freshness claims
+doaj	doaj.org	/oai.article	pages	anonymous	open	ID article journal language ISSN DOI datestamp	datestamp	free lag up to 30 days	crossref	https://doaj.org/docs/oai-pmh/	REST unverified, exclude freshness claims
 openaire	api.openaire.eu	/graph/v4/research-products	search	anonymous	open	graph ID title type DOI	publication	60/hour, 10000 offset	datacite	https://graph.openaire.eu/docs/apis/terms/	CC BY attribution
 oai	manual	/	pages resolve	unknown	link	repository ID and link	datestamp	unknown	openaire	https://www.openarchives.org/OAI/openarchivesprotocol.html	Institution and set rights pending
 ntrs	ntrs.nasa.gov	/citations/search	search	unknown	blocked	none	publication	unknown	nasa	https://ntrs.nasa.gov/api/openapi/	Public distribution, parameters and cost unverified

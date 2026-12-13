@@ -24,7 +24,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 	h := http.Header{}
 	path := r.URL.Path
 	host := r.URL.Hostname()
-	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued") {
+	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued" || r.URL.Query().Get("resumptionToken") == "catalogue+2/") {
 		code = 429
 		h.Set("Retry-After", "120")
 	} else if bad := f.Failures[host]; bad > 0 {
@@ -182,7 +182,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = `{"data_set_description":{"id":"12","name":"Canopy demo","version":"2","status":"active"}}`
 			}
 		case "doaj.org":
-			body = `<OAI-PMH><ListRecords><record><header><identifier>oai:example:15</identifier><datestamp>2026-11-11</datestamp></header></record></ListRecords></OAI-PMH>`
+			body = directoryFixture(r, f)
 		case "api.openaire.eu":
 			body = `{"header":{"numFound":1,"page":1,"pageSize":50},"results":[{"id":"ex16","type":"publication","pids":[{"scheme":"doi","value":"10.0000/outdoor-16"}],"mainTitle":"Outdoor shade measurements","publicationDate":"2026-06-01"}]}`
 		case "api.datacite.org":
@@ -204,4 +204,34 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		}
 	}
 	return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: r}, nil
+}
+
+const directoryStart = `<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:dc="http://purl.org/dc/elements/1.1/"><ListRecords>`
+const directoryEnd = `</ListRecords></OAI-PMH>`
+
+func directoryItem(id int, stamp, title string) string {
+	return fmt.Sprintf(`<record><header><identifier>oai:doaj.org/article:%032x</identifier><datestamp>%s</datestamp></header><metadata><oai_dc:dc><dc:title>%s</dc:title><dc:source>Fictional Journal of Field Sensors</dc:source><dc:source>1234-5679</dc:source><dc:language>en</dc:language><dc:date>2023-07</dc:date><dc:identifier>10.0000/sample%d</dc:identifier><dc:identifier>https://example.org/item/%d</dc:identifier></oai_dc:dc></metadata></record>`, id, stamp, title, id, id)
+}
+
+func directoryFixture(r *http.Request, f Fixture) string {
+	if r.URL.Query().Get("resumptionToken") == "catalogue+2/" {
+		offset := 2
+		if f.Refresh {
+			offset++
+		}
+		return directoryStart + directoryItem(19, "2026-11-09", "Field measurements of afternoon shade") + fmt.Sprintf(`<resumptionToken cursor="%d" completeListSize="%d"/>`, offset, offset+1) + directoryEnd
+	}
+	entry := directoryItem(15, "2026-11-10T07:30:00Z", "Canopy shade and sensor calibration")
+	if f.Refresh {
+		entry += directoryItem(20, "2026-11-11T00:00:00Z", "Shade during transient cloud cover")
+	}
+	entry += directoryItem(16, "2026-11-10", "Office noise")
+	if f.TwoPages {
+		count := 3
+		if f.Refresh {
+			count++
+		}
+		entry += fmt.Sprintf(`<resumptionToken cursor="0" completeListSize="%d">catalogue+2/</resumptionToken>`, count)
+	}
+	return directoryStart + entry + directoryEnd
 }

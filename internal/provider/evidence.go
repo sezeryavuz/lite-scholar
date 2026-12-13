@@ -120,7 +120,7 @@ func review(p Profile) ReviewNotes {
 		source("ML datasets", "varies", "bounded listing or dataset ID", "https://docs.openml.org/intro/", "https://docs.openml.org/reference/datasets/")
 		n.Attribution = "OpenML, dataset creator, version and license"
 	case "doaj":
-		source("journal metadata", "multilingual", "OAI-PMH ListRecords and resumption token", "https://doaj.org/terms/", "https://blog.doaj.org/2026/03/03/doajs-new-premium-metadata-services/")
+		source("article metadata", "multilingual", "OAI-PMH Dublin Core · catalogue date and resumption token, then local title match", "https://www.openarchives.org/OAI/openarchivesprotocol.html", "https://doaj.org/terms/", "https://blog.doaj.org/2026/03/03/doajs-new-premium-metadata-services/")
 	case "openaire":
 		source("research products", "multilingual", "Graph v4 search with numbered pages", "https://graph.openaire.eu/docs/apis/graph-api-v4/quickstart/")
 		n.Attribution = "OpenAIRE Graph, source repository and applicable CC BY credit"

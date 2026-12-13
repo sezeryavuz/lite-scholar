@@ -19,6 +19,8 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 	t.Helper()
 	q := Query{Provider: provider, Op: op, Terms: "shade"}
 	switch provider {
+	case "doaj":
+		q.Clock, q.From, q.To = "datestamp", "2026-11-01", "2026-11-11"
 	case "openalex":
 		q.ID = "W100"
 	case "crossref", "crossref_polite", "unpaywall", "opencitations", "pmc_id":

@@ -148,11 +148,29 @@ request from the approved template and a validated index or opaque token.
 | [GitHub](https://docs.github.com/en/rest/search/search) and [Stack Exchange](https://api.stackexchange.com/docs/wrapper) | Require the completeness flag and count for GitHub searches. An issue must match the selected repository. Reject drafts and pull requests. Scope question IDs by site and respect `has_more`. |
 | [OpenML](https://docs.openml.org/reference/datasets/) and [OpenAIRE Graph](https://graph.openaire.eu/docs/apis/graph-api-v4/research-products/) | Reconstruct offsets from the row limit. Graph v4 uses `page_size` in requests and `pageSize` in the response header. A mismatched page or conflicting DOI is invalid. |
 
+The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
+the journal directory. LiteScholar simulates only the open article route.
+The feed can trail current records by 30 days. The preview keeps title
+matching local. Its initial request selects a Dublin Core catalogue window
+of at most 31 inclusive dates. The publication date remains a separate
+field. Do not count the update as a newly published article.
+
+On continuation, send only the verb and the previously accepted token.
+Use the earlier of its declared expiry and the local five-minute ceiling.
+An expired token requires a newly authorized read of the date window.
+The [OAI-PMH protocol](https://www.openarchives.org/OAI/openarchivesprotocol.html)
+distinguishes an empty selection from an invalid continuation. Check the
+[local cases](../internal/provider/doaj_test.go) for Dublin Core namespaces,
+unambiguous directory identifiers, serial checksums, conflicting DOIs and
+deleted headers. A catalogue deletion alone carries no retraction judgment.
+More than 100 records in a response or an unrecognized key format leaves
+a gap. Numeric service quotas and live operation remain unverified.
+
 Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

@@ -54,7 +54,7 @@ func pageCase(t *testing.T, q Query) []byte {
 		case "europepmc":
 			row["source"] = "MED"
 		case "doaj":
-			fmt.Fprintf(&xml, `<record><header><identifier>oai:example.org:%d</identifier><datestamp>2026-11-10</datestamp></header></record>`, id)
+			xml.WriteString(directoryItem(id, "2026-11-10", "Shade"))
 		default:
 			t.Fatal("missing fixture")
 		}
@@ -68,7 +68,7 @@ func pageCase(t *testing.T, q Query) []byte {
 		if q.Page == 0 {
 			xml.WriteString("<resumptionToken>all:page2+=/</resumptionToken>")
 		}
-		return []byte("<OAI-PMH><ListRecords>" + xml.String() + "</ListRecords></OAI-PMH>")
+		return []byte(directoryStart + xml.String() + directoryEnd)
 	case "pubmed":
 		return library.JSON(obj{"esearchresult": obj{"count": strconv.Itoa(count), "retstart": q.Page * size, "idlist": rows}})
 	case "datacite":

@@ -20,9 +20,9 @@ const Version = "connector/1.0"
 
 func mapper(id string) string {
 	switch id {
-	case "arxiv", "datacite":
+	case "arxiv", "datacite", "doaj":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo", "doaj", "pubmed":
+	case "openalex", "pmc", "pmc_id", "opencitations", "unpaywall", "trdizin", "github", "stack", "openml", "openaire", "europepmc", "zenodo", "pubmed":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -115,7 +115,7 @@ func Translate(q Query) (Template, error) {
 	limits := limitsFor(p, q.Op)
 	t.Cadence = time.Duration(limits.Cadence) * time.Millisecond
 	t.Cap, t.Credits, t.File, t.MaxBytes = limits.Cap, limits.Credits, limits.File, limits.Decoded
-	if q.Clock != "" && (q.From == "" || q.To == "" || !(q.Provider == "crossref" && q.Op == "search" && q.Clock == "index" || q.Provider == "openalex" && q.Op == "search" && (q.Clock == "publication" || q.Clock == "older") || q.Provider == "hn_search" && q.Op == "newest" && q.Clock == "creation")) {
+	if q.Clock != "" && (q.From == "" || q.To == "" || !(q.Provider == "crossref" && q.Op == "search" && q.Clock == "index" || q.Provider == "openalex" && q.Op == "search" && (q.Clock == "publication" || q.Clock == "older") || q.Provider == "hn_search" && q.Op == "newest" && q.Clock == "creation" || q.Provider == "doaj" && q.Op == "pages" && q.Clock == "datestamp")) {
 		return t, library.Invalid
 	}
 	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > 256 || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
@@ -367,11 +367,22 @@ func Translate(q Query) (Template, error) {
 		put("page", page)
 		put("page_size", "50")
 	case "doaj":
+		if q.Clock != "datestamp" || q.ID != "" || q.Tag != "" || q.Page == 0 && q.Cursor != "" {
+			return t, library.Invalid
+		}
+		start, _ := time.Parse(time.DateOnly, q.From)
+		end, _ := time.Parse(time.DateOnly, q.To)
+		if end.Sub(start) > 30*24*time.Hour {
+			return t, library.Invalid
+		}
+		t.Loss = "match titles locally · directory activity only · open metadata may lag by 30 days"
 		put("verb", "ListRecords")
 		if q.Cursor != "" {
 			put("resumptionToken", q.Cursor)
 		} else {
 			put("metadataPrefix", "oai_dc")
+			put("from", q.From)
+			put("until", q.To)
 		}
 	default:
 		if q.Op != "feed" || q.Page != 0 || q.Cursor != "" || p.Path == "/" {

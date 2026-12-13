@@ -47,7 +47,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 		sc.ChangedPDF && !sc.CloudCopy || sc.Scheduled && (sc.CloudCopy || sc.Copy) || sc.Resume && sc.Base == "" {
 		return nil, library.Invalid
 	}
-	if sc.PageGap != "" && (!sc.TwoPages || !slices.Contains(sc.Sources, sc.PageGap) || sc.PageGap != "crossref" && sc.PageGap != "hn_search") {
+	if sc.PageGap != "" && (!sc.TwoPages || !slices.Contains(sc.Sources, sc.PageGap) || sc.PageGap != "crossref" && sc.PageGap != "hn_search" && sc.PageGap != "doaj") {
 		return nil, library.Invalid
 	}
 	for _, off := range sc.Offline {
@@ -108,7 +108,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 		case "opencitations":
 			q = Query{Provider: id, Op: "incoming", ID: "10.0000/plot-a"}
 		case "doaj":
-			q = Query{Provider: id, Op: "pages"}
+			q = Query{Provider: id, Op: "pages", Clock: "datestamp", From: "2026-11-01", To: "2026-11-11", Terms: "shade OR gölge"}
 		case "github":
 			q = Query{Provider: id, Op: "repositories", Terms: "environmental-sensors"}
 		default:
@@ -245,7 +245,8 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		if item.Title == "" {
 			item.Title = item.Type + " " + item.ID
 		}
-		if q.Op == "feed" && !strings.Contains(strings.ToLower(item.Title), "shade") && !strings.Contains(strings.ToLower(item.Title), "gölge") {
+		titles := strings.ToLower(item.Title + " " + strings.Join(item.OtherTitles, " "))
+		if (q.Op == "feed" || id == "doaj") && !strings.Contains(titles, "shade") && !strings.Contains(titles, "gölge") {
 			continue
 		}
 		if id == "hn_official" || id == "hn_search" {
@@ -255,6 +256,10 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if id == "doaj" {
+			meta.Basis = "publication"
+			meta.Note = "Directory activity · " + item.Updated + " · open feed may lag by 30 days"
+		}
 		// Notice state is separate from the identity of a bibliographic
 		// observation. Do not mint a fresh edition for a status-only update.
 		if id == "crossref" {
@@ -376,6 +381,13 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		variant += "/" + q.Tag
 	}
 	o := library.Observation{ID: library.ID("obs"), Edition: m.ID, Provider: q.Provider, Adapter: Version, Native: m.Native, Rank: q.Page*pageSize(q) + i + 1, Captured: now.UTC().Format(time.RFC3339Nano), Updated: item.Updated, Digest: library.Digest(item), Variant: variant, Fields: map[string]string{"title": m.Title, "parent": item.Parent, "license": item.License, "version": item.Version, "link": m.Link, "language": m.Language, "date": m.Date, "external": item.External, "status": item.Status, "references": strings.Join(item.References, ","), "related": strings.Join(item.Related, ",")}, Route: library.Digest(t), Rights: p.ID + "/authored-CC0", Basis: p.Clock, Kind: m.Kind, Precision: precision, Assertions: map[string]library.Assertion{}}
+	if p.ID == "doaj" {
+		o.Fields["journal"] = item.Journal
+		o.Fields["issn"] = strings.Join(item.Serials, ",")
+		o.Fields["other_titles"] = strings.Join(item.OtherTitles, " · ")
+		o.Fields["datestamp"] = item.Updated
+		o.Fields["doi"] = item.DOI
+	}
 	if q.Op != "search" && q.Op != "newest" && q.Op != "feed" {
 		o.Rank = 0
 		o.Reason = q.Op + " lookup"
@@ -386,6 +398,20 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 	}
 	for k, v := range o.Fields {
 		path := "record/" + k
+		if p.ID == "doaj" {
+			switch k {
+			case "title", "other_titles":
+				path = "ListRecords/record/metadata/oai_dc:dc/dc:title"
+			case "journal", "issn":
+				path = "ListRecords/record/metadata/oai_dc:dc/dc:source"
+			case "datestamp":
+				path = "ListRecords/record/header/datestamp"
+			case "doi", "link":
+				path = "ListRecords/record/metadata/oai_dc:dc/dc:identifier"
+			case "date", "language":
+				path = "ListRecords/record/metadata/oai_dc:dc/dc:" + k
+			}
+		}
 		if k == "title" && titlePath != "" {
 			path = titlePath
 		}

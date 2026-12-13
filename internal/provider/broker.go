@@ -327,7 +327,20 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 						out.Original = data
 					}
 					if c.Next != "" {
-						c.NextExpiry = b.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)
+						validUntil := b.Now().Add(5 * time.Minute)
+						if p.Expires != "" {
+							until, e := time.Parse(time.RFC3339, p.Expires)
+							if e != nil || !until.After(b.Now()) {
+								x.Status, c.Reason = "partial", "resumption token expired · restart the date window"
+								c.Next = ""
+								out.Page.Next = ""
+							} else if until.Before(validUntil) {
+								validUntil = until
+							}
+						}
+						if c.Next != "" {
+							c.NextExpiry = validUntil.UTC().Format(time.RFC3339)
+						}
 					}
 					if et := res.Header.Get("ETag"); len(et) > 0 && len(et) <= 128 && !strings.ContainsAny(et, "\r\n") {
 						c.Validator = library.Hash([]byte(et))

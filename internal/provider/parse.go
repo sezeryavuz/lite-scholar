@@ -14,11 +14,15 @@ import (
 )
 
 type Record struct {
+	Journal                                                                                         string   `json:"Journal,omitempty"`
+	Serials                                                                                         []string `json:"Serials,omitempty"`
+	OtherTitles                                                                                     []string `json:"OtherTitles,omitempty"`
 	ID, Title, Type, Language, Date, Updated, Link, DOI, Version, Status, Parent, External, License string
 	Kids, References, Related                                                                       []string
 	Manuscript                                                                                      bool
 }
 type Page struct {
+	Expires         string `json:"Expires,omitempty"`
 	Items           []Record
 	Next            string
 	Total           *int
@@ -106,7 +110,7 @@ func Parse(t Template, b []byte) (Page, error) {
 			r.Link = ""
 		}
 		when := r.Date
-		if t.Query.Clock == "index" {
+		if t.Query.Clock == "index" || t.Query.Clock == "datestamp" {
 			when = r.Updated
 		}
 		if t.Query.Clock != "" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
@@ -543,6 +547,9 @@ func parseXML(t Template, b []byte) (Page, error) {
 	if t.Query.Op == "jats" {
 		return jats(t, b)
 	}
+	if t.Query.Provider == "doaj" {
+		return doajPage(t, b)
+	}
 	var x struct {
 		XMLName xml.Name
 		Total   *string `xml:"http://a9.com/-/spec/opensearch/1.1/ totalResults"`
@@ -552,13 +559,6 @@ func parseXML(t Template, b []byte) (Page, error) {
 			Lang  string  `xml:"language"`
 		} `xml:"channel"`
 		Entries []entry `xml:"entry"`
-		List    *struct {
-			Records []struct {
-				ID   string `xml:"header>identifier"`
-				Date string `xml:"header>datestamp"`
-			} `xml:"record"`
-			Token string `xml:"resumptionToken"`
-		} `xml:"ListRecords"`
 	}
 	if xml.Unmarshal(b, &x) != nil {
 		return p, library.Invalid
@@ -571,16 +571,6 @@ func parseXML(t Template, b []byte) (Page, error) {
 		} else if len(x.Entries) >= pageSize(t.Query) {
 			p.Status, p.Warning = "partial", "missing OpenSearch count"
 		}
-	}
-	if t.Query.Op == "pages" {
-		if x.XMLName.Local != "OAI-PMH" || x.List == nil {
-			return p, library.Invalid
-		}
-		for _, r := range x.List.Records {
-			p.Items = append(p.Items, Record{ID: r.ID, Updated: r.Date})
-		}
-		p.Next = x.List.Token
-		return p, nil
 	}
 	entries := x.Entries
 	lang := ""
