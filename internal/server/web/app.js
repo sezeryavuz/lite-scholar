@@ -57,6 +57,8 @@ async function request(path,body,method,signal,expected) {
     const v=await r.json()
     const retry=r.headers.get('Retry-After')
     if(r.status===429&&v.error?.code==='rate'&&retry)throw Error('Local session limit reached. Retry in '+retry+' seconds.')
+    if(v.error?.code==='unverifiable_region')throw Error('The text layer and visible page could not be matched. No quotation was verified. Inspect the printed page and choose another passage.')
+    if(path==='evidence'&&v.error?.code==='edition_mismatch')throw Error('These words, coordinates or table labels do not match this edition. Check the row, header, sign, unit and printed note on the page.')
     if(reviewWrite&&r.status===412){
       const target=$('modal').open?$('panel'):$('reader')
       if(!target.querySelector('.reopen-review')){
@@ -304,9 +306,10 @@ async function inspect(h,jump,evidenceID,target){
         img.onerror=()=>showError(Error('Page unavailable. Check the helper and current rights.'))
         img.src='/v1/editions/'+m.id+'/page?number='+loc.page
         span.append(el('p','Printed '+(loc.printed||'unknown')+' · original SHA-256'),el('code',m.original),canvas)
-        const table=detail('Table cell · enter all fields for a table citation')
-        for(const k of ['table','caption','row','column','unit','note']){
-          const f=field(k)
+        const table=detail('Table cell · describe a printed value',
+          el('p','Copy the full single-line caption and labels, including the table number and unit. Confirm the sign against the page. Keep your own note separate from the exact printed footnote.'))
+        for(const k of ['table','caption','row','column','unit','note','footnote']){
+          const f=field(k==='note'?'Reviewer note':k==='footnote'?'Printed footnote (optional)':k)
           f.input.oninput=()=>{loc[k]=f.value}
           table.append(f.label)
         }
@@ -317,7 +320,8 @@ async function inspect(h,jump,evidenceID,target){
         }
         if(verified?.locator.table){
           const t=verified.locator
-          span.append(el('h3',t.caption),el('p',[t.row,t.column,t.unit,t.note].join(' · ')))
+          span.append(el('h3',t.caption),el('p',[t.row,t.column,t.unit].join(' · ')),el('p','Reviewer note · '+t.note))
+          if(t.footnote)span.append(el('p','Printed footnote · '+t.footnote))
         }else if(!verified)span.append(table)
         const page=field('Jump to physical page')
         page.input.type='number';page.input.min=1;page.input.max=200;page.input.value=loc.page

@@ -21,6 +21,14 @@ type Bundle struct {
 	Omissions []string          `json:"omissions,omitempty"`
 }
 
+const omittedQuote = "quotation omitted by rights"
+
+// A redacted locator retains only numerical coordinates. A section name,
+// printed label or user note can itself reproduce restricted words.
+func omittedLocator(l Locator) Locator {
+	return Locator{Paragraph: l.Paragraph, Page: l.Page, Bytes: l.Bytes, Box: l.Box, Glyphs: l.Glyphs}
+}
+
 func (s *Store) Bundle(x Export) (Bundle, error) {
 	var b Bundle
 	if !one(x.Audience, "local", "share") || x.Revision < 0 || x.Revision > s.Revision() {
@@ -157,21 +165,18 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 			if v.Locator != nil {
 				ptr := *v.Locator
 				ptr.Note = ""
-				if !m.Rights.Quote {
-					ptr.Caption = ""
-					ptr.Row = ""
-					ptr.Column = ""
-					ptr.Section = ""
-					ptr.Table = ""
-					ptr.Unit = ""
-				}
 				v.Locator = &ptr
 			}
 		}
 		if v.Kind == "evidence" && !m.Rights.Quote {
 			v.Quote = ""
 			v.Confirm = false
-			b.Omissions = append(b.Omissions, "quotation omitted by rights")
+			v.Scope, v.Note = "", ""
+			if l := v.Locator; l != nil {
+				ptr := omittedLocator(*l)
+				v.Locator = &ptr
+			}
+			b.Omissions = append(b.Omissions, omittedQuote)
 		}
 		records = append(records, v)
 	}

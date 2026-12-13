@@ -416,6 +416,8 @@ func (s *Server) visible(p *Principal, id string) bool {
 func errResult(e error) (int, M) {
 	status, code := 422, "invalid_input"
 	switch e {
+	case library.Unmapped:
+		status, code = 422, "unverifiable_region"
 	case library.Denied:
 		status, code = 403, "denied"
 	case library.Conflict:

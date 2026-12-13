@@ -304,3 +304,25 @@ these titles. The view expires when the operation finishes or access ends.
 After a cancellation, reopen the saved question to check for a partial snapshot.
 The owner must preview any continuation separately. The saved coverage report
 groups pages by route, while individual timestamps record when they were read.
+
+## Cite a printed cell
+
+Start with the exact derivative byte range on a single PDF page. The page,
+printed label, glyphs and display box must match a fresh read. For a cell
+add `table`, `caption`, `row`, `column`, `unit` and a human `note` to the
+returned locator. Include the number in the caption and the unit in the
+header. A separate optional `footnote` copies one exact printed span below
+the row. The service checks the page against these labels before saving and
+again when rereading the citation. HTTP 422 with `unverifiable_region`
+indicates an incomplete map or unreliable visible region. HTTP 409 indicates
+a changed anchor or conflicting labels. Never repair either by guessing
+a sign or carrying a locator to a new edition.
+
+Export rights apply to the text of a locator too. When quotation is
+disallowed both audiences retain only numerical positioning, citation
+identifiers and digests for that excerpt. There is one `quotation omitted
+by rights` disclosure per withheld quotation. Offline verification compares
+the counts, edition and coordinates. The private bundle must also show
+a permission record that withholds quotation. A withheld quote contributes
+zero checked quote digests. Do not distribute a local bundle. It can
+contain search terms, analysis, bibliographic records and reviewer notes.

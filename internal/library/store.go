@@ -27,6 +27,7 @@ const MiB = 1 << 20
 
 var (
 	Invalid  = errors.New("invalid_input")
+	Unmapped = errors.New("unverifiable_region")
 	Denied   = errors.New("rights_denied")
 	Missing  = errors.New("not_found")
 	Conflict = errors.New("edition_mismatch")

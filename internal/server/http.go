@@ -134,6 +134,8 @@ func failure(w http.ResponseWriter, e error) {
 		fail(w, 403, "rights_denied")
 	case library.Conflict:
 		fail(w, 409, "edition_mismatch")
+	case library.Unmapped:
+		fail(w, 422, "unverifiable_region")
 	case library.Damaged:
 		fail(w, 503, "integrity_failure")
 	case library.Capacity:

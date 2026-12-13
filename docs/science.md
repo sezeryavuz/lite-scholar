@@ -203,3 +203,20 @@ Uniform or very small visible symbols may be rejected too. Nearby marks
 can supply contrast even when the character is wrong. A human must check
 the actual glyphs, sign, reading order, omitted columns and evidence
 context. A visible region never establishes the meaning of a statement.
+
+## Compare table labels
+
+Use `scripts/cells.sh` with the isolated reader. Compare the signed value
+with the printed row and column. The reader checks the complete caption on
+its own line, a whole header with a delimited unit, a left-hand label on
+the same row and the center of the value under that header. Geometry is
+checked in page coordinates after accounting for rotation. A printed
+footnote must match below the value. The reviewer note is commentary.
+The fixture covers a control above the selected row, conflicting snippets,
+a changed footnote, rotated pages and restricted exports.
+
+This check supports unambiguous single-line, left-to-right labels. It can
+reject merged, wrapped or repeated headers and some complex reading orders.
+Use a separate cited region on each supported page and record the limitation
+when a label cannot be matched. Inspect all units, signs and note markers.
+Geometric agreement cannot tell whether the table answers the question.

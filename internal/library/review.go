@@ -22,6 +22,7 @@ type Locator struct {
 	Column    string    `json:"column,omitempty"`
 	Unit      string    `json:"unit,omitempty"`
 	Note      string    `json:"note,omitempty"`
+	Footnote  string    `json:"footnote,omitempty"`
 }
 type Event struct {
 	Form      string   `json:"form,omitempty"`
@@ -70,6 +71,9 @@ func bounds(b []byte, a, z int) bool {
 	return a >= 0 && z > a && z <= len(b) && z-a <= 2048 && utf8.Valid(b[a:z])
 }
 func (s *Store) Passage(id, section string, a, z int) (Passage, error) {
+	return s.passage(id, section, a, z, nil)
+}
+func (s *Store) passage(id, section string, a, z int, verify *Locator) (Passage, error) {
 	var p Passage
 	m, e := s.Edition(id)
 	if e != nil {
@@ -151,7 +155,7 @@ func (s *Store) Passage(id, section string, a, z int) (Passage, error) {
 	after := bytes.Split(b[z:hi], []byte{'\n'})
 	result := Passage{id, m.Hash, string(b[a:z]), Hash(b[a:z]), Locator{Section: section, Paragraph: para, Page: page, Bytes: [2]int{a, z}}, string(bytes.Join(before[max(0, len(before)-2):], []byte{'\n'})), string(bytes.Join(after[:min(2, len(after))], []byte{'\n'})), m.Warning(s.Now())}
 	if m.Media == "application/pdf" {
-		if err := s.mapPDF(id, &result.Locator); err != nil {
+		if err := s.mapPDF(id, &result.Locator, verify); err != nil {
 			return p, err
 		}
 	}
@@ -162,7 +166,7 @@ func (s *Store) CheckQuote(v Event) error {
 		return Invalid
 	}
 	l := *v.Locator
-	p, e := s.Passage(v.Edition, l.Section, l.Bytes[0], l.Bytes[1])
+	p, e := s.passage(v.Edition, l.Section, l.Bytes[0], l.Bytes[1], &l)
 	if e != nil {
 		return e
 	}
@@ -176,17 +180,12 @@ func (s *Store) CheckQuote(v Event) error {
 	if m.Original != v.Original {
 		return Conflict
 	}
-	if m.Media != "application/pdf" && (len(l.Box) > 0 || len(l.Glyphs) > 0 || l.Printed != "" || l.Table != "" || l.Caption != "" || l.Row != "" || l.Column != "" || l.Unit != "" || l.Note != "" || len(v.Regions) > 0) {
+	if m.Media != "application/pdf" && (len(l.Box) > 0 || len(l.Glyphs) > 0 || l.Printed != "" || l.Table != "" || l.Caption != "" || l.Row != "" || l.Column != "" || l.Unit != "" || l.Note != "" || l.Footnote != "" || len(v.Regions) > 0) {
 		return Conflict
 	}
 	if m.Original != "" {
 		if _, e = s.Read(m.ID, true); e != nil {
 			return e
-		}
-	}
-	if m.Media == "application/pdf" {
-		if err := s.checkPDF(m.ID, l, p.Locator); err != nil {
-			return err
 		}
 	}
 	if m.Media == "application/pdf" && (len(l.Box) != 4 || l.Box[2] <= l.Box[0] || l.Box[3] <= l.Box[1] || l.Box[0] < 0 || l.Box[1] < 0 || l.Box[2] > 1 || l.Box[3] > 1) {

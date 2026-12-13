@@ -1,6 +1,7 @@
 package library
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 )
@@ -132,18 +133,45 @@ func VerifyBytes(data []byte, expected string) (map[string]any, error) {
 		}
 		hits[h.Edition] = h
 	}
+	declared := 0
+	for _, o := range b.Omissions {
+		if o == omittedQuote {
+			declared++
+		}
+	}
+	local := b.Request.Audience == "local"
+	var provenance map[string]struct {
+		Hash       string  `json:"sha256"`
+		Permission *Rights `json:"permission"`
+	}
+	if local && declared > 0 && json.Unmarshal(JSON(b.Payloads["provenance"]), &provenance) != nil {
+		return nil, Damaged
+	}
 	quotes := 0
 	for _, v := range events {
 		if v.Kind != "evidence" {
 			continue
 		}
-		if v.Quote == "" && !v.Confirm && b.Request.Audience == "share" {
+		if v.Quote == "" && !v.Confirm {
+			h, err := hex.DecodeString(v.QuoteHash)
+			l := v.Locator
+			entry := provenance[v.Edition]
+			if declared == 0 || err != nil || len(h) != 32 || v.Hash == "" || hits[v.Edition].Hash != v.Hash ||
+				l == nil || l.Page < 1 || l.Bytes[0] < 0 || l.Bytes[1] <= l.Bytes[0] || l.Bytes[1]-l.Bytes[0] > 2048 ||
+				Digest(*l) != Digest(omittedLocator(*l)) || v.Note != "" || v.Scope != "" ||
+				local && (entry.Hash != v.Hash || entry.Permission == nil || entry.Permission.Quote) {
+				return nil, Damaged
+			}
+			declared--
 			continue
 		}
 		if !v.Confirm || v.Hash == "" || hits[v.Edition].Hash != v.Hash || Hash([]byte(v.Quote)) != v.QuoteHash || v.Locator == nil || v.Locator.Page < 1 || v.Locator.Bytes[0] < 0 || v.Locator.Bytes[1]-v.Locator.Bytes[0] != len(v.Quote) || strings.Contains(v.Quote, "\f") {
 			return nil, Damaged
 		}
 		quotes++
+	}
+	if declared != 0 {
+		return nil, Damaged
 	}
 	return map[string]any{"sha256": Hash(data), "manifest": b.Manifest, "payloads": len(b.Payloads), "matched_external_digest": expected != "", "edition_count": len(hits), "quote_digests": quotes, "coverage_complete": run.Complete, "review_revision": b.Request.Revision, "audience": b.Request.Audience}, nil
 }

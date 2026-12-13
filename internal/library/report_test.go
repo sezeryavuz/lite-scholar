@@ -73,3 +73,74 @@ func TestResealedAlteration(t *testing.T) {
 		}
 	}
 }
+
+func TestQuoteOmissionRequiresRightsAndCoordinates(t *testing.T) {
+	for _, audience := range []string{"local", "share"} {
+		s := setup(t)
+		run, e := s.Example()
+		if e != nil {
+			t.Fatal(e)
+		}
+		m, e := s.Edition("e2")
+		if e != nil {
+			t.Fatal(e)
+		}
+		m.Rights.Quote = false
+		if _, e = s.DB.Exec("update edition set meta=? where id=?", JSON(m), m.ID); e != nil {
+			t.Fatal(e)
+		}
+		for _, tc := range []string{"valid", "missing disclosure", "extra disclosure", "retained section", "wrong edition", "absent fingerprint", "false permission", "altered range", "unmarked text"} {
+			if tc == "false permission" && audience == "share" {
+				continue
+			}
+			t.Run(audience+"/"+tc, func(t *testing.T) {
+				bundle, e := s.Bundle(Export{Run: run.ID, Audience: audience, Revision: s.Revision()})
+				if e != nil {
+					t.Fatal(e)
+				}
+				reviews := bundle.Payloads["reviews"].([]Event)
+				var ev *Event
+				for i := range reviews {
+					if reviews[i].ID == "ev1" {
+						ev = &reviews[i]
+					}
+				}
+				if ev == nil || ev.Quote != "" || ev.Confirm || ev.Locator.Section != "" || ev.Locator.Bytes != [2]int{8, 63} {
+					t.Fatal("redaction")
+				}
+				switch tc {
+				case "missing disclosure":
+					bundle.Omissions = nil
+				case "extra disclosure":
+					bundle.Omissions = append(bundle.Omissions, omittedQuote)
+				case "retained section":
+					ev.Locator.Section = "private"
+				case "wrong edition":
+					ev.Edition = "e1"
+				case "absent fingerprint":
+					ev.QuoteHash = ""
+				case "altered range":
+					ev.Locator.Bytes = [2]int{9, 7}
+				case "unmarked text":
+					ev.Quote = "restricted"
+				case "false permission":
+					bundle.Payloads["provenance"].(map[string]any)["e2"].(map[string]any)["permission"] = ExampleRights()
+				}
+				// Deliberately recompute every untrusted envelope field. Internal
+				// consistency still matters when no trusted digest was supplied.
+				bundle.Payloads["control"] = bundle.control()
+				for k, v := range bundle.Payloads {
+					bundle.Hashes[k] = Digest(v)
+				}
+				bundle.Manifest = Digest(bundle.Hashes)
+				if !Verify(bundle, bundle.Manifest) {
+					t.Fatal("test setup")
+				}
+				result, err := VerifyBytes(Canonical(bundle), "")
+				if (err == nil) != (tc == "valid") || err == nil && result["quote_digests"] != 0 {
+					t.Fatal("omission accepted incorrectly", err)
+				}
+			})
+		}
+	}
+}

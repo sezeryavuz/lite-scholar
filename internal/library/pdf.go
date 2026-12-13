@@ -38,47 +38,41 @@ func (s *Store) PDF(ctx context.Context, id string, page int) (document.Page, er
 	}
 	return p, nil
 }
-func (s *Store) mapPDF(id string, l *Locator) error {
+func (s *Store) mapPDF(id string, l *Locator, verify *Locator) error {
 	view, e := s.PDF(context.Background(), id, l.Page)
 	if e != nil {
 		return e
 	}
 	box, span, ok := view.Region(l.Bytes[0]-view.Start, l.Bytes[1]-view.Start)
 	if !ok {
-		return Invalid
+		return Unmapped
 	}
 	l.Box = box[:]
 	l.Glyphs = span[:]
 	l.Printed = view.Printed
+	if verify != nil {
+		return checkPDF(view, *verify, *l)
+	}
 	return nil
 }
-func (s *Store) checkPDF(id string, l Locator, ref Locator) error {
+func checkPDF(view document.Page, l Locator, ref Locator) error {
 	if !slices.Equal(l.Box, ref.Box) || !slices.Equal(l.Glyphs, ref.Glyphs) || l.Printed != ref.Printed {
 		return Conflict
 	}
+	start, end := ref.Bytes[0]-view.Start, ref.Bytes[1]-view.Start
+	if document.PartialNumber(view.Text[:start], view.Text[start:end], view.Text[end:]) {
+		return Conflict
+	}
 	if l.Table == "" {
-		if l.Row != "" || l.Column != "" || l.Caption != "" || l.Unit != "" || l.Note != "" {
+		if l.Row != "" || l.Column != "" || l.Caption != "" || l.Unit != "" || l.Note != "" || l.Footnote != "" {
 			return Conflict
 		}
 		return nil
 	}
-	if l.Caption == "" || l.Row == "" || l.Column == "" || l.Unit == "" || l.Note == "" {
+	if l.Caption == "" || l.Row == "" || l.Column == "" || l.Unit == "" || len(l.Note) > 2048 || strings.TrimSpace(l.Note) == "" {
 		return Invalid
 	}
-	b, e := s.Read(id, false)
-	if e != nil {
-		return e
-	}
-	before := string(b[:l.Bytes[0]])
-	after := string(b[l.Bytes[1]:])
-	if strings.HasSuffix(strings.TrimRight(before, " \t"), "−") || strings.HasSuffix(strings.TrimRight(before, " \t"), "-") {
-		return Conflict
-	}
-	if len(before) > 0 && strings.ContainsAny(before[len(before)-1:], "0123456789.,") || len(after) > 0 && strings.ContainsAny(after[:1], "0123456789.,") {
-		return Conflict
-	}
-	_, last, _ := strings.Cut(before[strings.LastIndex(before, "\f")+1:], l.Caption)
-	if !strings.Contains(l.Caption, l.Table) || !strings.Contains(l.Column, l.Unit) || !strings.Contains(last, l.Column) || !strings.Contains(last, l.Row) || strings.Index(last, l.Row) < strings.Index(last, l.Column) {
+	if !view.MatchesCell(start, end, document.Cell{Number: l.Table, Caption: l.Caption, Row: l.Row, Column: l.Column, Unit: l.Unit, Footnote: l.Footnote}) {
 		return Conflict
 	}
 	return nil
