@@ -5,7 +5,8 @@
 set -eu
 umask 077
 test "$(uname -s)" = Linux
-image=lite-scholar-dev:candidate
+image=$(docker image inspect --format '{{.Id}}' lite-scholar-dev:candidate)
+if [ "$#" -gt 0 ]; then test "$image" = "$1"; fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/lite-scholar-dev-check.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension

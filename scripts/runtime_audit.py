@@ -1,0 +1,193 @@
+"""SPDX-License-Identifier: Apache-2.0
+Audit a local, single-platform image save without running or extracting layers.
+Only the exact pinned base and the specified runtime projection are accepted.
+"""
+import gzip
+import hashlib
+import io
+import json
+from pathlib import PurePosixPath
+import re
+import sys
+import tarfile
+
+from audit import PRIVATE, check_content, require
+
+MIB = 1 << 20
+# Uncompressed layer IDs from the pinned trixie-slim index.
+BASE = {
+    "linux-amd64": "54ae9782e24f4abba5eebc5cc388f983b590abb011b69f20e0e592240bb7a698",
+    "linux-arm64": "1f75ccad0a0d377a87a5f8c58b8a254a5dcfb680fe54cc9cce526208b85968ea",
+}
+# Shared libraries within the verified publisher archives.
+NATIVE = {
+    "darwin-arm64": "ab4c61ce931c799d9c53e88ab950c5f324f731a89abb6f65aa38493c56e54447",
+    "linux-amd64": "155894819b97509b65f52d3577e6bd765dd3126b40540243e8ae2c3c5555f08d",
+    "linux-arm64": "6399757af9b335e39d5b8ca366535b99313916af12ef86dc0a376ad5536916d8",
+}
+NOTICES = {
+    "abseil.txt", "agg23.txt", "dragonbox-Apache2-LLVM.txt", "dragonbox-Boost.txt",
+    "fast_float.txt", "freetype.txt", "harfbuzz.txt", "highway.txt", "icu.txt",
+    "lcms.txt", "libjpeg_turbo.ijg", "libjpeg_turbo.md", "libopenjpeg.txt",
+    "libpng.txt", "llvm-libc.txt", "pdfium.txt", "simdutf.txt", "zlib.txt",
+}
+EXPECTED = {"opt/lite/licenses/" + name for name in NOTICES} | {
+    "opt/lite/" + name for name in ("lite-scholar", "lite-pdf", "libpdfium.so",
+                                    "LICENSE", "NOTICE", "Go-BSD-3-Clause.txt", "PDFIUM-LICENSE")
+}
+# Adjacent Go linker literals for the HTTPS origin, wildcard bind, language
+# flag and neighboring constants trigger the URL userinfo heuristic. Match
+# the complete reviewed sequence by hash. Any other match stops packaging.
+LITERALS = "77c48ed820ef134b196ff98d32e571cca7486a6e48b276b2c43bb99aa7f83eb4"
+LOCAL = re.compile(rb"/(?:ho[m]e|private/t[m]p)/[a-zA-Z0-9_.-]+/|/tmp/lite-scholar-[a-z0-9_.-]+/")
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def scan(name, data, target):
+    if name == "libpdfium.so" or name == "libpdfium.dylib":
+        require(sha(data) == NATIVE.get(target), "unrecognized PDFium build")
+        # The macOS publisher binary contains its own automation directory.
+        # The exception applies only after verifying the complete binary.
+        if target == "darwin-arm64":
+            data = data.replace(b"/Use" + b"rs/runner/", b"/publisher/")
+    local_paths = data.replace(b"https://www.ncbi.nlm.nih.gov/home/about/policies/", b"")
+    require(not LOCAL.search(local_paths), "machine-specific path")
+    for m in PRIVATE.finditer(data):
+        require(name == "lite-scholar" and sha(m.group()) == LITERALS,
+                "unreviewed match in runtime content")
+
+
+def safe_name(raw):
+    p = PurePosixPath(raw)
+    require(raw and not p.is_absolute() and ".." not in p.parts and "\\" not in raw,
+            "unsafe archive path")
+    check_content(raw.encode())
+    return str(p)
+
+
+def layer(data):
+    if data.startswith(b"\x1f\x8b"):
+        with gzip.GzipFile(fileobj=io.BytesIO(data)) as src:
+            data = src.read(192*MIB+1)
+    require(len(data) <= 192*MIB, "oversized layer")
+    digest = sha(data)
+    files = {}
+    if digest in BASE.values():
+        return digest, files
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tf:
+        for index, f in enumerate(tf):
+            require(index < 64 and not f.issparse() and f.size < 64*MIB, "unexpected layer extent")
+            name = safe_name(f.name)
+            check_content(json.dumps(f.pax_headers).encode())
+            if f.isdir():
+                require(name in (".", "opt", "opt/lite", "opt/lite/licenses", "data"),
+                        "unexpected runtime directory")
+                if name == "data":
+                    require(f.uid == f.gid == 10001 and f.mode & 0o777 == 0o700, "data directory permissions")
+                continue
+            require(f.isfile() and name in EXPECTED and name not in files and f.size > 0,
+                    "unapproved runtime file")
+            require(f.uid == 0 and not f.mode & 0o6022, "unsafe runtime ownership or mode")
+            files[name] = tf.extractfile(f).read()
+    return digest, files
+
+
+def policy(config):
+    target = config["os"] + "-" + config["architecture"]
+    runtime = config["config"]
+    require(target in BASE and runtime["User"] == "10001:10001", "platform or user")
+    require(runtime["Entrypoint"] == ["/opt/lite/lite-scholar"] and
+            runtime["Cmd"] == ["serve", "--data", "/data"], "entrypoint")
+    settings = runtime["Env"]
+    require(len(settings) == 4 and set(settings) == {
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "HOME=/data", "GOMEMLIMIT=384MiB", "GOMAXPROCS=4",
+    }, "unapproved runtime environment")
+    require(not any(runtime.get(key) for key in ("OnBuild", "Healthcheck", "Volumes", "ExposedPorts")),
+            "unexpected runtime configuration")
+    return target
+
+
+def inspect(stream):
+    layers, metadata = {}, {}
+    total = 0
+    with tarfile.open(fileobj=stream, mode="r|") as tf:
+        for index, f in enumerate(tf):
+            name = safe_name(f.name)
+            total += f.size
+            require(index < 256 and total <= 256*MIB, "image extent")
+            if f.isdir():
+                continue
+            require(f.isfile() and not f.issparse() and name not in layers and name not in metadata,
+                    "unexpected image entry")
+            data = tf.extractfile(f).read()
+            if name.startswith("blobs/sha256/"):
+                require(name == "blobs/sha256/" + sha(data), "blob digest")
+            if len(data) <= 2*MIB and (data.lstrip().startswith((b"{", b"[")) or name.endswith("/VERSION")):
+                check_content(data)
+                metadata[name] = data
+            else:
+                layers[name] = layer(data)
+    manifest, = json.loads(metadata["manifest.json"])
+    config = json.loads(metadata[manifest["Config"]])
+    target = policy(config)
+    order = manifest["Layers"]
+    require(set(order) == set(layers) and len(order) == len(layers) and
+            layers[order[0]][0] == BASE[target], "unexpected base or unreferenced layer")
+    require(config["rootfs"]["diff_ids"] == ["sha256:" + layers[name][0] for name in order],
+            "layer digest mismatch")
+    found = set()
+    for item in order[1:]:
+        for name, data in layers[item][1].items():
+            require(name not in found, "overwritten runtime file")
+            scan(PurePosixPath(name).name, data, target)
+            found.add(name)
+    require(found == EXPECTED, "incomplete runtime")
+    print(f"Verified {target} configuration, {len(order)} layers, {len(found)} runtime files and notice inventory.")
+
+
+def self_test():
+    def rejected(fn, *args):
+        try:
+            fn(*args)
+        except ValueError:
+            return
+        raise ValueError("negative control passed unexpectedly")
+
+    def one(name, kind=tarfile.REGTYPE, mode=0o644):
+        content = io.BytesIO()
+        with tarfile.open(fileobj=content, mode="w:") as tf:
+            f = tarfile.TarInfo(name)
+            f.type, f.mode = kind, mode
+            if kind == tarfile.REGTYPE:
+                f.size = 4
+                tf.addfile(f, io.BytesIO(b"test"))
+            else:
+                f.linkname = "opt/lite/lite-pdf"
+                tf.addfile(f)
+        return content.getvalue()
+
+    file = "opt/lite/LICENSE"
+    data = one(file)
+    require(layer(data) == layer(gzip.compress(data)) == (sha(data), {file: b"test"}),
+            "inconsistent decompression")
+    for name in ("../bin", "/data", "opt/lite/.env", "data/library.sqlite", "opt/lite/.wh.lite-pdf"):
+        rejected(layer, one(name))
+    rejected(layer, one(file, tarfile.SYMTYPE))
+    rejected(layer, one(file, mode=0o4755))
+    rejected(scan, "libpdfium.so", b"unknown", "linux-amd64")
+    rejected(scan, "lite-scholar", b"Bearer " + b"y"*36, "linux-amd64")
+    rejected(scan, "lite-pdf", b"/ho" + b"me/example/build", "linux-amd64")
+    rejected(scan, "lite-scholar", b"/Use" + b"rs/example/project", "darwin-arm64")
+    print("Image checks rejected 11 unsafe variants and verified plain and compressed layer digests.")
+
+
+if __name__ == "__main__":
+    try:
+        self_test()
+        inspect(sys.stdin.buffer)
+    except Exception:
+        sys.exit("Image inspection failed. Review the pinned inventory and layer boundaries in isolation.")

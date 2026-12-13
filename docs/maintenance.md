@@ -17,6 +17,7 @@ GOPROXY=off REQUIRE_PDF=1 make check race
 scripts/cells.sh
 scripts/smoke.sh
 python3 -B scripts/client.py
+python3 -B scripts/private_values.py
 python3 -B scripts/study.py
 python3 -B scripts/recovery.py
 python3 -B scripts/docs.py
@@ -26,6 +27,8 @@ node scripts/workflow_test.cjs
 npm test
 python3 -B scripts/audit.py --history --require-clean
 ```
+
+The [runtime check](../scripts/runtime_audit.py) accepts a single-platform image save on standard input. The container exercise passes the built image ID and checks platform, known uncompressed base digest, configuration, layer order, file modes, notice set and native library hash before rehearsal. It rejects unexpected files, including a hidden or subsequently replaced copy in an earlier application layer. Native archive generation uses the same content scan. The scanner checks the pinned macOS PDFium publisher build before recognizing its automation directory. A fixed digest distinguishes an adjacent sequence of Go constants from an apparent credential-bearing URL. Treat any change as a reason to inspect the binary from a clean rebuild. Review the base separately, along with source history and image metadata. A content scan cannot prove absence of every credential or vulnerability.
 
 Use `make contract` only for assigned API changes. Review the generated diff. Prepare a handoff with the exact commit, path list, targeted behavior, fixture digests, version changes, test commands, pass/failure/skip counts, measurement environment, exceptions, rollback and decisions waiting on another reviewer. A pull request must contain no personal data, private paths or full logs.
 

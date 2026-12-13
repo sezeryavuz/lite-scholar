@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 
 from audit import file_digest, git, require, verify, verify_input
+from runtime_audit import NOTICES, scan, self_test
 
 REPO = "https://github.com/sezeryavuz/lite-scholar"
 PDF = {
@@ -93,6 +94,7 @@ def archive(folder, dest, epoch):
 def build(folder):
     # Package only fresh outputs from tracked files in the reviewed tree.
     verify()
+    self_test()
     with tempfile.TemporaryDirectory(prefix="lite-scholar-source-") as sandbox:
         source = Path(sandbox).resolve()
         require(not git("status", "--porcelain", "--untracked-files=no"), "tracked changes must be reviewed first")
@@ -130,12 +132,7 @@ def package(folder, sha, epoch):
         dst = root / (f.name if item.startswith("bin/") else item)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(f, dst)
-    expected = {
-        "abseil.txt", "agg23.txt", "dragonbox-Apache2-LLVM.txt", "dragonbox-Boost.txt",
-        "fast_float.txt", "freetype.txt", "harfbuzz.txt", "highway.txt", "icu.txt",
-        "lcms.txt", "libjpeg_turbo.ijg", "libjpeg_turbo.md", "libopenjpeg.txt",
-        "libpng.txt", "llvm-libc.txt", "pdfium.txt", "simdutf.txt", "zlib.txt",
-    }
+    expected = NOTICES
     notices = Path("bin/licenses")
     require(notices.is_dir() and not notices.is_symlink(), "native notices missing")
     require({p.name for p in notices.iterdir() if p.is_file()} == expected
@@ -149,6 +146,10 @@ def package(folder, sha, epoch):
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
     require(check.stdout.strip() == b"PDFium containment active", "helper self-test failed")
     subprocess.run(["scripts/smoke.sh"], check=True, env={**os.environ, "LITE_BIN": str(root / "lite-scholar")})
+    for component in root.rglob("*"):
+        if component.is_file():
+            scan(component.name, component.read_bytes(), target)
+    print("Verified native runtime, upstream binary and notice contents.")
     output = folder / (name + ".tar.gz")
     archive(root, output, epoch)
     shutil.rmtree(root)

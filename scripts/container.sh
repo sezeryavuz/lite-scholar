@@ -2,6 +2,9 @@
 set -eu
 image=lite-scholar-dev:candidate
 docker build --pull=false --tag "$image" .
+image=$(docker image inspect --format '{{.Id}}' "$image")
+# Inspect all layer contents before starting the disposable service.
+docker image save "$image" | python3 -B scripts/runtime_audit.py
 test "$(docker image inspect --format '{{.Config.User}}' "$image")" = 10001:10001
 # The volume exists only in this disposable container. No host paths or network.
 docker run --name "lite-scholar-dev-smoke-$$" --rm --network none --read-only \
@@ -51,4 +54,4 @@ for mode in absent wrong origin small port; do
     test ! -e /data/library.sqlite
   ' rejection "$mode"
 done
-scripts/hosted.sh
+scripts/hosted.sh "$image"
