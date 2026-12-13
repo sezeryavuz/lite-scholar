@@ -19,7 +19,9 @@
 <h1>Open your library</h1>
 <p>Enter the one-time code from your terminal. The library works offline.</p>
 <form id="login"><label>One-time code<input type="password" required autocomplete="off" id="code"></label><button class="primary">Sign in</button></form>
+<details><summary>Open a shared snapshot</summary><form id="client-login"><label>Snapshot token<input type="password" id="token" autocomplete="off" required></label><button>Use token</button></form></details>
 </section>
+<section id="limited" hidden></section>
 <div id="workspace" hidden>
 <div class="row between"><small id="mode">Local library</small><div class="row"><button id="simulate">Simulate discovery</button><button id="sample">Open synthetic study</button><button id="new">New question</button></div></div>
 <h1 id="heading">What are you investigating?</h1>

@@ -2,7 +2,6 @@
 package server
 
 import (
-	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -49,6 +48,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	Lab       bool
 	Store     *library.Store
 	Ledger    *policy.Ledger
 	Origin    string
@@ -222,7 +222,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if path == "/v1/session" {
 		if !write {
-			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "library": p.Library, "revision": s.Store.Revision()})
+			send(w, 200, M{"csrf": p.CSRF, "role": p.Role, "audience": p.Audience, "scopes": p.Scopes, "library": p.Library, "revision": s.Store.Revision()})
 			return
 		}
 		if r.Method == "DELETE" {
@@ -240,7 +240,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !write {
+		if path == "/v1/capacity" && p.allows("capacity:read") {
+			space, e := s.Store.Space()
+			if e != nil {
+				failure(w, e)
+				return
+			}
+			send(w, 200, space)
+			return
+		}
 		s.get(w, r, p)
+		return
+	}
+	if r.Method == "DELETE" && path != "/v1/owner/provider-bindings" {
+		fail(w, 405, "method")
+		return
+	}
+	if !permittedWrite(p, path) {
+		fail(w, 403, "scope")
 		return
 	}
 	limit := int64(128 << 10)
@@ -267,9 +284,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	digest := library.Hash(b)
 	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		var body any
-		d := json.NewDecoder(bytes.NewReader(b))
-		d.UseNumber()
-		if d.Decode(&body) != nil || d.Decode(new(any)) != io.EOF {
+		if library.Decode(b, &body) != nil {
 			fail(w, 422, "invalid_json")
 			return
 		}

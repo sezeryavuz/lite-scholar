@@ -6,7 +6,7 @@ const {chromium}=require('playwright')
 const {once}=require('node:events')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lite-scholar-test-'))
 const bin='bin/lite-scholar'
-const app=spawn(bin,['serve','--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
+const app=spawn(bin,['serve','--lab','--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
 const shots=process.env.CAPTURE
 async function main(){
   let line=''
@@ -45,6 +45,7 @@ async function main(){
     const cli=execFileSync(bin,['example','--data',path.join(dir,'separate')])
     assert.ok(file.equals(cli),'UI and separate offline installation differ')
     await page.keyboard.press('Escape')
+    await require('./lab.cjs')(browser,page,origin)
     await page.selectOption('#runs','s0')
     await page.getByText(/3 C in plot A/).first().waitFor()
     await page.selectOption('#runs','s1')

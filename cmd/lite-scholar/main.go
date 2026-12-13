@@ -47,6 +47,7 @@ func run() error {
 		home = "."
 	}
 	root := flags.String("data", filepath.Join(home, ".lite-scholar"), "private data directory")
+	lab := flags.Bool("lab", false, "enable opt-in, scoped local screening roles")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
 	host := flags.Bool("hosted", false, "require verified volume and runtime authentication")
@@ -156,6 +157,7 @@ func run() error {
 		origin = *site
 	}
 	app := server.New(st, l, origin)
+	app.Lab = *lab && !*host
 	if *host {
 		app.Bootstrap = bootstrap
 	} else {

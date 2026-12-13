@@ -226,7 +226,7 @@ async function inspect(h,jump){
 function decision(h) {
   const stage=field('Stage',['title','full text']),choice=field('Decision',['uncertain','include','exclude','awaiting text'])
   const reason=field('Reason',['','wrong setting','wrong outcome','simulation only','other']),note=field('Details','textarea')
-  const prior=events.filter(v=>v.kind==='decision'&&v.edition===h.edition).at(-1)
+  const prior=events.filter(v=>v.kind==='decision'&&v.reviewer==='owner'&&v.run===run.id&&v.edition===h.edition).at(-1)
   panel('Screening',el('h2',h.title),stage.label,choice.label,reason.label,note.label,button('Save decision',async()=>{
     await request('decisions',{run:run.id,edition:h.edition,stage:stage.value,action:choice.value,reason:reason.value,note:note.value,rule:String(question.revision),prior:prior?.id})
     await edited(h)
@@ -275,12 +275,14 @@ $('add').onclick=act(()=>{
   const file=field('Local file'),format=field('Format',['text','csl','pdf','bibtex','ris']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
   file.input.type='file'
   const check=field('I may retain, display and index this file locally.');check.input.type='checkbox'
+  const lab=field('I have permission to share this record with local reviewers.');lab.input.type='checkbox'
+  const host=field('I may retain this material on a private host.');host.input.type='checkbox'
   const quote=field('I may export excerpts locally.');quote.input.type='checkbox'
-  panel('Import',el('h2','Attach a permitted source'),file.label,format.label,title.label,version.label,language.label,basis.label,check.label,quote.label,
+  panel('Import',el('h2','Attach a permitted source'),file.label,format.label,title.label,version.label,language.label,basis.label,check.label,quote.label,lab.label,host.label,
     button('Import to library',async()=>{
       if(!check.input.checked||!file.input.files.length||!basis.value)throw Error('Choose a file and confirm your permission.')
       const body=new FormData()
-      body.set('metadata',JSON.stringify({title:title.value,format:format.value,version:version.value,language:language.value,rights:{basis:basis.value,display:true,retain:true,index:true,quote:quote.input.checked}}))
+      body.set('metadata',JSON.stringify({title:title.value,format:format.value,version:version.value,language:language.value,rights:{basis:basis.value,display:true,retain:true,index:true,quote:quote.input.checked,lab:lab.input.checked,host:host.input.checked}}))
       body.set('file',file.input.files[0])
       const x=await request('imports',body)
       $('modal').close()
@@ -295,6 +297,7 @@ async function providers(){
   panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. A self-hosted operator can inspect server memory.'),
     el('p','Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
+  if(run)$('panel').append(button('Snapshot access',()=>manageReaders(x.lab)))
   providerControls(x)
 }
 $('locale').onclick=act(async()=>{
@@ -391,3 +394,122 @@ $('simulate').onclick=act(()=>{
   if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
   panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),...sources.map(([,f])=>f.label),outage.label,buttons)
 })
+
+function manageReaders(lab) {
+  const role=field('Access level',lab?['client','reader','reviewer','adjudicator','operator']:['client'])
+  const alias=field('Local alias for a lab role')
+  alias.input.autocomplete='off'
+  alias.label.hidden=!lab
+  const text=field('Allow selected passage reads')
+  text.input.type='checkbox'
+  const actor=field('Actor to revoke')
+  const issue=button('Issue short-lived token',async()=>{
+    const v=await request('owner/clients',{role:role.value,alias:alias.value,passages:text.input.checked,run:run.id})
+    const secret=field('One-time display · copy privately')
+    secret.input.readOnly=true
+    secret.input.autocomplete='off'
+    secret.input.value=v.token
+    secret.input.type='password'
+    secret.input.onfocus=()=>secret.input.select()
+    const revoke=button('Revoke now',async()=>{
+      await request('owner/revoke-client',{actor:v.actor})
+      secret.input.value=''
+      panel('Snapshot access',el('h2','Access revoked'))
+    })
+    panel('Snapshot access',el('h2',v.role+' · '+v.run),el('p','Actor '+v.actor),el('p','Expires '+v.expires),secret.label,
+      el('p','Use a separate private window. The holder can read this snapshot until expiry or revocation. A server restart ends all sessions.'),revoke)
+  },true)
+  panel('Snapshot access',el('h2','Share access to '+run.id),
+    el('p','A token is scoped to one snapshot for 15 minutes. Private-only records prevent sharing. Keep tokens out of URLs, chat and issue reports.'),
+    role.label,alias.label,text.label,issue,el('hr'),actor.label,button('Revoke actor',async()=>{
+      await request('owner/revoke-client',{actor:actor.value})
+      panel('Snapshot access',el('h2','Revocation request processed'))
+    }))
+}
+let access=''
+async function scoped(path,body,revision,method) {
+  const headers={'Authorization':'Bearer '+access}
+  if(body) {
+    headers['Idempotency-Key']=crypto.randomUUID()
+    headers['Content-Type']='application/json'
+    headers['If-Match']='"'+revision+'"'
+  }
+  const response=await fetch('/v1/'+path,{headers,credentials:'omit',cache:'no-store',redirect:'error',
+    method:method||(body?'POST':'GET'),body:body?JSON.stringify(body):undefined})
+  if(response.status===401){access='';$('limited').replaceChildren();$('welcome').hidden=false}
+  if(response.status===412)throw Error('The review changed. Reload decisions and compare before submitting again.')
+  if(!response.ok)throw Error('This token cannot perform the requested action ('+response.status+').')
+  return response.json()
+}
+$('client-login').onsubmit=act(async()=>{
+  access=$('token').value.trim()
+  $('token').value=''
+  try { await openLimited() } catch(e){access='';throw e}
+})
+async function openLimited(){
+  const s=await scoped('session')
+  if(!s.audience)throw Error('A scoped token is required.')
+  const root=$('limited')
+  const leave=button('End access',async()=>{
+    try {await scoped('session',null,0,'DELETE')} finally {access='';location.reload()}
+  })
+  $('welcome').hidden=true
+  root.hidden=false
+  root.replaceChildren(row(el('small',s.role+' · '+s.audience),button('Reload decisions',openLimited),leave))
+  if(s.role==='operator'){
+    root.append(el('h2','Capacity'),el('pre',JSON.stringify(await scoped('capacity'),null,2)))
+    return
+  }
+  const reviewer=s.role==='reviewer',judge=s.role==='adjudicator'
+  const base='runs/'+s.audience
+  const queue=(reviewer||judge)?await scoped(base+'/screening'):{items:[]}
+  root.append(el('h1',reviewer?'Independent screening':judge?'Adjudication':'Shared snapshot'))
+  if(reviewer)root.append(el('p','Only your own decisions are visible. A new entry preserves each earlier choice.'))
+  if(judge&&!queue.items.some(x=>x.state==='disagreement'))root.append(el('p','No unresolved disagreements.'))
+  async function batch(cursor){
+    const page=await scoped(base+'/hits?limit=25&cursor='+encodeURIComponent(cursor))
+    if(!cursor)root.append(el('p',page.status+' · '+page.total+' results · review rule '+page.revision))
+    for(const h of page.hits){
+      const group=queue.items.filter(x=>x.edition===h.edition)
+      if(judge&&!group.some(x=>x.state==='disagreement'))continue
+      const card=el('article')
+      card.append(el('small',[h.lane,h.language,h.date,h.status].filter(Boolean).join(' · ')),el('h2',h.title))
+      const show=el('div')
+      card.append(button('Inspect record',async()=>{
+        const {edition,warning}=await scoped('editions/'+h.edition)
+        show.replaceChildren(el('p',warning),el('p',edition.abstract||'No accessible abstract.'),el('code',edition.sha256||edition.link||edition.id))
+        if(s.scopes.includes('passages:read')&&edition.sha256) {
+          const section=field('Section heading')
+          show.append(section.label,button('Read passage',async()=>{
+            const p=await scoped('editions/'+edition.id+'/passages?section='+encodeURIComponent(section.value))
+            show.append(el('blockquote',p.quote),el('p','Physical page '+p.locator.page+' · bytes '+p.locator.utf8_bytes.join('–')))
+          }))
+        }
+      }),show)
+      if(reviewer||judge) {
+        for(const item of group) {
+          card.append(el('h3',item.stage+' · '+item.state))
+          for(const d of item.decisions)card.append(el('p',[d.action,d.reason,d.note].filter(Boolean).join(' · ')))
+        }
+        const options=judge?group.filter(x=>x.state==='disagreement').map(x=>x.stage):s.scopes.includes('passages:read')?['title','full text']:['title']
+        const stage=field('Stage',options)
+        const action=field('Decision',['uncertain','include','exclude','awaiting text'])
+        const reason=field('Reason'),note=field('Details','textarea')
+        card.append(row(stage.label,action.label),reason.label,note.label,button(judge?'Resolve disagreement':'Save independently',async()=>{
+          const current=group.find(x=>x.stage===stage.value)
+          const v={run:s.audience,edition:h.edition,stage:stage.value,action:action.value,reason:reason.value,note:note.value,rule:String(page.revision)}
+          if(judge)v.resolves=current.decisions.map(d=>d.id)
+          else v.prior=current?.decisions[0].id
+          await scoped(judge?'adjudications':'decisions',v,queue.revision)
+          await openLimited()
+        },true))
+      }
+      root.append(card)
+    }
+    if(page.next_cursor){
+      const more=button('Next records',async()=>{more.remove();await batch(page.next_cursor)})
+      root.append(more)
+    }
+  }
+  await batch('')
+}

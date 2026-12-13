@@ -24,6 +24,8 @@ type Locator struct {
 	Note      string    `json:"note,omitempty"`
 }
 type Event struct {
+	Blind     bool     `json:"blind,omitempty"`
+	Resolves  []string `json:"resolves,omitempty"`
 	ID        string   `json:"id,omitempty"`
 	Run       string   `json:"run,omitempty"`
 	Kind      string   `json:"kind,omitempty"`
@@ -234,11 +236,15 @@ func (s *Store) Record(v Event) (Event, error) {
 	}
 	if v.Prior != "" {
 		old, e := s.Event(v.Prior)
-		if e != nil || old.Kind != v.Kind || old.Edition != v.Edition {
+		if e != nil || old.Kind != v.Kind || old.Edition != v.Edition || old.Run != v.Run || old.Reviewer != v.Reviewer || old.Blind != v.Blind {
 			return v, Conflict
 		}
 	}
-	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil) {
+	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil || v.Hash != "" || v.QuoteHash != "" || v.Confirm || v.Scope != "") ||
+		v.Kind != "claim" && (v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
+		v.Kind != "decision" && v.Kind != "adjudication" && (v.Blind || len(v.Resolves) > 0 || v.Stage != "" || v.Rule != "") ||
+		v.Kind != "relation" && v.Target != "" || v.Kind != "notice" && (v.Reporter != "" || v.Link != "") ||
+		(v.Kind == "claim" || v.Kind == "evidence") && v.Action != "" {
 		return v, Invalid
 	}
 	switch v.Kind {
@@ -246,11 +252,14 @@ func (s *Store) Record(v Event) (Event, error) {
 		if e := s.CheckQuote(v); e != nil {
 			return v, e
 		}
-	case "decision":
-		if v.Rule == "" || !one(v.Stage, "title", "full text", "adjudication") {
+	case "decision", "adjudication":
+		if e := s.validateScreen(v); e != nil {
+			return v, e
+		}
+		if strings.TrimSpace(v.Rule) == "" || !one(v.Stage, "title", "full text") {
 			return v, Invalid
 		}
-		if !one(v.Action, "include", "exclude", "uncertain", "awaiting text") || v.Action == "exclude" && v.Reason == "" || v.Reason == "other" && strings.TrimSpace(v.Note) == "" {
+		if !one(v.Action, "include", "exclude", "uncertain", "awaiting text") || v.Action == "exclude" && strings.TrimSpace(v.Reason) == "" || v.Reason == "other" && strings.TrimSpace(v.Note) == "" {
 			return v, Invalid
 		}
 		if v.Action == "include" && one(m.Warning(s.Now()), "superseded", "retracted", "corrected", "reinstated", "concern") {
@@ -265,7 +274,7 @@ func (s *Store) Record(v Event) (Event, error) {
 		}
 		for _, ref := range v.Evidence {
 			ev, er := s.Event(ref)
-			if er != nil || ev.Kind != "evidence" {
+			if er != nil || ev.Kind != "evidence" || v.Run != "" && ev.Run != v.Run || v.Edition != "" && ev.Edition != v.Edition {
 				return v, Conflict
 			}
 			ed, er := s.Edition(ev.Edition)
@@ -281,7 +290,7 @@ func (s *Store) Record(v Event) (Event, error) {
 			return v, e
 		}
 	case "notice":
-		if !one(v.Action, "concern", "corrected", "retracted", "reinstated", "superseded", "changed", "deleted", "no notice found") || v.Reporter == "" {
+		if !one(v.Action, "concern", "corrected", "retracted", "reinstated", "superseded", "changed", "deleted", "no notice found") || strings.TrimSpace(v.Reporter) == "" || v.Link != "" && !SafeLink(v.Link) {
 			return v, Invalid
 		}
 		if _, e = time.Parse(time.RFC3339, v.At); e != nil {

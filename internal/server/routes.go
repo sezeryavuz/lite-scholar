@@ -33,6 +33,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		fail(w, 403, "scope")
 		return
 	}
+	if p.Audience != "" && k != "runs" && k != "editions" && k != "evidence" {
+		fail(w, 403, "scope")
+		return
+	}
 	switch k {
 	case "collections":
 		v = M{"library": p.Library, "profile": st.Profile}
@@ -71,14 +75,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			return
 		}
 		if !p.allows("search:local") {
-			for i := range run.Sources {
-				run.Sources[i].Request = ""
-				run.Sources[i].Next = ""
-			}
-			for i := range run.Hits {
-				run.Hits[i].Why = "local match"
-			}
-			run.Observations = nil
+			scrubRun(&run)
 		}
 		if run.Status == "failed" && op == "hits" {
 			send(w, 503, run)
@@ -99,6 +96,14 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			a, err := st.Run(base)
 			e = err
 			v = library.Diff(a, run)
+		case "screening":
+			if !s.Lab || p.Role != "owner" && !p.allows("screen:write") && !p.allows("adjudicate:write") {
+				fail(w, 403, "scope")
+				return
+			}
+			items, err := st.Screening(id, p.Actor, p.Role == "reviewer")
+			e = err
+			v = M{"revision": st.Revision(), "items": items}
 		case "reviews":
 			if p.Audience != "" {
 				fail(w, 403, "scope")
@@ -192,7 +197,9 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m.Note = ""
 			}
 			if p.Role != "owner" {
-				m.Rights = library.Rights{Basis: m.Rights.Basis}
+				m.Rights = library.Rights{Basis: m.Rights.Basis, Attribution: m.Rights.Attribution}
+				m.Note = ""
+				m.Native = ""
 			}
 			v = M{"edition": m, "warning": m.Warning(st.Now())}
 		} else {
@@ -208,6 +215,12 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		e = err
 		if e == nil && (ev.Kind != "evidence" || !s.visible(p, ev.Edition)) {
 			e = library.Missing
+		}
+		if p.Audience != "" {
+			if ev.Run != p.Audience {
+				e = library.Missing
+			}
+			ev.Reviewer, ev.Note, ev.Reason, ev.Scope, ev.Prior = "", "", "", "", ""
 		}
 		v = ev
 	case "exports":
@@ -249,7 +262,8 @@ func (s *Server) visible(p *Principal, id string) bool {
 	}
 	for _, h := range r.Hits {
 		if h.Edition == id {
-			return true
+			m, e := s.Store.Edition(id)
+			return e == nil && m.Rights.Lab
 		}
 	}
 	return false
@@ -271,6 +285,9 @@ func errResult(e error) (int, M) {
 func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
+	if k == "adjudications" || k == "decisions" && p.Audience != "" {
+		return s.panel(r, p, b, k == "adjudications")
+	}
 	if k == "simulations" && id == "" {
 		return s.simulate(r, p, b)
 	}
@@ -363,7 +380,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 		return 202, M{"job": job, "status_url": "/v1/jobs/" + job, "run": run.ID, "state": "complete"}
 	case "decisions", "evidence", "relations", "claims", "notices":
 		var ev library.Event
-		if library.Decode(b, &ev) != nil || ev.ID != "" || ev.At != "" {
+		if library.Decode(b, &ev) != nil || ev.ID != "" || ev.At != "" || ev.Blind || len(ev.Resolves) != 0 || ev.Reviewer != "" {
 			return errResult(library.Invalid)
 		}
 		ev.Kind = strings.TrimSuffix(k, "s")
