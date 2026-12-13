@@ -1,0 +1,103 @@
+# Check a search and its evidence
+
+Use a clean checkout and only the authored data in [testdata/bench](../testdata/bench/README.md) and the synthetic application example. Prepare [the build](../README.md#build-from-source) first. Keep results, independent judgments and any disagreements in a new private temporary directory. The examples below are offline. These procedures grant no access to a provider, personal library or publication channel.
+
+## Verify a citation
+
+Start with the original bytes and a separately retained digest. In the two-line example, compare bytes without a final newline or any typographic substitution.
+
+```sh
+python3 -B - <<'PY'
+import hashlib
+source = b"Results\nShade reduced noon canopy temperature by 2 C in plot A."
+quote = source[8:63]
+assert len(source) == 63 and quote == source.split(b"\n")[1]
+assert hashlib.sha256(source).hexdigest() == "fad81859902770b919832147c5ade33440768818b5d4a3840e03b6af3fbcad01"
+assert hashlib.sha256(quote).hexdigest() == "669443d0ae786f8a6a748745ecc39256fb14f0d4d2528d11dea27d0871c8e34b"
+print(quote.decode())
+PY
+python3 -B scripts/client.py
+scripts/smoke.sh
+```
+
+1. Verify the snapshot, permission, current notices, edition and complete source hash before comparing any excerpt. Check the section, paragraph and half-open UTF-8 offsets against the original, including line endings and repeated sentences. The [client](../scripts/client.py) verifies both editions, a restricted token, the exact locator, the quotation digest, an incompatible endpoint and an unavailable service. Do not send a private question to resolve a citation.
+2. For a PDF, compare the physical page with the printed label, neighboring paragraphs and any figure or table note. Record the caption, row and column labels, unit, sign and bounding region. Retain the artifact digest, page number, extraction version and related regions. A successful parser cannot replace the reader. [OCR](ocr.md) always needs visual review.
+3. Check the result separately from its interpretation. Follow finding `c1` to review `ev1` and edition `e2`. The linked journal report has no inspected wording. The plot B abstract provides a counterexample to generalization and leaves the uncertainty unknown. An unobserved yield outcome remains unsupported. Report the limits of these comparisons.
+4. Compare `s0` with `s1`. A later warning leaves the earlier quotation unchanged. Recheck permission on every read. If bytes or rights changed, quarantine the affected finding, preserve lawful history, communicate lost coverage and require a new review for the replacement.
+
+Stop on a wrong edition, missing context, altered hash, stale status used affirmatively, uncertain permission or an automatic OCR confirmation. Give the reviewer a synthetic case ID, release candidate, expected and observed range, hash comparison, rights decision and missing checks. Do not include licensed text in a public report.
+
+## Reproduce a ranking regression
+
+```sh
+scratch=$(mktemp -d)
+python3 -B scripts/corpus.py "$scratch/base"
+python3 -B scripts/replay_cases.py "$scratch/replay"
+for f in corpus.json judgments.json; do cmp "testdata/bench/$f" "$scratch/base/$f" || exit 1; done
+for f in replay.json replay-labels.json; do cmp "testdata/bench/$f" "$scratch/replay/$f" || exit 1; done
+export GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension
+go test -count=1 -v ./internal/validation -run 'Test(Retrieval|FrozenProviderRanks|IndependentDiscussion|NearNames|DiscussionAndArtifact|Graph|Watch|Windows)'
+go test -count=1 -v ./internal/library -run 'Test(Case|TextAnchors|IdentifierWrappers|LiteralDoes|EditionAndPublication)'
+REQUIRE_PDF=1 go test -count=1 -v ./internal/document
+scripts/cells.sh
+go test -count=1 ./internal/exchange
+```
+
+Compare two isolated revisions on the same manifest and toolchain. Record the question ID, route order, profile, translated groups, field restrictions, date basis, cursor, missing page, cutoff, raw rank, family and edition. Reproduce the earliest changed result before changing the algorithm. Keep names and correction links tentative. Preserve both original editions and all votes when reversing a grouping.
+
+**Scoring.** Count a family only at first appearance. Each evaluated question has ten positives. Precision at ten divides relevant entries by ten, including empty slots. Recall at twenty divides distinct relevant families by ten. The macro means average six questions per language. Each language must independently meet 0.70 precision and 0.90 recall in research, 0.60 and 0.80 for discussion, and a per-question recall floor of 0.70. Missing responses stay in the outage denominator.
+
+FTS5 uses Unicode tokenization with diacritics retained, separate Turkish casing and title, abstract and body weights of 5, 2 and 1. The rank fusion score sums `1 / (60 + rank)` over independent routes with one best rank per family per lane. Ties break by family and edition. Preserve the unfused lists. A mirror of the same originating host has one vote with the original.
+
+## Measured synthetic regressions
+
+The observations here are from the local test run at `d5cbb03`. [FieldCheck-v1 and Watch-EN-TR-v2](../testdata/bench/README.md) were frozen at `2692f9e`. [RouteReplay-v1](../testdata/bench/replay.json) was frozen at `a505f44` before its scorer ran. The original discussion labels share positions with scholarly relevance. The supplement gives 120 discussion roots distinct identities and purpose-based labels. Ads repeat terms. Neither exercise has been independently judged.
+
+| Method | EN precision@10 | TR precision@10 | EN recall@20 | TR recall@20 | Lowest recall |
+|---|---:|---:|---:|---:|---:|
+| FieldCheck bilingual lexical or fused | 60/60 | 60/60 | 60/60 | 60/60 | 1.00 |
+| Watch monolingual lexical | 30/60 | 30/60 | 30/60 | 30/60 | 0.50 |
+| Watch bilingual lexical | 60/60 | 60/60 | 60/60 | 60/60 | 1.00 |
+| Fixed broad pages alone, including loss of both supplements | 42/60 | 42/60 | 48/60 | 48/60 | 0.80 |
+| Pure mirror alone | 42/60 | 42/60 | 48/60 | 48/60 | 0.80 |
+| Regional alone | 30/60 | 30/60 | 30/60 | 30/60 | 0.50 |
+| Specialist alone | 30/60 | 30/60 | 30/60 | 30/60 | 0.50 |
+| Ordered union | 42/60 | 42/60 | 60/60 | 60/60 | 1.00 |
+| Broad plus one-hop candidates | 42/60 | 42/60 | 60/60 | 60/60 | 1.00 |
+| Provider fusion without local scoring | 54/60 | 54/60 | 60/60 | 60/60 | 1.00 |
+| Fixed pages plus local scoring | 60/60 | 60/60 | 60/60 | 60/60 | 1.00 |
+| Original discussion regression | 60/60 | 60/60 | 60/60 | 60/60 | 1.00 |
+| Separate roots, forum alone | 35/60 | 35/60 | 35/60 | 35/60 | 0.40 |
+| Separate roots, community alone | 25/60 | 25/60 | 25/60 | 25/60 | 0.20 |
+| Separate roots, local BM25 | 44/60 | 44/60 | 60/60 | 60/60 | 1.00 |
+| Separate roots, fusion | 46/60 | 46/60 | 60/60 | 60/60 | 1.00 |
+
+For both translations of each topic, precision counts on the separate discussion set were 8, 7, 8, 8, 7 and 8 out of ten in topic order. The 14 misses per language concern top-ten placement. All ten eligible roots appeared by rank twenty in every topic. Each paired language gap is zero on these fixtures. The two translations use the same bilingual concept groups and eligible records. They are highly dependent. Equal results say little about linguistic parity on unseen queries. Only synthetic examples of six topics were measured. There is no population confidence interval or live-effectiveness estimate.
+
+For each topic the following fixed order consumes two simulated pages per source. Removing the broad index while leaving its mirror retains those families. Removing the mirror leaves the same coverage and must leave ranking votes unchanged. The graph exercise appends the separate candidate pool from three seeds, with nine direction lookups. It cannot establish relevance by citation alone.
+
+| Route | Relevant families | First contributed | Lost if removed | First contributed per ten attempts |
+|---|---:|---:|---:|---:|
+| Broad | 8 | 8 | 0 | 40 |
+| Mirror | 8 | 0 | 0 | 0 |
+| Regional | 5 | 1 | 1 | 5 |
+| Specialist | 5 | 1 | 1 | 5 |
+
+The top twenty contained relevant records in both languages, three contributing scholarly origins and ten planted study units, plus two originating hosts in the separate discussion test. The core input has 20 repeated observations out of 152 (13.16%), 132 editions and 120 families. All 20 repeats grouped, with no false automatic merge in 20 additional near pairs. The 20 reviewed joins were reversed without byte drift. The test with 240 replies left 120 without study links, preserved 24 versioned datasets and counted zero extra confirmations for ten syndicated stories.
+
+**Fourteen simulated days.** Both runs produced 120/120 intended transitions with zero false alerts across twelve topic-weeks. All 240 overlap controls were quiet, including changed rankings. All 30 notices, including six retractions, surfaced. The healthy availability-to-inbox p95 was 21 hours against a 26-hour limit. The run with two interruptions took 38 hours p95, with two explicit recoveries and no right-censored events. Event-to-deposit lag was 65 hours p95. Observation and inbox share a synthetic timestamp. The measured local freeze-to-inbox p95 was under 6 ms in both runs against the two-minute manual limit. No live service was timed.
+
+See [measurement notes](measurements.md) and [the gate history](acceptance.md) for machine, documents, workloads, failures and review dependencies. No model runs are part of these results. A new optional retrieval method needs fresh held-out topics, vetted weights, resource headroom and at least five percentage points recall gain in **each** language with at most two points of precision loss. The current synthetic lexical ceiling leaves no such headroom.
+
+## Independent review
+
+```sh
+review=$(mktemp -d)
+python3 -B scripts/review.py --role retrieval --out "$review/retrieval.json"
+python3 -B scripts/review.py --role evidence --out "$review/evidence.json"
+python3 -B scripts/review.py --self-test
+```
+
+Use separate copies for authorized reviewers. Only the `decision` and `reason` fields may change. Reviewers check the translations, inclusion and exclusion reasons, relevant misses, original editions, literal spans and contrary cases without viewing the automated rankings. The [worksheet generator](../scripts/review.py) omits expected answers. Source IDs are pseudonymous and the public fixtures are inspectable. This cannot guarantee blinding.
+
+Keep the two original files private. Run `python3 -B scripts/review.py --role evidence --compare "$review/a.json" "$review/b.json" --out "$review/disputes.json"` on completed, independent copies. Repeat for retrieval. Stop on substituted inputs or missing judgments. Hand the disagreements and uncertainty list to an accountable maintainer. Require independent checks of images, rights and interpretations outside these worksheets. Report every unresolved dispute, subgroup miss, adverse outcome and resource regression. Never edit the frozen input after observing an error. A fresh holdout and a separately cleared field sample are needed for any real quality comparison.
