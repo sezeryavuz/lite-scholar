@@ -237,7 +237,8 @@ function createStrategyEditor(){
       el('h3','Exact match expression'),el('pre',p.expression),el('p',p.recipe),
       el('h3','Matching limits'),el('pre',JSON.stringify({...p.filters,from:p.from,through:p.to},null,2)),
       detail('Saved strategy digest',el('code',p.plan)),
-      button('Search this revision',()=>execute(id,p.plan,p.revision),true))
+      row(button('Search this revision',()=>execute(id,p.plan,p.revision),true),button('Compare sources',()=>sourceOptions(id,preview))))
+    $('modal').scrollTop=0
   }
   async function save(look){
     if(busy||!$('search').reportValidity())return

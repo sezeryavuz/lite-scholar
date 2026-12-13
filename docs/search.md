@@ -77,6 +77,41 @@ Run `npm test` after preparing the [browser test dependencies](maintenance.md).
 The [catalog exercise](../scripts/strategy.cjs) checks the example, including
 a language switch, a 320 px layout and the exact expression on reopen.
 
+## Compare sources without contacting them
+
+From the saved expression, choose **Compare sources**. The list starts
+with broad indexes and reflects the question's lanes and languages.
+English and Turkish term variants can produce multiple requests per
+source. A single fixed feed has one request with local filtering.
+An exact DOI proposes individual identifier lookups. Literal text, local
+edition IDs and ambiguous identifiers stay in the library.
+
+1. Expand **Mapping and limits for OpenAlex**. Compare the numbered terms
+   with your local expression. Numbering starts over for each variant.
+   Only the names of private fields appear. A value such as
+   `(term1 OR "phrase2") AND (term3)` shows the logical grouping.
+2. Compare Crossref's bibliographic field. The same three labels lose
+   their operators. Keep title constraints, omissions and the precise
+   date range for local screening. A year or month alone never becomes an
+   exact day in this preview. Check the source clock and missing dates.
+3. Check the stop reasons. A local unit ceiling cannot establish an
+   upstream allowance. Each maximum assumes a single route. The request,
+   byte and unit totals cover the hypothetical first pages, before retries.
+4. Move sources up or down, remove them or add individual mappings. Use
+   **Add Health**, **Add Computing** or **Add Research data** when those
+   groups suit the question. The picker respects the selected evidence
+   lanes. Review any sources listed under **Excluded sources**.
+5. **Save order as new revision** stores that order in the private protocol.
+   It leaves the original intact. **Search this revision** still uses the
+   local index. Reopen the saved expression to see the order again. After
+   editing terms, compare the new revision afresh. The source list confers
+   no permission and has no link to a dispatch operation.
+
+The [browser exercise](../scripts/options.cjs) covers keyboard focus after
+reordering, narrow screens, a failed comparison, prior revisions and the
+unchanged ledger. The [owner response](api.md#compare-source-mappings)
+includes the symbolic operations and their current estimates.
+
 ## Understand a simulated result
 
 Open **Original result lists** below the coverage report. Selecting a row

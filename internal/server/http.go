@@ -176,8 +176,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/app.js", "/strategy.js", "/compare.js", "/discovery.js", "/app.css":
-			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/strategy.js": "text/javascript", "/compare.js": "text/javascript", "/discovery.js": "text/javascript", "/app.css": "text/css"}[path]
+		case "/", "/app.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/app.css":
+			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/strategy.js": "text/javascript", "/compare.js": "text/javascript", "/options.js": "text/javascript", "/discovery.js": "text/javascript", "/app.css": "text/css"}[path]
 			if path == "/" {
 				path = "/index.html"
 			}

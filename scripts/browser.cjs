@@ -30,6 +30,12 @@ async function main(){
     await page.goto(origin)
     await page.fill('#code',code)
     await page.press('#code','Enter')
+    if(process.argv.includes('--options')){
+      await require('./options.cjs')(page,click,shot)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--cache')){
       await require('./cache.cjs')(page,click)
       assert.equal(external,0)
