@@ -216,3 +216,9 @@ release.
 | Transient lookup | 8e24b1f | failed | A location became a durable hit. Two incomplete responses were accepted |
 | Transient lookup | d86f2af | passed | [Twelve concurrent confirmations](../internal/server/locations_test.go) returned one temporary review. No copies in receipts, files or exports. Four 320 px checks after correcting delayed dialog cleanup. Disabling blocked the next request. Replay cost zero attempts |
 | Operational access | d86f2af | blocked | [Offline examples](sources.md) establish no provider permission, real contact safety, eligibility, absolute coverage or ongoing availability |
+| Integrated checks | dea1032 | passed | Sixteen local macOS checks including clean receipts, citation warnings, contract, browser, restored export and unsigned package |
+| Repository visibility | dea1032 | failed | Four new cases accepted draft or unpublished metadata or conflicting DOIs |
+| Repository visibility | 475273b | passed | [31 mixed-page denials](../internal/provider/deposit_test.go), exact lookup, separate license and credit, filtered dates, 51 records with a cursor, nine altered continuation links rejected |
+| File authorization | 475273b | failed | The general authored record permission still allowed retrieval and quotation on two metadata-only records |
+| Versioned data | 2504b2c | passed | [Recovery and calendar](../internal/provider/deposit_run_test.go) including four retained attempts and one missing update. Both permissions denied. Two versions per source, zero trial increments, offline navigation at 320 px and three identical study replays after restart |
+| Repository eligibility | 2504b2c | blocked | No live acceptance, repository file grants, guest eligibility or independent terms approval |
