@@ -140,3 +140,23 @@ release.
 | Branch verification | 315e45b | passed | [Push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49134169976) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49134176058) each passed four jobs. The packaged amd64 runtime measured 57,692,160 bytes at busy peak |
 | Live discovery | 315e45b | untested | No requests to an upstream service. Access terms, price, eligibility, rights and live effectiveness need separate confirmation |
 | Hosted readiness | 315e45b | blocked | Independent review of security, rights, cost, native containment and combined operational evidence remains open |
+
+## Disclosure, recovery and review integrity
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Dispatch boundary | 22d6893 | passed | Seventeen disallowed destination or request changes, twelve synthetic probe outcomes and no reflected authorization material |
+| Session isolation | 5d364e4 | passed | [Three sessions](security-review.md#what-the-canaries-cover), 34 loopback calls, one test debit, no old binding on restore. In-process test operator used 4,096 nonces and rejected nine identity changes and tampering |
+| Independent key boundary | 5d364e4 | blocked | No production key authority, persistent provider secrets disabled. Proxy, host memory and crash policy require separate verification |
+| Isolated volume | 1c6663f | passed | [Two traces](measurements.md#credential-and-image-checks), two zero-cost previews, rotation, restart, disk scan and rollback to matching backup |
+| Native and image inspection | a985772 | passed | 16 local checks and four jobs on each of [push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49135888730) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49135892541). Eleven negative image variants, verified publisher binary and application layers |
+| Link policy | 89c1b81 | passed | Inert references only. Ambiguous destinations, local network names and unsafe feed identifiers suppressed |
+| Specialist paging | c306dce | passed | Eleven synthetic multi-page sources, 24 pagination conflicts, scoped keys and TR Dizin order |
+| Upstream quota windows | 2892a79 | passed | Currency and request balances kept separate. Cancellations, service backoff, restart and 20 simultaneous claims on a final unit |
+| Cited summary | b5c219d | passed | [Local check](science.md#review-a-cited-summary), 60/60 bindings, 30/30 supported cases, both sides in 15/15 conflicts, 15/15 abstentions. Current revision and corrected edition rechecked in a second tab |
+| Citation entailment | b5c219d | blocked | A reviewer must judge each statement against the full source. No model or external generation |
+| Restricted projection | b5c219d | failed | New tests reproduced a cached response after lab sharing changed, full-text notes after narrower grants and unapproved metadata fields |
+| Restricted projection | 61b9703 | passed | Three rights changes across nine paths. No cached or partial view. Narrower aliases lost full-text notes and previous receipts. Browser cleared revoked access and disposable client passed |
+| Review history | 1405f0c | passed | One successful correction per twelve simultaneous edits in six race runs. Title and full-text choices remain separate. Stale browser edits retain their draft. A new quotation requires an explicit claim revision |
+| Actual upstream access | 1405f0c | untested | All new connector work exercised controlled local responses only |
+| Publication and deployment | 1405f0c | blocked | Independent rights, science, security, operating costs, protection settings and release authorization remain open |

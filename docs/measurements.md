@@ -212,3 +212,37 @@ Revision `315e45b` repeated the network-isolated Linux arm64 container exercise 
 The preceding busy-day simulation took 4.8288 s and 1.79178 CPU seconds. Transient storage peaked at 5,439,488 bytes. The shared ledger reached 144 metadata attempts and 36 MiB, including 96 automated starts and 24 MiB, and two confirmed files totaling 3,022 bytes. The figures do not include any real provider, proxy or billing traffic.
 
 Both running processes stopped serving data and failed readiness after an intentional marker change. Only liveness remained available. A verified restart recovered the digest. A stopped busy backup occupied 319,488 bytes and took 98.73 ms. Restore, integrity and hash verification took 665.12 ms. Three replays under UTC, America/Chicago and Europe/Istanbul agreed. A corrupted disposable copy failed integrity. Restoring the earlier executable's matching backup and verifying the result took 98.80 ms. These timings exclude incident detection and operator actions.
+
+## Credential and image checks
+
+The local Linux arm64 VM repeated both isolated volume traces at `1c6663f` with a session-only synthetic binding. Two previews needed no provider attempt. The old handle was unusable after replacement. The file scan looked for the test canary, including in saved application state. Logs, memory dumps, proxies and storage outside this controlled exercise still need operator review.
+
+| Measurement | Ordinary | Busy |
+|---|---:|---:|
+| Idle service RSS, bytes | 19,382,272 | 19,537,920 |
+| Web interval, seconds | 1.1020 | 1.6352 |
+| Samples | 110 | 163 |
+| Kernel cgroup peak, bytes | 54,345,728 | 102,477,824 |
+| Peak helper RSS, bytes | 0 | 12,394,496 |
+| Cgroup CPU time, seconds | 0.18887 | 0.66360 |
+| Saved peak, allocated bytes | 8,568,832 | 8,761,344 |
+| Sampled transient peak, bytes | 0 | 8,192 |
+| Calls and response body bytes | 36 / 187,152 | 72 / 1,334,786 |
+| Replacement to verified digest, ms | 78.81 | 50.63 |
+| Forced interruption to verified digest, ms | 48.69 | 50.12 |
+
+The separate busy-day intake used 1.4264 s wall time, 1.01734 CPU seconds and up to 1,048,576 transient bytes. It reached 144 metadata starts and 36 MiB, including 96 automated starts and 24 MiB. Two confirmed file transfers totaled 3,022 bytes. Synthetic traffic stayed in the test harness. A zero transient sample may miss short-lived files.
+
+Stopped backup occupied 319,488 bytes and took 59.79 ms. Restore through digest verification took 139.95 ms. Three time zones agreed. One deliberately damaged copy failed verification. The previous binary and its matching backup recovered the same example file in 57.49 ms.
+
+At `a985772` the [PR package job](https://github.com/sezeryavuz/lite-scholar/actions/runs/49135892541) also scanned the actual Linux amd64 image layers. Its ephemeral busy run recorded 19,304,448 idle service bytes, 57,782,272 kernel peak bytes, 0.42452 CPU seconds and 72 web calls in 1.2875 s. The two recoveries took 19.84 and 17.65 ms. Memory-backed storage and different hardware make these separate observations.
+
+## Cited reading aid
+
+On the macOS arm64 host at `b5c219d`, a compiled test executable took 1.92 s wall time and 0.34 CPU seconds including fixture creation. Maximum resident memory was 18,366,464 bytes. Across 60 cases, median compilation of the inspected statements took 0.276 ms, p95 0.520 ms and maximum 0.718 ms. These short fixtures exercise deterministic links and abstention. They do not measure understanding or clinical or scientific accuracy.
+
+```sh
+work=$(mktemp -d)
+go test -tags sqlite_fts5,sqlite_omit_load_extension -c -o "$work/citations" ./internal/library
+/usr/bin/time -l "$work/citations" -test.v -test.run '^TestSixtyBriefs$'
+```
