@@ -87,3 +87,21 @@ cannot regenerate it. Recheck current rights and create a new preview.
 | 429 | Stop and inspect rate limits. Each principal has at most 240 API calls per minute. |
 | 503 | Check readiness and saved coverage. A failed hits page can carry a diagnostic snapshot. |
 | 507 | Review the projected space. Preserve research and current recovery copies. |
+
+## Compare, acknowledge and reopen
+
+`GET /v1/runs/s1/diff?base=s0` compares the two saved snapshots. For an
+immediate refresh after loss of coverage, the comparison first finds the last
+comparable successful observation per affected source. Choose another baseline
+in Changes to compare the two snapshots directly. A file digest change prompts
+inspection, even when a correction or retraction also arrived. A failed source
+does not establish that its records disappeared.
+
+`GET /v1/alerts` returns the latest 100 alerts. To traverse acknowledged and
+unacknowledged history use `GET /v1/alerts/stream?limit=25` and pass each
+`next_cursor` as `cursor` until the field is absent. Each cursor is bound to
+the reader and library. New arrivals do not shift a page already in progress.
+Only review access outside a snapshot projection can read the full stream.
+`POST /v1/alerts/{id}/ack` records acknowledgment. Changes on the same
+family can contain several mentions. Inspect their source snapshot before
+counting studies. Withdrawal can remove those details afterwards.

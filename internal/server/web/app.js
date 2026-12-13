@@ -121,7 +121,7 @@ async function openRun(id){
   events=await request('runs/'+id+'/reviews')
   $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
-  $('changes').disabled=!run.base
+  $('changes').disabled=!run.base && $('runs').options.length<2
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
   const coverage=gaps.length?'Partial coverage · '+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
@@ -298,9 +298,18 @@ $('review').onclick=act(()=>{
   for(const v of events.filter(v=>v.kind==='claim'||v.kind==='decision')) $('panel').append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
   for(const h of hits)$('panel').append(el('hr'),button(h.title,()=>decision(h)))
 })
-async function changes(){
-  const diff=await request('runs/'+run.id+'/diff')
-  panel('Change inbox',el('h2','Since the previous snapshot'))
+async function changes(baseline){
+  const versions=[...$('runs').options].filter(o=>o.value!==run.id)
+  const base=typeof baseline==='string'?baseline:run.base||versions[0]?.value
+  if(!base)return
+  const diff=await request('runs/'+run.id+'/diff?base='+encodeURIComponent(base))
+  const selection=field('Compare with',[])
+  if(run.base&&!versions.some(o=>o.value===run.base))versions.push(new Option('Previous snapshot',run.base))
+  for(const o of versions)selection.input.add(new Option(o.text,o.value))
+  selection.input.value=base
+  selection.input.onchange=act(()=>changes(selection.value))
+  panel('Change inbox',el('h2',base===run.base?'Since the previous snapshot':'Compared with the selected snapshot'),selection.label)
+  if(base!==run.base)$('panel').append(el('p','This compares two selected snapshots directly. Check their dates and coverage before interpreting differences.'))
   if(!diff.length)$('panel').append(el('p','No observed differences in these saved results.'))
   diff.sort((a,b)=>Number(b.kind.includes('coverage'))-Number(a.kind.includes('coverage')))
   for(const v of diff)$('panel').append(el('h3',v.kind),el('p',[v.family,hits.find(h=>h.edition===v.edition)?.title,v.from,v.to].filter(Boolean).join(' · ')))
@@ -718,9 +727,11 @@ async function watchPanel() {
       },true))
   }))
 }
-async function alertsPanel(){
-  const list=await request('alerts')
-  panel('Updates',el('h2','Recent changes'),el('p','The latest 100 records stay visible after acknowledgment. A missing record alone cannot establish withdrawal.'))
+async function alertsPanel(cursor=''){
+  if(typeof cursor!=='string')cursor=''
+  const {items:list,next_cursor:next}=await request('alerts/stream?limit=25'+(cursor?'&cursor='+encodeURIComponent(cursor):''))
+  panel('Updates',el('h2',cursor?'Earlier changes':'Recent changes'),el('p','Acknowledged changes stay in the history. A missing record alone cannot establish withdrawal.'))
+  if(cursor)$('panel').append(button('Newest changes',()=>alertsPanel()))
   if(!list.length)$('panel').append(el('p','No recorded changes yet.'))
   const sections=['Warnings','Findings','Coverage']
   for (const group of sections) {
@@ -742,11 +753,12 @@ async function alertsPanel(){
       }))
       if(!item.acknowledged)actions.append(button('Acknowledge',async()=>{
         await request('alerts/'+item.id+'/ack',{})
-        await alertsPanel()
+        await alertsPanel(cursor)
       }))
-      $('panel').append(el('p',[c.family,c.kind,c.to,item.acknowledged?'Acknowledged':''].filter(Boolean).join(' · ')),actions)
+      $('panel').append(el('p',[item.at?.slice(0,10),c.family,c.kind,c.to,item.mentions>1?item.mentions+' observations':'',item.acknowledged?'Acknowledged':''].filter(Boolean).join(' · ')),actions)
     }
   }
+  if(next)$('panel').append(button('Earlier changes',()=>alertsPanel(next)))
 }
 $('updates').onclick=act(alertsPanel)
 $('calendar').onclick=act(watchPanel)

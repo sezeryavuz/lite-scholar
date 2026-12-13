@@ -69,6 +69,7 @@ var operations = []operation{
 	{"POST", "/subscriptions/{id}/step", "step", "owner", "step", "saved", "201", "Simulate one occurrence against the real installation ledger."},
 	{"DELETE", "/subscriptions/{id}", "unsubscribe", "owner", "empty", "object", "200", "Revoke a calendar grant."},
 	{"GET", "/alerts", "alerts", "review:read", "", "Alert[]", "200", "Read the latest 100 alerts with acknowledgment history."},
+	{"GET", "/alerts/stream", "alertHistory", "review:read", "", "alertPage", "200", "Page the complete inbox, including acknowledged history, newest first."},
 	{"POST", "/alerts/{id}/ack", "acknowledge", "review:write", "empty", "object", "200", "Acknowledge an in-app change."},
 	{"POST", "/exports", "export", "export:create", "Export", "exportPreview", "200", "Preview a pinned local or redacted bundle. A replay checks current rights."},
 	{"POST", "/exports/{id}/confirm", "confirmExport", "export:create", "digest", "Bundle", "200", "Confirm the reviewed digest for this audience."},

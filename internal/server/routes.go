@@ -292,11 +292,36 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		s.exportReply(w, p, id)
 		return
 	case "alerts":
-		if p.Audience != "" {
+		if p.Audience != "" || !p.allows("review:read") && !p.allows("review:write") {
 			fail(w, 403, "scope")
 			return
 		}
-		v, e = st.Alerts()
+		if id == "stream" {
+			filter := library.Digest([]string{"alert-history", p.Actor, p.Library})
+			limit, before := 25, 0
+			if q.Has("limit") {
+				limit, _ = strconv.Atoi(q.Get("limit"))
+			}
+			if q.Has("cursor") {
+				before = s.readCursor(filter, q.Get("cursor"), 1<<31-1)
+			}
+			if before < 0 || limit < 1 || limit > 100 {
+				fail(w, 422, "invalid_page")
+				return
+			}
+			items, next, err := st.AlertPage(before, limit)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			page := M{"items": items}
+			if next != 0 {
+				page["next_cursor"] = s.cursor(filter, next)
+			}
+			v = page
+		} else {
+			v, e = st.Alerts()
+		}
 	default:
 		fail(w, 404, "unsupported")
 		return

@@ -1,33 +1,5 @@
 package library
 
-import "encoding/json"
-
-type Alert struct {
-	ID           string `json:"id,omitempty"`
-	Run          string `json:"run,omitempty"`
-	Change       Change `json:"change,omitempty"`
-	Acknowledged bool   `json:"acknowledged,omitempty"`
-}
-
-func (s *Store) Alerts() ([]Alert, error) {
-	rows, e := s.DB.Query("select content,ack from alert order by rowid desc limit 100")
-	if e != nil {
-		return nil, e
-	}
-	defer rows.Close()
-	out := []Alert{}
-	for rows.Next() {
-		var a Alert
-		var b []byte
-		var ack bool
-		if rows.Scan(&b, &ack) != nil || json.Unmarshal(b, &a) != nil {
-			return nil, Damaged
-		}
-		a.Acknowledged = ack
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
 func (s *Store) commitRun(r Run) error {
 	var changes []Change
 	if r.Base != "" {
@@ -48,8 +20,7 @@ func (s *Store) commitRun(r Run) error {
 	if _, e = tx.Exec("insert into run values(?,?,?)", r.ID, r.Question, JSON(r)); e != nil {
 		return e
 	}
-	for _, c := range changes {
-		a := Alert{ID: Digest([]any{r.Lineage, c}), Run: r.ID, Change: c}
+	for _, a := range digestAlerts(r, changes) {
 		if _, e = tx.Exec("insert or ignore into alert(id,content)values(?,?)", a.ID, JSON(a)); e != nil {
 			return e
 		}

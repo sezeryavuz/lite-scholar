@@ -114,7 +114,8 @@ func models() M {
 		"local": "mode?=string revision?=integer plan?=string base?=string",
 		"job":   "job?=string state=string run?=string status_url?=string",
 		"empty": "", "literal": "literal=string", "bounds": "start=integer end=integer",
-		"notices": "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
+		"alertPage": "items=Alert[] next_cursor?=string",
+		"notices":   "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
 		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",
 		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
@@ -175,7 +176,7 @@ func describeOperation(op operation) M {
 		}
 		spec["requestBody"] = M{"required": op.Input != "empty", "content": M{media: M{"schema": input}}}
 	}
-	query := map[string]string{"snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
 		if key == "revision" || key == "limit" || key == "start" || key == "end" || key == "number" {

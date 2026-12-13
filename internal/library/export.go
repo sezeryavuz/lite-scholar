@@ -261,18 +261,31 @@ func Diff(a, b Run) []Change {
 			if h.Lane == "discussion" {
 				kind = "thread activity"
 			}
-		} else if h.Hash != prior.Hash {
-			kind = "changed source span · inspect"
-		} else if h.Status != prior.Status {
-			kind = h.Status
-		} else if h.Title != prior.Title {
-			kind = "metadata changed"
+		} else {
+			if h.Status != prior.Status {
+				kind = h.Status
+				if kind == "" {
+					kind = "notice unchecked"
+				}
+			}
+			// A file change never suppresses a concurrent retraction. A
+			// title correction alone says nothing about the author's claim.
+			if h.Hash != prior.Hash {
+				out = append(out, Change{h.Family, h.Edition, "changed source span · inspect", prior.Status, h.Status})
+			}
+			if h.Title != prior.Title || h.Date != prior.Date || h.Link != prior.Link || h.Language != prior.Language {
+				out = append(out, Change{h.Family, h.Edition, "metadata changed", prior.Status, h.Status})
+			}
 		}
 		if kind != "" {
 			out = append(out, Change{h.Family, h.Edition, kind, prior.Status, h.Status})
 		}
 	}
+	current := losses(b.Sources)
 	for _, h := range a.Hits {
+		if c, ok := current[h.Source]; ok && !one(c.Status, "ok", "empty") {
+			continue
+		}
 		if !seen[h.Edition] {
 			out = append(out, Change{h.Family, h.Edition, "not observed this run", h.Status, ""})
 		}
