@@ -669,3 +669,32 @@ reference separately.
 ```sh
 GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension' GOPROXY=off go test -count=1 -race -run '^TestInstitute' ./internal/provider
 ```
+
+## Check discussion identity and recovery
+
+The [index and item parser](../internal/provider/hn.go) checks two independent
+contracts. Algolia uses zero-based pages, separate story and comment tags,
+optional story scope and UTC creation bounds. The [official
+API](https://github.com/HackerNews/API) returns integer item pointers and
+ranked children. Verify both directions before following an edge. A child's
+immediate parent can differ from the root story. Search results alone cannot
+authorize a claim about the wording of a post. The [retention
+boundary](../internal/provider/hn_pointer.go) excludes bodies, snippets,
+profiles and arbitrary titles. Only authored example labels, safe targets
+and provenance for the synthetic pointers enter these snapshots.
+
+Run these checks after the [source build](../README.md#build-from-source).
+
+```sh
+go test -tags=sqlite_fts5,sqlite_omit_load_extension ./internal/provider -run '^Test(HN|Thread)'
+```
+
+The wide example has a root and 40 replies. Twelve starts in a fresh minute
+leave 29 pending. A confirmed continuation uses four starts. The remaining 25
+appear as a gap. A third continuation is unavailable. On a recent sample the
+list also consumes a start. Story 803 is deliberately absent from a comparable
+index page. If the index is down, lag stays unknown. A saved pointer and its
+age can accompany a failed official refresh. A deleted or absent item cannot
+be restored from index text. The [browser exercise](../scripts/hn.cjs) checks
+pointer separation, navigation and a fresh sample preview at 320 px. See
+[the API example](api.md#inspect-a-hacker-news-story-and-its-replies).

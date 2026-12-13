@@ -534,3 +534,42 @@ including entries filtered locally and deleted listings. Each header has
 `datestamp` and any `reported_doi` in the retained observations. Avoid
 treating an unmatched record or a missing listing as a scientific claim.
 See [repository limits and examples](sources.md#institutional-collection-example).
+
+## Inspect a Hacker News story and its replies
+
+Select `hn_search` and `hn_official` in the discovery simulator. Open
+**Discussion**, **Comment 702**, then **Hacker News item 702**. Compare the
+story ID and immediate parent. Only a checked parent present in this snapshot
+has a navigation button. The item URL illustrates the public permalink format
+using a synthetic ID. Both that string and the external story URL are inert.
+
+With an owner session, POST to `/v1/context`. Use the saved discovery run ID
+in place of `RUN`. Select a story or comment present in that snapshot.
+
+```json
+{"request":{"run":"RUN","mode":"thread","root":"701"}}
+```
+
+For a separate recent-story sample, omit `root` and use `"mode":"recent"`.
+This checks one list and up to twelve story IDs. It cannot recover older
+discussion or search comment text. The first minute permits at most eleven
+items after the list. Inspect `plan.starts`, `plan.starts_used` (zero if absent),
+`plan.structural_limit`, the host, path, time and balance. Send the same
+`request` with the preview's `digest` as a sibling `confirm` field and a new
+idempotency key. Read the returned run. A partial result can have both a
+resumable queue and items beyond the scope of this selection.
+
+For `context.pending`, preview again with `"resume":true`, the same mode and
+root and the *new* run ID. Confirm separately. `context.routes` preserves
+ordered request paths including repetitions. `context.excluded` holds
+unverified IDs and IDs beyond the depth or item limit. `context.removed`
+records absent or removed items. Neither list grants another request. Older
+snapshots without accounting for prior starts remain readable. Open a fresh
+preview for a new selection if such a snapshot cannot resume.
+
+Inspect `observations[].fields.identity` for the limit of official confirmation.
+A parent and story match establishes only the pointer chain at observation
+time. `assertions.date.raw` records Unix seconds, while `fields.date` is UTC.
+Index position and official lookup have different meanings. A lookup has no
+rank. Missing index matches can reflect scope, lag or ranking. No comparison
+establishes completeness, post wording or support for a finding.
