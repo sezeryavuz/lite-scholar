@@ -1,0 +1,92 @@
+package provider
+
+import (
+	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+)
+
+func routeKey(t Template) (string, string) {
+	q := t.Query
+	basis := q.Clock
+	if basis == "" {
+		switch {
+		case q.Op == "feed":
+			basis = "latest"
+		case q.From != "" && q.Provider == "hn_search":
+			basis = "creation"
+		case q.From != "" && q.Op == "search":
+			basis = "publication"
+		default:
+			basis = "sample"
+		}
+	}
+	q.Page = 0
+	q.Cursor = ""
+	q.From = ""
+	q.To = ""
+	q.Clock = basis
+	return library.Digest([]any{Version, q}), basis
+}
+
+// The synthetic calendar uses the last closed UTC day as a frozen upper
+// bound. The installation ledger always uses its own trusted clock.
+func (sc Scenario) rolling(templates []Template) ([]Template, error) {
+	if !sc.Scheduled || sc.due.IsZero() {
+		return templates, nil
+	}
+	var out, older []Template
+	upper := sc.due.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
+	for _, t := range templates {
+		q := t.Query
+		if q.Op != "search" {
+			out = append(out, t)
+			continue
+		}
+		q.To = upper.Format(time.DateOnly)
+		q.From = upper.AddDate(0, 0, -29).Format(time.DateOnly)
+		switch q.Provider {
+		case "crossref":
+			q.Clock = "index"
+			key, _ := routeKey(Template{Query: q})
+			if sc.progress != nil {
+				last, e := sc.progress(key)
+				if e != nil {
+					return nil, e
+				}
+				if last.Through != "" {
+					prev, e := time.Parse(time.DateOnly, last.Through)
+					if e != nil || prev.After(upper) {
+						return nil, library.Denied
+					}
+					q.From = prev.AddDate(0, 0, -2).Format(time.DateOnly)
+				}
+			}
+		case "openalex":
+			q.Clock = "publication"
+			backup := q
+			backup.Clock = "older"
+			days := 30 + 30*(upper.YearDay()%12)
+			backup.To = upper.AddDate(0, 0, -days).Format(time.DateOnly)
+			backup.From = upper.AddDate(0, 0, -days-29).Format(time.DateOnly)
+			extra, e := Translate(backup)
+			if e != nil {
+				return nil, e
+			}
+			older = append(older, extra)
+		case "hn_search":
+			q.Clock = "creation"
+			q.Op = "newest"
+			q.From = upper.AddDate(0, 0, -6).Format(time.DateOnly)
+		default:
+			out = append(out, t)
+			continue
+		}
+		updated, e := Translate(q)
+		if e != nil {
+			return nil, e
+		}
+		out = append(out, updated)
+	}
+	return append(out, older...), nil
+}

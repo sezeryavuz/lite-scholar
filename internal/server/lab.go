@@ -114,6 +114,10 @@ func scrubRun(r *library.Run) {
 	for i := range r.Sources {
 		c := &r.Sources[i]
 		c.Request = ""
+		c.Route = ""
+		if strings.HasPrefix(c.Reason, "preserved from ") || strings.HasPrefix(c.Reason, "carried from ") {
+			c.Reason = "from an earlier snapshot"
+		}
 		c.Receipts = nil
 		c.Fingerprint = ""
 		c.Validator = ""
@@ -130,4 +134,5 @@ func scrubRun(r *library.Run) {
 	r.Observations = nil
 	r.Context = nil
 	r.Tick = nil
+	r.Windows = nil
 }

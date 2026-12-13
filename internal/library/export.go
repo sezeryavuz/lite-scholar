@@ -59,11 +59,16 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		r.Observations = nil
 		r.Context = nil
 		r.Tick = nil
+		r.Windows = nil
 		r.Question = ""
 		r.Lineage = ""
 		r.Index = ""
 		for i := range r.Sources {
 			r.Sources[i].Request = ""
+			r.Sources[i].Route = ""
+			if strings.HasPrefix(r.Sources[i].Reason, "preserved from ") || strings.HasPrefix(r.Sources[i].Reason, "carried from ") {
+				r.Sources[i].Reason = "from an earlier snapshot"
+			}
 			r.Sources[i].Receipts = nil
 			r.Sources[i].Fingerprint = ""
 			r.Sources[i].Validator = ""
@@ -222,7 +227,7 @@ func Diff(a, b Run) []Change {
 				kind = "newly observed · undated"
 			case len(h.Date) < 10:
 				kind = "newly observed · coarse date"
-			case h.Date[:10] > a.Created[:10]:
+			case len(a.Created) >= 10 && h.Date[:10] > a.Created[:10]:
 				kind = "new publication"
 			default:
 				kind = "older newly found"
@@ -249,18 +254,5 @@ func Diff(a, b Run) []Change {
 			out = append(out, Change{h.Family, h.Edition, "not observed this run", h.Status, ""})
 		}
 	}
-	for _, c := range b.Sources {
-		prev := ""
-		for _, p := range a.Sources {
-			if p.Source == c.Source {
-				prev = p.Status
-			}
-		}
-		if !one(c.Status, "ok", "empty") {
-			out = append(out, Change{Family: c.Source, Kind: "coverage gap", From: prev, To: strings.TrimSpace(c.Status + " " + c.Reason)})
-		} else if prev != "" && !one(prev, "ok", "empty") {
-			out = append(out, Change{Family: c.Source, Kind: "coverage recovered", From: prev, To: c.Status})
-		}
-	}
-	return out
+	return append(out, coverageChanges(a, b)...)
 }

@@ -35,7 +35,10 @@ func (s *Store) commitRun(r Run) error {
 		if e != nil {
 			return e
 		}
-		changes = Diff(prev, r)
+		changes, e = s.Compare(prev, r)
+		if e != nil {
+			return e
+		}
 	}
 	tx, e := s.DB.Begin()
 	if e != nil {
@@ -52,11 +55,17 @@ func (s *Store) commitRun(r Run) error {
 		}
 	}
 	for _, c := range r.Sources {
+		if c.Route != "" {
+			continue
+		}
 		if (c.Status == "ok" || c.Status == "empty") && c.Next == "" && c.Checkpoint != "unchanged" {
 			if _, e = tx.Exec("insert or replace into checkpoint values(?,?)", Digest([]string{r.Lineage, c.Source, c.Request}), JSON(map[string]any{"run": r.ID, "coverage": c, "checked": r.Created})); e != nil {
 				return e
 			}
 		}
+	}
+	if e = saveWindows(tx, r); e != nil {
+		return e
 	}
 	if e = finishTick(tx, r); e != nil {
 		return e

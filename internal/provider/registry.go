@@ -60,6 +60,7 @@ func Lookup(id string) (Profile, bool) {
 }
 
 type Query struct {
+	Clock    string `json:"clock,omitempty"`
 	Provider string `json:"provider,omitempty"`
 	Op       string `json:"operation,omitempty"`
 	Terms    string `json:"terms,omitempty"`
@@ -99,6 +100,9 @@ func Translate(q Query) (Template, error) {
 	t := Template{Query: q, Host: p.Host, Path: p.Path, Parameters: url.Values{}, Cadence: time.Second, Cap: 4, MaxBytes: library.MiB}
 	if !ok || !slices.Contains(p.Ops, q.Op) || p.Retention == "blocked" || p.Host == "manual" || p.Host == "local" {
 		return t, library.Denied
+	}
+	if q.Clock != "" && (q.From == "" || q.To == "" || !(q.Provider == "crossref" && q.Op == "search" && q.Clock == "index" || q.Provider == "openalex" && q.Op == "search" && (q.Clock == "publication" || q.Clock == "older") || q.Provider == "hn_search" && q.Op == "newest" && q.Clock == "creation")) {
+		return t, library.Invalid
 	}
 	if len(q.Terms) > 512 || len(strings.Fields(q.Terms)) > 32 || q.Page < 0 || q.Page >= 4 || len(q.Cursor) > 2048 || len(q.ID) > 256 || strings.ContainsAny(q.ID+q.Terms+q.Cursor, "\r\n\x00") || strings.Contains(q.ID, "..") {
 		return t, library.Invalid
@@ -165,7 +169,11 @@ func Translate(q Query) (Template, error) {
 			put("rows", "50")
 			t.Loss = "bibliographic approximation · review Boolean and field loss"
 			if q.From != "" {
-				put("filter", "from-pub-date:"+q.From+",until-pub-date:"+q.To)
+				if q.Clock == "index" {
+					put("filter", "from-index-date:"+q.From+",until-index-date:"+q.To)
+				} else {
+					put("filter", "from-pub-date:"+q.From+",until-pub-date:"+q.To)
+				}
 			}
 			if q.Cursor != "" {
 				put("cursor", q.Cursor)

@@ -53,6 +53,8 @@ type Hit struct {
 	Votes    map[string]int `json:"votes,omitempty"`
 }
 type Coverage struct {
+	Route       string   `json:"route,omitempty"`
+	Clock       string   `json:"clock,omitempty"`
 	Operation   string   `json:"operation,omitempty"`
 	Connector   string   `json:"connector,omitempty"`
 	Fingerprint string   `json:"request_fingerprint,omitempty"`
@@ -96,6 +98,7 @@ type ThreadState struct {
 	To      string          `json:"to,omitempty"`
 }
 type Run struct {
+	Windows      []Progress    `json:"windows,omitempty"`
 	Tick         *Tick         `json:"schedule,omitempty"`
 	Context      *ThreadState  `json:"context,omitempty"`
 	ID           string        `json:"id,omitempty"`
@@ -418,6 +421,9 @@ func (s *Store) Freeze(q Question, r Run) (Run, error) {
 	r.Question = q.ID
 	r.Revision = q.Revision
 	r.Lineage = Digest(q)
+	if e := s.intervals(&r); e != nil {
+		return r, e
+	}
 	r.Recipe = Recipe
 	r.Index = Digest(r.Hits)
 	r.Status = "ok"
@@ -457,6 +463,8 @@ func (s *Store) Run(id string) (Run, error) {
 	}
 	if len(hidden) > 0 {
 		r.Hits = hits
+		r.Windows = nil
+		r.Context = nil
 		r.Complete = false
 		r.Status = "partial"
 		r.Sources = append(r.Sources, Coverage{Source: "rights", Status: "denied", Reason: "replay omissions", Observed: len(hidden)})

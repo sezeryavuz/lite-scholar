@@ -136,6 +136,10 @@ async function openRun(id){
     if(run.context)actions.append(el('p',Object.keys(run.context.visited||{}).length+' visited · '+(run.context.pending?.length||0)+' pending · '+(run.context.from||'unknown')+' to '+(run.context.to||'unknown')))
     $('coverage').append(actions)
   }
+  if(run.windows?.length) {
+    const details=run.windows.map(p=>el('p',[p.source,p.basis,p.from,p.through,p.gap?'Gap · '+p.gap:'Checked '+p.checked,p.high?'High water '+p.high+' · '+p.ties.length+' tied identifiers':'',p.cursor_expires?'Cursor expires '+p.cursor_expires:''].filter(Boolean).join(' · ')))
+    $('coverage').firstChild.append(detail('Checkpoints and missed intervals',...details))
+  }
   if(run.schedule)$('coverage').append(el('p','Synthetic occurrence · '+run.schedule.simulated_at+' · metadata only'))
   $('reader').replaceChildren()
   filterLane('all')

@@ -102,6 +102,13 @@ func Parse(t Template, b []byte) (Page, error) {
 		if r.Link != "" && !library.SafeLink(r.Link) && !strings.HasPrefix(r.Link, "https://news.ycombinator.com/item?id=") {
 			r.Link = ""
 		}
+		when := r.Date
+		if t.Query.Clock == "index" {
+			when = r.Updated
+		}
+		if t.Query.Clock != "" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
+			return Page{}, library.Invalid
+		}
 		if seen[r.ID] {
 			p.Status = "partial"
 			p.Warning = "repeated source key"
@@ -260,6 +267,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.ID = library.DOI(r.DOI)
 			r.Title = str(first(a["title"]))
 			r.Date = dateParts(a["published"])
+			r.Updated = str(dict(a["indexed"])["date-time"])
 			r.Link = str(a["URL"])
 			for _, k := range []string{"updated-by", "update-to"} {
 				for _, u := range arr(a[k]) {

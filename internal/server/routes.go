@@ -107,7 +107,9 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			}
 			a, err := st.Run(base)
 			e = err
-			v = library.Diff(a, run)
+			if e == nil {
+				v, e = st.Compare(a, run)
+			}
 		case "screening":
 			if !s.Lab || p.Role != "owner" && !p.allows("screen:write") && !p.allows("adjudicate:write") {
 				fail(w, 403, "scope")
@@ -231,6 +233,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		if p.Audience != "" {
 			if ev.Run != p.Audience {
 				e = library.Missing
+			}
+			ev.Regions = nil
+			if ev.Locator != nil {
+				ev.Locator.Note = ""
 			}
 			ev.Reviewer, ev.Note, ev.Reason, ev.Scope, ev.Prior = "", "", "", "", ""
 		}

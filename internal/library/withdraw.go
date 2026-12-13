@@ -89,6 +89,21 @@ func redactLinked(tx *sql.Tx, id string) error {
 			}
 		}
 		if changed {
+			// Remove derived identifiers and stop reusing affected validators. The
+			// next explicit refresh must establish a fresh checkpoint.
+			for _, window := range r.Windows {
+				if _, err = tx.Exec("delete from checkpoint where k=?", "win_"+Digest([]string{r.Lineage, window.Route})); err != nil {
+					return err
+				}
+			}
+			r.Windows = nil
+			r.Context = nil
+			for i := range r.Sources {
+				r.Sources[i].Next = ""
+				r.Sources[i].Validator = ""
+				r.Sources[i].Frontier = nil
+			}
+
 			if _, err = tx.Exec("update run set content=? where rowid=?", JSON(r), row); err != nil {
 				return err
 			}

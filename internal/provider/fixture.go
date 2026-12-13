@@ -34,7 +34,9 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "api.openalex.org":
 			h.Set("X-RateLimit-Remaining-USD", "0.0500")
 			body = `{"id":"https://openalex.org/W100","display_name":"Noon canopy temperature and shade","publication_date":"2025-12-09","language":"en","doi":"10.0000/plot-a","related_works":["W101"],"referenced_works":["W102"]}`
-			if path == "/works" {
+			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "from_publication_date:") && len(filter) >= 32 && filter[22:32] > "2025-12-09" {
+				body = `{"meta":{"count":0},"results":[]}`
+			} else if path == "/works" {
 				body = `{"meta":{"count":1},"results":[` + body + `]}`
 			}
 		case "api.crossref.org":
@@ -43,7 +45,16 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				notice = `,"updated-by":[{"type":"correction","DOI":"10.0000/notice"}]`
 			}
 			item := `{"DOI":"10.0000/plot-a","title":["Shade and canopy temperature in plot A"],"published":{"date-parts":[[2025,12,9]]},"language":"en","URL":"https://example.org/article/a"` + notice + `}`
-			if path == "/works" {
+			if filter := r.URL.Query().Get("filter"); strings.HasPrefix(filter, "from-index-date:") {
+				date := filter[len(filter)-10:]
+				stamp := `,"indexed":{"date-time":"` + date + `T06:00:00Z"}`
+				a := strings.TrimSuffix(item, "}") + stamp + "}"
+				items := []string{a, `{"DOI":"10.0000/plot-b","title":["No noon temperature difference under shade in plot B"],"published":{"date-parts":[[2025]]}` + stamp + "}"}
+				if date >= "2026-12-14" {
+					items = append(items, `{"DOI":"10.0000/late","title":["Canopy measurements in the older nursery"],"published":{"date-parts":[[2025,4,10]]}`+stamp+"}")
+				}
+				body = fmt.Sprintf(`{"status":"ok","message":{"total-results":%d,"items":[%s]}}`, len(items), strings.Join(items, ","))
+			} else if path == "/works" {
 				body = `{"status":"ok","message":{"total-results":2,"items":[` + item + `,{"DOI":"10.0000/plot-b","title":["No noon temperature difference under shade in plot B"],"language":"en","published":{"date-parts":[[2025]]},"URL":"https://example.org/article/b"}]}}`
 				if f.TwoPages {
 					if r.URL.Query().Get("cursor") == "continued" {
@@ -81,6 +92,12 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = strings.Replace(body, `"nbPages":1`, `"nbPages":2`, 1)
 				if r.URL.Query().Get("page") == "1" {
 					body = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(body, `"page":0`, `"page":1`), `"701"`, `"801"`), `"702"`, `"802"`)
+				}
+			}
+			if strings.HasSuffix(path, "_by_date") {
+				var first int64
+				if _, e := fmt.Sscanf(r.URL.Query().Get("numericFilters"), "created_at_i>=%d,", &first); e == nil && first > 1796894100 {
+					body = `{"page":0,"nbPages":1,"hits":[]}`
 				}
 			}
 		case "hacker-news.firebaseio.com":

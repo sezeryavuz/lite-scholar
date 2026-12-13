@@ -16,6 +16,8 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	due          time.Time
+	progress     func(string) (library.Progress, error)
 	excluded     []string
 	Sources      []string `json:"sources,omitempty"`
 	Offline      []string `json:"outages,omitempty"`
@@ -130,7 +132,7 @@ func (sc Scenario) Preview() ([]Template, error) {
 	if len(out) == 0 {
 		return nil, library.Invalid
 	}
-	return out, nil
+	return sc.rolling(out)
 }
 func mustTemplate(q Query) Template {
 	t, e := Translate(q)
@@ -405,6 +407,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		x.restore(prev, sc.Resume)
 	}
 	for _, first := range templates {
+		route, clock := routeKey(first)
 		t := first
 		seen := map[string]bool{}
 		for {
@@ -473,6 +476,8 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 				release()
 			}
 			c := reply.Coverage
+			c.Route = route
+			c.Clock = clock
 			if c.Status == "ok" || c.Status == "empty" {
 				c.Checkpoint = "sample only"
 				for _, item := range reply.Page.Items {

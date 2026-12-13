@@ -27,7 +27,7 @@ func scheduledExample(t *testing.T) (*library.Store, *policy.Ledger, *fakeTime, 
 	before, _ := l.Status()
 	req := ScheduleRequest{Run: base.ID, Period: "daily", Zone: "Europe/Istanbul", Hour: 8, Attempts: 7}
 	preview, e := req.Preview(st, l, "one", clock.now())
-	if e != nil || len(preview.Proposed.Excluded) != 1 || len(preview.Templates) != 10 || preview.Proposed.Next.Hour() != 5 {
+	if e != nil || len(preview.Proposed.Excluded) != 1 || len(preview.Templates) != 12 || preview.Proposed.Next.Hour() != 5 {
 		t.Fatal(e, preview.Proposed, len(preview.Templates))
 	}
 	after, _ := l.Status()
@@ -152,4 +152,57 @@ func TestScheduleInterrupted(t *testing.T) {
 	if _, e = Step(t.Context(), st, l, v.ID, "one", time.Time{}, nil, c.advance); e == nil {
 		t.Fatal("wall expiry")
 	}
+}
+
+func TestLateIndexAndTies(t *testing.T) {
+	st, l, c, v := scheduledExample(t)
+	first, e := Step(t.Context(), st, l, v.ID, "one", time.Time{}, nil, c.advance)
+	if e != nil {
+		t.Fatal(e)
+	}
+	cross := func(r library.Run) library.Progress {
+		for _, w := range r.Windows {
+			if w.Basis == "index" {
+				return w
+			}
+		}
+		t.Fatal("missing index")
+		return library.Progress{}
+	}
+	old := cross(first)
+	if old.Through != "2026-12-13" || len(old.Ties) != 2 || old.Hi != "2026-12-13T06:00:00Z" {
+		t.Fatal(old)
+	}
+	c.t = c.t.Add(24 * time.Hour)
+	interrupted, e := Step(t.Context(), st, l, v.ID, "one", time.Time{}, []string{"crossref"}, c.advance)
+	if e != nil || cross(interrupted).Gap == "" {
+		t.Fatal("missed outage", e)
+	}
+	last, e := st.Progress(first.Lineage, old.Route)
+	if e != nil || last.Run != first.ID {
+		t.Fatal("advanced over failure", e, last)
+	}
+	c.t = c.t.Add(24 * time.Hour)
+	recovered, e := Step(t.Context(), st, l, v.ID, "one", time.Time{}, nil, c.advance)
+	if e != nil {
+		t.Fatal(e)
+	}
+	found := cross(recovered)
+	if found.Previous != first.ID || found.From != "2026-12-11" || found.Through != "2026-12-15" || len(found.Ties) != 3 {
+		t.Fatal(found)
+	}
+	changes, e := st.Compare(interrupted, recovered)
+	if e != nil {
+		t.Fatal(e)
+	}
+	late := 0
+	for _, x := range changes {
+		if x.Kind == "older newly found" {
+			late++
+		}
+	}
+	if late != 1 {
+		t.Fatal("late deposit", changes)
+	}
+	t.Log("One late deposit, 48-hour overlap, all three high-water identifiers saved")
 }

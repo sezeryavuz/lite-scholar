@@ -79,7 +79,10 @@ func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor st
 	if len(v.Allowed) == 0 {
 		return out, library.Denied
 	}
-	plan, err := scheduleScenario(v, q).Preview()
+	sc := scheduleScenario(v, q)
+	sc.due = v.Next
+	sc.progress = func(key string) (library.Progress, error) { return st.Progress(v.Lineage, key) }
+	plan, err := sc.Preview()
 	if err != nil {
 		return out, err
 	}
@@ -109,6 +112,8 @@ func Step(ctx context.Context, st *library.Store, l *policy.Ledger, id, actor st
 	}
 	sc := scheduleScenario(v, q)
 	sc.Offline = outages
+	sc.due = at
+	sc.progress = func(key string) (library.Progress, error) { return st.Progress(v.Lineage, key) }
 	if _, err = sc.Preview(); err != nil {
 		return empty, err
 	}
