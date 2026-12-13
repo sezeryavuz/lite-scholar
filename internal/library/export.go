@@ -214,13 +214,39 @@ type Change struct {
 
 func Diff(a, b Run) []Change { return changesSince(a, b, nil) }
 
+// A family match alone cannot identify a new dataset version. Require
+// one explicit, unambiguous version per edition in the observation log.
+func reportedDataVersions(r Run) map[string]string {
+	versions := map[string]string{}
+	for _, o := range r.Observations {
+		v := o.Fields["version"]
+		if o.Kind != "dataset" || v == "" {
+			continue
+		}
+		if prior, ok := versions[o.Edition]; ok && prior != v {
+			v = ""
+		}
+		versions[o.Edition] = v
+	}
+	return versions
+}
+
 func changesSince(a, b Run, lastSuccess map[string]string) []Change {
+	before, after := reportedDataVersions(a), reportedDataVersions(b)
+	previous := map[[2]string]map[string]bool{}
 	out := []Change{}
 	old := map[string]Hit{}
 	families := map[string]bool{}
 	seen := map[string]bool{}
 	for _, h := range a.Hits {
 		old[h.Edition] = h
+		if v := before[h.Edition]; h.Lane == "data" && h.Family != "" && v != "" {
+			key := [2]string{h.Source, h.Family}
+			if previous[key] == nil {
+				previous[key] = map[string]bool{}
+			}
+			previous[key][v] = true
+		}
 		families[h.Family] = true
 	}
 	if a.Lineage != b.Lineage {
@@ -260,6 +286,10 @@ func changesSince(a, b Run, lastSuccess map[string]string) []Change {
 			}
 			if h.Lane == "data" {
 				kind = "dataset linked"
+				versions := previous[[2]string{h.Source, h.Family}]
+				if v := after[h.Edition]; v != "" && len(versions) > 0 && !versions[v] {
+					kind = "new dataset version"
+				}
 			}
 			if h.Lane == "news" {
 				kind = "news item"

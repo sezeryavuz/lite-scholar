@@ -149,6 +149,7 @@ def exercise(directory):
         diff = call("/v1/runs/" + latest["id"] + "/diff")
         assert any(c["kind"] == "coverage gap" and c["family"] == "openalex" for c in diff)
         assert any(c["kind"] == "corrected" for c in diff)
+        assert any(c["kind"] == "new dataset version" for c in diff)
         assert all(s.get("attempts", 0) == 0 for s in latest["sources"] if s["operation"] == "pdf")
         for name in ("trt", "mit", "nasa"):
             feed = next(s for s in latest["sources"] if s["source"] == name)

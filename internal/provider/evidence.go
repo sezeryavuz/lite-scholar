@@ -119,7 +119,7 @@ func review(p Profile) ReviewNotes {
 			"https://api.stackexchange.com/docs/advanced-search", "https://stackoverflow.com/legal/api-terms-of-use", "https://stackoverflow.com/help/licensing")
 		n.Attribution = "site, original author and post permalink · require revision-specific license for text"
 	case "openml":
-		source("ML datasets", "varies", "bounded listing or dataset ID", "https://docs.openml.org/intro/", "https://docs.openml.org/reference/datasets/")
+		source("ML datasets", "varies", "exact name or tag, optional version and active status, or public ID recheck", "https://github.com/openml/OpenML/blob/develop/openapi/swagger.json", "https://docs.openml.org/intro/", "https://docs.openml.org/reference/datasets/")
 		n.Attribution = "OpenML, dataset creator, version and license"
 	case "doaj":
 		source("article metadata", "multilingual", "OAI-PMH Dublin Core · catalogue date and resumption token, then local title match", "https://www.openarchives.org/OAI/openarchivesprotocol.html", "https://doaj.org/terms/", "https://blog.doaj.org/2026/03/03/doajs-new-premium-metadata-services/")

@@ -52,7 +52,9 @@ func pageCase(t *testing.T, q Query) []byte {
 			row["pids"] = []any{obj{"scheme": "doi", "value": doi}}
 		case "openml":
 			row["did"] = id
-			row["name"] = "Shade"
+			row["name"] = "Canopy-demo"
+			row["version"] = id
+			row["status"] = "active"
 		case "europepmc":
 			row["source"] = "MED"
 		case "doaj":

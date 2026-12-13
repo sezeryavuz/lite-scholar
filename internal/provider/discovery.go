@@ -116,7 +116,14 @@ func (sc Scenario) Preview() ([]Template, error) {
 				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "2601.00001v2"}))
 			}
 			q.Terms = `(ti:shade OR abs:"shaded canopy") AND cat:cs.LG`
-		case "openaire", "openml", "stack":
+		case "openml":
+			if sc.Base != "" && (!sc.Resume || sc.rechecks[id]) && !sc.Scheduled {
+				out = append(out, mustTemplate(Query{Provider: id, Op: "resolve", ID: "12"}))
+			}
+			// A dataset name and tag stay identical across query languages.
+			out = append(out, mustTemplate(Query{Provider: id, Op: "search", Terms: "Canopy-demo", Tag: "canopy"}))
+			continue
+		case "openaire", "stack":
 		case "europepmc":
 			out = append(out, literaturePlan(sc.Bilingual, sc.Base != "" && (!sc.Resume || sc.rechecks[id]))...)
 			continue
@@ -306,6 +313,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if item.Dataset != nil {
+			keepDataset(&meta, item)
+		}
 		if item.Deposit != nil {
 			keepDeposit(&meta, item)
 		}
@@ -332,7 +342,7 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		// observation. Do not mint a fresh edition for a status-only update.
 		if id == "crossref" {
 			meta.Note = "Authored response · "
-		} else if id != "pubmed" && id != "trdizin" {
+		} else if id != "pubmed" && id != "trdizin" && id != "openml" {
 			meta.Status = noticeAction(item.Status)
 		}
 		// Only these authored fixture relations have reviewed family links.
@@ -384,11 +394,14 @@ func (x *simulationState) keep(t Template, reply Response) error {
 	}
 	for i, m := range saved {
 		item, rank := items[i], ranks[i]
-		if id == "crossref" || id == "pubmed" || id == "trdizin" {
+		if id == "crossref" || id == "pubmed" || id == "trdizin" || id == "openml" {
 			if action := noticeAction(item.Status); action != "" && action != m.Status {
 				reporter, note := "Crossref simulation", strings.Join(item.References, ", ")
 				if id == "pubmed" {
 					reporter, note = "PubMed simulation", "PMID "+item.ID+" · Retracted Publication"
+				}
+				if id == "openml" {
+					reporter, note = "OpenML simulation", "Dataset "+item.ID+" · version "+item.Version+" deactivated"
 				}
 				if id == "trdizin" {
 					reporter, note = "TR Dizin simulation", "Publication "+item.ID+" · RETRACTED"
@@ -423,6 +436,8 @@ func noticeAction(status string) string {
 		return "corrected"
 	case "retraction":
 		return "retracted"
+	case "deactivated":
+		return "changed"
 	case "expression-of-concern":
 		return "concern"
 	}
@@ -493,6 +508,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		o.Rank = 0
 		o.Reason = q.Op + " lookup"
 	}
+	if item.Dataset != nil {
+		mlObservation(&o, q, item)
+	}
 	titlePath := map[string]string{"crossref": "/message/items/title/0", "openalex": "/results/display_name", "pmc": "article/front/article-meta/title-group/article-title", "datacite": "/data/attributes/titles/0/title", "hn_search": "/hits/title", "hn_official": "/title", "trdizin": "/items/title", "europepmc": "/resultList/result/title", "zenodo": "/hits/hits/metadata/title"}[p.ID]
 	if q.Op == "feed" {
 		titlePath = "channel/item/title"
@@ -528,6 +546,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		}
 		if item.Deposit != nil {
 			depositAssertion(&a, k, q, item)
+		}
+		if item.Dataset != nil {
+			mlAssertion(&a, k, q, item)
 		}
 		if p.ID == "trdizin" && item.Index != nil {
 			nationalAssertion(&a, k, q, item)

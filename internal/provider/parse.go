@@ -14,6 +14,7 @@ import (
 )
 
 type Record struct {
+	Dataset                                                                                         *Dataset       `json:"dataset,omitempty"`
 	Deposit                                                                                         *Deposit       `json:"deposit,omitempty"`
 	Life                                                                                            *LifeIndex     `json:"life_index,omitempty"`
 	Index                                                                                           *NationalIndex `json:"national_index,omitempty"`
@@ -256,6 +257,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		}
 
 	case "openml":
+		if m["error"] != nil {
+			return p, bad
+		}
 		items = dict(m["data"])["dataset"]
 		if q.Op == "resolve" {
 			items = []any{m["data_set_description"]}
@@ -416,14 +420,10 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Date = unix(a["creation_date"])
 			r.Updated = unix(a["last_activity_date"])
 		case "openml":
-			r.ID = str(a["did"])
-			if q.Op == "resolve" {
-				r.ID = str(a["id"])
+			var e error
+			if r, e = mlRecord(q, a); e != nil {
+				return Page{}, e
 			}
-			r.Title = str(a["name"])
-			r.Version = str(a["version"])
-			r.Status = str(a["status"])
-			r.Type = "dataset"
 		case "openaire":
 			r.Title = str(a["mainTitle"])
 			switch str(a["type"]) {

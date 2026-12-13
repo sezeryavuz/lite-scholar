@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+const assert=require('node:assert/strict')
+module.exports=async function datasets(page,click){
+  const panel=page.locator('#panel'),reader=page.locator('#reader'),list=page.locator('#list [data-edition]')
+  await page.setViewportSize({width:320,height:800})
+  await require('./one-source.cjs')(page,click,'openml',true)
+  for(const refresh of [false,true]){
+    if(refresh)await click('Simulate discovery')
+    await click('Preview selected routes')
+    await panel.getByText('Approved order for this preview').waitFor()
+    const shape=await panel.textContent()
+    assert.match(shape,/\/status\/active\/data_name\/Canopy-demo\/tag\/canopy\/limit\/50\/offset\/0/)
+    assert.equal(shape.includes('Recheck the public dataset ID'),refresh)
+    assert.doesNotMatch(shape,/\/data\/download/)
+    await click('Run simulation')
+    await page.locator('#modal').waitFor({state:'hidden',timeout:30000})
+    await list.filter({hasText:'Version 2'}).click()
+    await reader.getByText(refresh?'OpenML status · deactivated':'OpenML status · active',{exact:true}).waitFor()
+    await reader.getByText('Dataset details',{exact:true}).click()
+    assert.match(await reader.innerText(),/Uploaded · 2025-10-08 · Publication date unknown/)
+    assert.match(await reader.innerText(),/Synthetic canopy team/)
+    assert.match(await reader.innerText(),/Reported license · CC-BY-4.0/)
+    assert.equal(await reader.getByRole('link').count(),0)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=320))
+    if(refresh){
+      await list.filter({hasText:'Version 3'}).click()
+      await reader.getByText('OpenML status · active',{exact:true}).waitFor()
+      await click('Changes')
+      await panel.getByText('new dataset version',{exact:true}).waitFor()
+      await panel.getByText('changed',{exact:true}).waitFor()
+      await page.keyboard.press('Escape')
+    }
+  }
+  await click('Findings')
+  await click('Timeline')
+  await panel.getByText('Uncertain or unavailable dates').waitFor()
+  assert.equal(await panel.getByText('Unknown',{exact:true}).count(),2)
+  await panel.getByLabel('Date basis').selectOption('uploaded')
+  await panel.getByText('2025-10-08',{exact:true}).waitFor()
+  await panel.getByText('2026-12-11T03:00:00Z',{exact:true}).waitFor()
+  await page.keyboard.press('Escape')
+  console.log('OpenML exact name and tag, pinned status, two uploads and no inferred publication passed at 320 px')
+}

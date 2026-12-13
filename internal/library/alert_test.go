@@ -127,3 +127,26 @@ func TestEditionAndPublicationAreDifferentChanges(t *testing.T) {
 		t.Fatal(diff)
 	}
 }
+
+func TestOnlyExplicitDataVersionChanges(t *testing.T) {
+	snapshot := func(id, source, version string) Run {
+		return Run{Hits: []Hit{{Edition: id, Source: source, Family: "data-series", Lane: "data"}}, Observations: []Observation{{Edition: id, Kind: "dataset", Fields: map[string]string{"version": version}}}}
+	}
+	a := snapshot("e1", "datacite", "2")
+	for _, tc := range []struct{ source, v, expected string }{
+		{"datacite", "3", "new dataset version"},
+		{"datacite", "2", "dataset linked"},
+		{"datacite", "", "dataset linked"},
+		{"zenodo", "3", "dataset linked"},
+	} {
+		d := Diff(a, snapshot("e2", tc.source, tc.v))
+		if len(d) == 0 || d[0].Kind != tc.expected {
+			t.Error("version inference", d)
+		}
+	}
+	b := snapshot("e2", "datacite", "3")
+	b.Observations = append(b.Observations, snapshot("e2", "datacite", "4").Observations...)
+	if d := Diff(a, b); len(d) == 0 || d[0].Kind != "dataset linked" {
+		t.Error("conflicting versions", d)
+	}
+}

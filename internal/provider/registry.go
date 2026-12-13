@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite":
 		return id + "/4"
-	case "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack", "openml", "openaire":
+	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack", "openaire":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -72,6 +72,7 @@ func Lookup(id string) (Profile, bool) {
 }
 
 type Query struct {
+	DataVersion    string `json:"dataset_version,omitempty"`
 	RecordLanguage string `json:"record_language,omitempty"`
 	Clock          string `json:"clock,omitempty"`
 	Provider       string `json:"provider,omitempty"`
@@ -138,7 +139,7 @@ func Translate(q Query) (Template, error) {
 	limits := limitsFor(p, q.Op)
 	t.Cadence = time.Duration(limits.Cadence) * time.Millisecond
 	t.Cap, t.Credits, t.File, t.MaxBytes = limits.Cap, limits.Credits, limits.File, limits.Decoded
-	if q.RecordLanguage != "" && q.Provider != "trdizin" {
+	if q.RecordLanguage != "" && q.Provider != "trdizin" || q.DataVersion != "" && q.Provider != "openml" {
 		return t, library.Invalid
 	}
 	if q.Clock != "" && (q.From == "" || q.To == "" || !supportsClock(q)) {
@@ -161,7 +162,7 @@ func Translate(q Query) (Template, error) {
 	if q.Page > 0 && (q.Op == "resolve" || q.Op == "locate" || q.Op == "jats" || q.Op == "pdf" || q.Op == "item" || q.Op == "recent") {
 		return t, library.Invalid
 	}
-	if (q.Op == "search" || q.Op == "newest") && strings.TrimSpace(q.Terms) == "" {
+	if (q.Op == "search" || q.Op == "newest") && strings.TrimSpace(q.Terms) == "" && !(p.ID == "openml" && q.Terms == "" && q.Tag != "") {
 		return t, library.Invalid
 	}
 	v := t.Parameters
@@ -356,13 +357,8 @@ func Translate(q Query) (Template, error) {
 		put("page", page)
 		put("pagesize", "50")
 	case "openml":
-		if q.Op == "resolve" {
-			if !number.MatchString(id) {
-				return t, library.Invalid
-			}
-			t.Path = strings.TrimSuffix(p.Path, "/list") + "/" + id
-		} else {
-			t.Path += "/limit/50/offset/" + strconv.Itoa(q.Page*50)
+		if e := mlRequest(&t); e != nil {
+			return t, e
 		}
 	case "openaire":
 		put("search", q.Terms)

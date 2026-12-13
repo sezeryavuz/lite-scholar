@@ -88,3 +88,26 @@ func zenodoFixture(path string, refresh bool, query string) string {
 	}
 	return string(library.JSON(obj{"hits": obj{"total": len(rows), "hits": rows}}))
 }
+
+// Only metadata is present. Status can change without changing the
+// identity, version, upload time or credit for a dataset.
+func datasetFixture(path string, refresh bool) string {
+	row := obj{"did": 12, "version": 2, "name": "Canopy-demo", "tag": []string{"canopy", "measurements"},
+		"visibility": "public", "status": "active", "upload_date": "2025-10-08 15:04:05",
+		"creator": []string{"Synthetic canopy team"}, "licence": "CC-BY-4.0",
+		"paper_url": "https://example.org/article/a"}
+	if path == "/api/v1/json/data/12" {
+		delete(row, "did")
+		row["id"] = "12"
+		if refresh {
+			row["status"] = "deactivated"
+		}
+		return string(library.JSON(obj{"data_set_description": row}))
+	}
+	if refresh {
+		row["did"] = 13
+		row["version"] = 3
+		row["upload_date"] = "2026-12-11T03:00:00Z"
+	}
+	return string(library.JSON(obj{"data": obj{"dataset": []obj{row}}}))
+}

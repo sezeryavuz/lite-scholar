@@ -369,6 +369,30 @@ authorize a transfer. The [browser check](../scripts/deposits.cjs) uses a
 320 px viewport. The [study client](../scripts/study.py) also checks both
 DataCite versions alongside a separately confirmed article PDF.
 
+### Separating a dataset upload from publication
+
+Try the OpenML fixture by itself. The [name and tag](https://docs.openml.org/reference/datasets/)
+identify one demonstration dataset. A second language adds no request for
+the same identifier. Check the active listing for version 2, then repeat
+the search. Look for the deactivation notice for dataset 12 and version 3 at
+ID 13. **Changes** requires distinct, explicit versions in one reviewed
+source family. **Findings → Timeline → uploaded** shows the deposit days.
+Missing publication dates stay unknown. A source timestamp without a zone
+keeps its stated day and its original assertion.
+
+The [request tests](../internal/provider/openml_test.go) cover a tag by itself,
+an exact name, an optional version, an active status filter, an offset and
+a single numeric ID. The [published schema](https://github.com/openml/OpenML/blob/develop/openapi/swagger.json)
+lists these filters. An ID recheck requires public visibility. A private
+record, mismatched selector or conflicting license rejects the result.
+A deactivated record can only return from a direct check. Inspect the
+reported source, creator, dataset version, tags, license and paper reference.
+An absent field or incomplete response cannot establish a distribution right.
+The [browser exercise](../scripts/datasets.cjs) treats links as inert text.
+No data, models, files or runs are fetched. Public quota, maximum depth,
+applicable [terms](https://www.openml.org/terms) and attribution still need
+independent review before use.
+
 ### Checking a directory
 
 The [DOAJ article feed](https://doaj.org/docs/oai-pmh/) is distinct from
@@ -393,7 +417,7 @@ Run the [paging examples](../internal/provider/paging_test.go) with the other
 [contract cases](../internal/provider/contract_test.go).
 
 ```sh
-GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -race -count=1 ./internal/provider -run 'Test(Atom|Preprint|PMID|Europe|National|Location|Deposit|Dataset|Directory|SpecialistPaging|PagingConflicts|OfflineContract|PerOperationFailureAccounting|InterruptedSecondPage)'
 ```
 
 These exercises check deterministic reconstruction and safe stopping. They

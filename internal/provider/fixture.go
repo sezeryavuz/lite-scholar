@@ -197,10 +197,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 		case "api.stackexchange.com":
 			body = `{"items":[{"question_id":103,"title":"Shielding a sensor from noon sun","link":"https://example.org/q/103","creation_date":1796893200,"last_activity_date":1796894100}],"quota_remaining":250,"has_more":false}`
 		case "www.openml.org":
-			body = `{"data":{"dataset":[{"did":12,"name":"Canopy demo","version":2,"status":"active"}]}}`
-			if strings.HasSuffix(path, "/12") {
-				body = `{"data_set_description":{"id":"12","name":"Canopy demo","version":"2","status":"active"}}`
-			}
+			body = datasetFixture(path, f.Refresh)
 		case "doaj.org":
 			body = directoryFixture(r, f)
 		case "api.openaire.eu":

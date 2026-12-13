@@ -70,6 +70,7 @@ function discoveryPreview(profiles,scenario,plan,local){
       el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
       el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
       el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(q.provider==='openml')route.append(el('p',q.operation==='resolve'?'Recheck the public dataset ID for deactivation.':'One exact dataset name and tag. The same selector covers both language variants. An upload date says when this version was deposited.'))
     if(q.provider==='unpaywall')route.append(el('p','DOI only. A live request would need contact information and separate rights review. This simulation stores no copy details or new paper.'))
     if(q.provider==='pubmed')route.append(el('p',q.operation==='search'?'ESearch selects IDs only. Check the translated terms before interpreting any result.':'Read citation facts only if the selected IDs match this exact batch. Abstracts and files stay excluded.'))
     if(t.loss)route.append(el('p',t.loss,'warning'))
@@ -283,12 +284,22 @@ function windowActions(snapshot,q,out){
 }
 
 function depositFacts(h) {
-  if(!['datacite','zenodo'].includes(h.source))return
-  return run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source&&o.fields?.resource_type)?.fields
+  if(!['datacite','zenodo','openml'].includes(h.source))return
+  return run?.observations?.find(o=>o.edition===h.edition&&o.provider===h.source&&(o.fields?.resource_type||o.fields?.dataset_id))?.fields
 }
 function depositDetails(out,h) {
   const f=depositFacts(h)
   if(!f)return
+  if(h.source==='openml'){
+    out.append(el('p','OpenML status · '+f.status,f.status==='deactivated'?'warning':''),detail('Dataset details',
+      el('p','Dataset ID · '+h.native+' · Version '+f.version),
+      el('p','Uploaded · '+(f.upload||'Unavailable')+' · Publication date unknown'),
+      el('p','Creator · '+(f.creators||'Unavailable')),el('p','Tags · '+(f.tags||'Unavailable')),
+      el('p','Reported license · '+(f.license||'Unavailable')),
+      el('p','Paper link · '+(f.paper_link||'Unavailable')),
+      el('p','Metadata only. The data and run files stay outside this library.')))
+    return
+  }
   const section=detail('Version and related records',
     el('p',[f.resource_type,f.version?'Version '+f.version:'Version unavailable',f.state,f.access].filter(Boolean).join(' · ')),
     el('p','Record · '+h.native),el('p','Version DOI · '+(f.doi||'Unavailable')))

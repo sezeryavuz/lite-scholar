@@ -663,7 +663,7 @@ async function changes(baseline){
   panel('Change inbox',el('h2',base===run.base?'Since the previous snapshot':'Compared with the selected snapshot'),row(selection.label,button('Compare passages',()=>comparePassages(base))))
   if(base!==run.base)$('panel').append(el('p','This compares two selected snapshots directly. Check their dates and coverage before interpreting differences.'))
   if(!diff.length)$('panel').append(el('p','No observed differences in these saved results.'))
-  const priority=['coverage gap','coverage recovered','retracted','concern','corrected','withdrawn','revoked','deleted','superseded','new publication','older newly found','new edition']
+  const priority=['coverage gap','coverage recovered','retracted','concern','corrected','withdrawn','revoked','deleted','superseded','changed','new publication','older newly found','new edition','new dataset version']
   const order=x=>priority.includes(x.kind)?priority.indexOf(x.kind):priority.length
   diff.sort((a,b)=>order(a)-order(b))
   const more=detail('')
@@ -1415,7 +1415,7 @@ function showFamilies(report){
   for(const l of report.links||[])$('panel').append(detail(name(l.edition)+' · '+l.action+' · '+name(l.target),el('p',l.reason+' · '+l.reviewer+' · '+l.at)))
 }
 function showTimeline(report) {
-  const basis=field('Date basis',['publication','event','indexed','registered','observed','changed'])
+  const basis=field('Date basis',['publication','event','indexed','registered','uploaded','observed','changed'])
   const result=el('section')
   const render=()=>{
     const order=report.timeline?.slice()||[],key=basis.value
@@ -1429,7 +1429,7 @@ function showTimeline(report) {
   }
   basis.input.onchange=render
   panel('Timeline',el('h2','When did it happen?'),button('Back to findings',findings),basis.label,
-    el('p','Indexed means first appearance in the reporting index. Registered means DOI registration. Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
+    el('p','Indexed means first appearance in the reporting index. Registered means DOI registration. Uploaded means the dataset deposit date. Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
   render()
 }
 function showAttention(report){

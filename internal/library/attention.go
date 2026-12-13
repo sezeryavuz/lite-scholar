@@ -11,6 +11,7 @@ type TimeRow struct {
 	Publication string `json:"publication,omitempty"`
 	Indexed     string `json:"indexed,omitempty"`
 	Registered  string `json:"registered,omitempty"`
+	Uploaded    string `json:"uploaded,omitempty"`
 	Event       string `json:"event,omitempty"`
 	Observed    string `json:"observed,omitempty"`
 	Changed     string `json:"changed,omitempty"`
@@ -23,6 +24,8 @@ func timeline(r Run, editions map[string]Edition, events []Event) []TimeRow {
 		m := editions[h.Edition]
 		row := TimeRow{Edition: m.ID, Observed: m.Retrieved, Basis: m.Basis}
 		switch m.Basis {
+		case "upload":
+			row.Uploaded = m.Date
 		case "creation", "activity", "event":
 			row.Event = m.Date
 		case "observed", "observation", "first seen":
