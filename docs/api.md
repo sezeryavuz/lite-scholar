@@ -226,7 +226,7 @@ identifier and a rights object. Retain, display, index, quotation, lab,
 hosting and redistribution are distinct choices. Attaching permitted local
 bytes to a known edition also requires the same ID in `parent` and the
 `/editions/{id}/artifacts` path. This creates a distinct inspectable record.
-It does not transfer the identity, rights or evidence of the earlier record.
+Use the [file comparison workflow](#compare-a-local-file-with-a-source) to inspect a selected copy.
 
 Access to a private review history or findings requires `records:read`,
 `passages:read` and either `review:read` or `review:write`. A permitted
@@ -659,3 +659,49 @@ the journal DOI. NIHMS100 points to the earlier manuscript PMC100.1.
 The response has a version check and zero article hits. Only the
 [authored journal example](sources.md#check-an-archive-copy) has file
 permission.
+
+## Compare a local file with a source
+
+A PDF or text can have different wording from the query. A comparison
+therefore works with indexing off. It adds no study assignment, search
+vote or reviewed passage. Use the earlier snapshot to resume discovery.
+
+1. Read the source record and confirm its edition. A local availability
+   check at `POST /v1/editions/{id}/locations` needs `import:write` and
+   `records:read`. It never follows a link.
+2. With both scopes, submit `POST /v1/editions/{id}/artifacts`, the same
+   two multipart parts as an import. Supply `text` or `pdf`, `parent` set
+   to the path ID and the file’s own metadata. The authenticated actor and
+   server time identify the permission review. The browser sends a fixed
+   filename. Supply only permitted bytes and no credentials. Example
+   metadata for a fictional UTF-8 file follows.
+
+   ```json
+   {"parent":"e2","format":"text","title":"Another observation","version":"A","language":"tr","rights":{"basis":"CC0-1.0","display":true,"retain":true}}
+   ```
+
+3. Add `search:local` and `passages:read` for comparison. Read
+   `GET /v1/editions/{id}/artifacts` and check the parent warning,
+   selected edition, media, version, permission, reader, dates, warning
+   and exact SHA-256 values. Each page examines at most 25 local copies,
+   newest first. If `next_cursor` is present, pass it as `cursor` even on
+   an empty page. Insertions do not shift earlier pages. A cursor is bound
+   to the same actor, library and record. Snapshot grants cannot enumerate
+   attachments.
+4. Send `POST /v1/runs/{run}/attachments` with a fresh idempotency key
+   and the three fields `parent`, `edition` and `digest` from the selection.
+   The parent must appear in that run. The server checks both editions and
+   their warnings, rechecks the text and any original, and saves a new
+   snapshot. A changed review or duplicate selection returns 409. Inspect
+   the current files before deciding whether to try again.
+5. Follow the returned `run`. Its `base` leads back to the earlier result.
+   Read the new passage and compare the words, page, version and context.
+   Confirm evidence only after inspection. A manual selection has
+   `selected_file: true`. The report separates `selected_local_files` and
+   `editions_at_retrieval`. A later search can match an indexed file on its
+   own terms. A missing selection alone says nothing about source removal.
+
+Exercise both paths with `node scripts/browser.cjs --attachments` after
+building the helper and installing the [test dependencies](maintenance.md#implement-a-change).
+See [endpoint controls](../internal/server/attachment_test.go) and
+[change classifications](../internal/library/local_selection_test.go).

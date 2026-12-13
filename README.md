@@ -78,6 +78,8 @@ For an optional local reading aid, start a fresh example with `serve --example -
 
 Choose **Refresh locally**, close the comparison and select the field table. In **Locate another passage**, enter `Results` and the literal `−2` (Unicode minus). Select **Inspect bytes**, then **Screening**. Physical page 4 carries printed number 3. Check the row, column, unit and note in Table 1 before confirming the cell. Record a decision with a reason. Earlier decisions stay attached to their snapshots. [See the narrow reader in dark mode](docs/assets/narrow.png).
 
+To check a permitted file against a result, choose **Local files → Attach a local file** on that record. Enter the file’s own title, edition and permissions. **Save separate edition → Open comparison** works even when indexing is off. Check a [fresh passage](docs/api.md#compare-a-local-file-with-a-source) before linking the study. **Back to earlier snapshot** restores the original result.
+
 ## Track a gap
 
 ![The change inbox shows a simulated OpenAlex 429 from December 3 to 10, the supersession, a journal publication and a previously missed paper.](docs/assets/changes.png)

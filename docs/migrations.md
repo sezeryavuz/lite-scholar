@@ -108,3 +108,16 @@ records before reuse. When rolling back, keep the matching database and
 review [copy checks](security-review.md#copy-checks-and-withdrawal)
 before any new intake. Do not use an older reader to interpret newer
 copy approvals.
+
+## Earlier local attachments
+
+Before `6a7b61f`, the development API could use the source title when
+an attached file had no title and could attribute an API import to the
+owner. Existing rows do not distinguish an inherited title from one typed
+independently. Review those files and backups privately before import,
+sharing or restore. Verify the attribution, title and permission from the
+originals. Withdraw material without sufficient rights and create a new
+independent record only with fresh permission. Opening a library leaves
+historical titles and reviewer names unchanged. Pair old software only
+with its corresponding backup. Earlier readers cannot distinguish a manual
+file selection from a ranked retrieval in newer snapshots.

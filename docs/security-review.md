@@ -96,3 +96,21 @@ list before reopening a backup and leaves independently authorized local
 bytes readable. Markers cannot be reconstructed from older tombstones
 whose identifying fields were already erased. Reconcile historical
 deletions and inspect old backups and exports separately before reuse.
+
+## Local file permissions
+
+Test the [selection endpoints](../internal/server/attachment_test.go)
+with and without record access. A write-only grant must never confirm
+that a parent exists. Review the source and file independently. A file can
+stay readable after its parent is withdrawn only under its own rights.
+Confirm removal of the parent link in storage and in the response. Check
+that an earlier comparison never opens a withdrawn source, a lab grant
+cannot enumerate adjacent files and a share export omits restricted
+material. See [earlier local attachments](migrations.md#earlier-local-attachments)
+before bringing an old development library forward.
+
+In the [keyboard exercise](../scripts/attachments.cjs), inspect the
+synthetic upload and the change list. A file requires affirmative local
+permission. Other grants start unchecked. The UI sends a generic name.
+The browser, local account and operator can still see user-selected data.
+A manual choice in any lane must never announce new external activity.

@@ -10,6 +10,8 @@
   manual calendar simulations and a separate citation suggestion pool.
 - Added the scoped v1 interface, disposable client, optional blinded screening,
   contained PDF inspection, optional local transcription and bibliography sidecars.
+- Added separate local file comparisons with permission review, digest
+  checks, unranked selection history and a return to the earlier snapshot.
 - Added evidence bundles, offline verification, storage pressure handling,
   isolated backup and restore checks, native CI and container smoke tests.
 - Added a reproducible example walkthrough, an offline profile catalog,

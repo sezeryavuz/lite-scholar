@@ -17,6 +17,7 @@ approve a release.
 |---|---|---|---|
 | Local study and replay | 5549e3c | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
+| Local file comparison | ebb16c1 | passed | [Manual selection and review](api.md#compare-a-local-file-with-a-source) through the browser, distinct edition, no automatic index or study assignment |
 | Coverage and community | 1f330db | passed | [Bounded context](sources.md) and partial frontiers with carried results |
 | Source scope | 5549e3c | passed | [Offline contracts](../internal/provider/contract_test.go) and adverse responses. No associated real access |
 | Provider settings and privacy | 5549e3c | passed | [Canaries and disabled persistence](security-review.md#what-the-canaries-cover) |
@@ -348,3 +349,12 @@ check the behavior in a later build.
 | Copy browser | 6c007fa | passed | Local reuse and exact return to the selected record at 320 px. Both archive paths and the gap example passed repeated checks |
 | Timed discovery | 6c007fa | passed | 30 fresh installations, 600 metadata starts, 6,459,240 decoded bytes and 30 confirmed files. Virtual p95 first page 200 ms and snapshot 19.4 s. macOS arm64 p95 harness 252.58 ms, peak RSS 113,491,968 bytes |
 | Actual archive compatibility | 6c007fa | blocked | Independent approval, real contact and operational limits, permitted editions, archive format variation, live checks and human citation review |
+| Archive candidate | 67af6f3 | passed | All 16 local groups including the unsigned macOS arm64 package |
+| Local attachment boundary | 67af6f3 | failed | An extra check found a record probe with import-only access, inherited title or mistaken reviewer, metadata after withdrawal and a retained parent identifier. Publication held |
+| Local attachment permissions | 6a7b61f | passed | Record access required. The authenticated actor reviews a separately titled file. Withdrawal severs the link. [Earlier libraries need review](migrations.md#earlier-local-attachments) |
+| Selection and paging | 247f70f | passed | 31 copies, insertions and withdrawals between pages, stale review, duplicate, changed request and narrower grants. New question snapshot with no transferred evidence |
+| Change labels | 247f70f | failed | Separate regression found new-item labels for manually chosen files in all four lanes. An attached document could look like thread activity |
+| File projections | 382e0665f22827cda70fba27cb0bc9e535220a4a (tree) | failed | A lab projection still called a manually selected file a match. The full server and library suites alone did not detect it |
+| Manual selection report | ebb16c1 | passed | [Four lanes](../internal/library/local_selection_test.go), approved projection, explicit redistribution and omitted private file. Three targeted race passes with permission cases |
+| Local file browser | ebb16c1 | passed | [Keyboard and API](api.md#compare-a-local-file-with-a-source). Unindexed Turkish text, original quote unchanged, permission, digital PDF, signed value on physical page 4, change labels and earlier coverage at 320 px |
+| Attachment contract | ebb16c1 | passed | OpenAPI 3.1 with 65 paths and 157 schemas. 74 positive responses, four negative controls. Separate validator passed the same responses on tree 382e0665f22827cda70fba27cb0bc9e535220a4a |
