@@ -96,6 +96,7 @@ type ThreadState struct {
 	To      string          `json:"to,omitempty"`
 }
 type Run struct {
+	Tick         *Tick         `json:"schedule,omitempty"`
 	Context      *ThreadState  `json:"context,omitempty"`
 	ID           string        `json:"id,omitempty"`
 	Base         string        `json:"base,omitempty"`

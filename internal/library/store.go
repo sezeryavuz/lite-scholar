@@ -252,6 +252,9 @@ func Open(root string, host bool) (s *Store, err error) {
 	if e = st.Check(); e != nil {
 		return nil, e
 	}
+	if e = st.interruptSchedules(false); e != nil {
+		return nil, e
+	}
 	if _, e = db.Exec("update jobs set state='interrupted' where state in ('queued','running')"); e != nil {
 		return nil, e
 	}

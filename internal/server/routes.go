@@ -38,6 +38,18 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		return
 	}
 	switch k {
+	case "subscriptions":
+		if p.Role != "owner" || p.CSRF == "" || id != "" {
+			fail(w, 403, "owner_only")
+			return
+		}
+		var items []library.Subscription
+		items, e = st.Subscriptions(p.Actor)
+		for i := range items {
+			items[i].Grant = ""
+			items[i].Flight = ""
+		}
+		v = items
 	case "collections":
 		v = M{"library": p.Library, "profile": st.Profile}
 	case "providers":
@@ -285,6 +297,15 @@ func errResult(e error) (int, M) {
 func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
+	if k == "subscriptions" {
+		return s.subscription(r, p, id, op, b)
+	}
+	if k == "alerts" && op == "ack" && id != "" && p.allows("review:write") {
+		if e := st.Acknowledge(id); e != nil {
+			return errResult(e)
+		}
+		return 200, M{"acknowledged": true}
+	}
 	if k == "adjudications" || k == "decisions" && p.Audience != "" {
 		return s.panel(r, p, b, k == "adjudications")
 	}

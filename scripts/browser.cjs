@@ -111,6 +111,7 @@ async function main(){
     await page.getByLabel('Section heading').fill('Results')
     await click('Inspect bytes')
     await page.locator('mark').filter({hasText:'2 C in plot A'}).waitFor()
+    await require('./calendar.cjs')(page,click)
     if(process.env.LITE_THREAD==='1'){
       await page.setViewportSize({width:1390,height:1050})
       await page.locator('#lanes button').filter({hasText:'Discussion'}).click()

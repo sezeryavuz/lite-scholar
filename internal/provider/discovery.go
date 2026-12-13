@@ -16,6 +16,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	excluded     []string
 	Sources      []string `json:"sources,omitempty"`
 	Offline      []string `json:"outages,omitempty"`
 	Copy         bool     `json:"copy,omitempty"`
@@ -28,6 +29,8 @@ type Scenario struct {
 	Bilingual    bool     `json:"bilingual,omitempty"`
 	Scheduled    bool     `json:"-"`
 	AttemptLimit int      `json:"-"`
+	tick         *library.Tick
+	allowed      func() bool
 	delay        time.Duration
 }
 
@@ -384,12 +387,12 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 	gap, _ := Lookup(sc.PageGap)
 	fixture := Fixture{Failures: fail, Refresh: sc.Base != "" && !sc.Resume, TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
-		return g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
+		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
 	if sc.delay > 0 && sleep != nil {
 		b.Transport = timedFixture{fixture, sleep, sc.delay}
 	}
-	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, prior: map[string]library.Coverage{}, originals: map[string]library.Edition{}, checked: map[string]bool{}, run: library.Run{ID: library.ID("run"), Base: sc.Base, Created: now().UTC().Format(time.RFC3339), Mode: "simulation"}}
+	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, prior: map[string]library.Coverage{}, originals: map[string]library.Edition{}, checked: map[string]bool{}, run: library.Run{Tick: sc.tick, ID: library.ID("run"), Base: sc.Base, Created: now().UTC().Format(time.RFC3339), Mode: "simulation"}}
 	g := Grant{Actor: "fixture", Project: "synthetic", Library: st.Library, Generation: "anonymous", Run: x.run.ID, Start: now(), Expiry: now().Add(time.Minute), Limits: policy.Default(), Manual: !sc.Scheduled}
 	if sc.AttemptLimit > 0 {
 		g.Limits.Attempts = min(g.Limits.Attempts, sc.AttemptLimit)
@@ -512,6 +515,10 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 				break
 			}
 		}
+	}
+	for _, reason := range sc.excluded {
+		id, _, _ := strings.Cut(reason, " · ")
+		x.run.Sources = append(x.run.Sources, library.Coverage{Source: id, Status: "disabled", Reason: reason, Checkpoint: "unchanged"})
 	}
 	return x.finish(q)
 }

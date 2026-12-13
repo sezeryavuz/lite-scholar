@@ -58,5 +58,8 @@ func (s *Store) commitRun(r Run) error {
 			}
 		}
 	}
+	if e = finishTick(tx, r); e != nil {
+		return e
+	}
 	return tx.Commit()
 }

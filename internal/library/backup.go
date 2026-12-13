@@ -209,6 +209,9 @@ func Restore(source, dest, expected string, revoked []string) error {
 			return e
 		}
 	}
+	if e = st.interruptSchedules(true); e != nil {
+		return e
+	}
 	if e = st.Expire(); e != nil {
 		return e
 	}

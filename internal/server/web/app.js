@@ -136,6 +136,7 @@ async function openRun(id){
     if(run.context)actions.append(el('p',Object.keys(run.context.visited||{}).length+' visited · '+(run.context.pending?.length||0)+' pending · '+(run.context.from||'unknown')+' to '+(run.context.to||'unknown')))
     $('coverage').append(actions)
   }
+  if(run.schedule)$('coverage').append(el('p','Synthetic occurrence · '+run.schedule.simulated_at+' · metadata only'))
   $('reader').replaceChildren()
   filterLane('all')
   if(hits.length) await inspect(hits[0],false)
@@ -653,3 +654,90 @@ async function threadPreview(mode,root='',resume=false) {
     el('p','At most '+p.starts+' starts in the next minute, including a list or root. Structural limit '+p.structural_limit+'. '+p.spacing_ms+' ms between starts. Five seconds reserved for the last response.'),
     el('p','Shared installation balance · no external request or payable charge. Only a new confirmation resumes missing context.'),runButton)
 }
+
+async function watchPanel() {
+  const schedules=await request('subscriptions')
+  panel('Simulation calendar',el('h2','Scheduled refresh'),el('p','No background activity. Each step needs a click. The calendar advances through synthetic dates. All reads still count against today’s real ledger. No downloads or notifications.'))
+  for (const item of schedules) {
+    const control=(title,op)=>button(title,async()=>{
+      await request('subscriptions/'+item.id+(op==='revoke'?'':'/'+op),{},op==='revoke'?'DELETE':'POST')
+      await watchPanel()
+    })
+    const local=date=>new Date(date).toLocaleString('en-GB',{timeZone:item.zone})
+    const active=item.state==='active'&&Date.parse(item.valid_until)>Date.now()
+    const ended=item.state==='expired'||item.state==='revoked'||Date.parse(item.valid_until)<=Date.now()
+    const actions=row()
+    if(active) {
+      actions.append(button('Advance one occurrence',async()=>{
+        $('error').textContent='Checking the shared budget and reading simulated sources…'
+        const x=await request('subscriptions/'+item.id+'/step',{})
+        $('modal').close()
+        await openQuestion(await request('searches/'+x.question),x.run)
+      },true),control('Pause schedule','pause'))
+    }else if(!ended)actions.append(control('Resume schedule','resume'))
+    if(!ended)actions.append(control('Revoke schedule','revoke'))
+    $('panel').append(el('h3',item.period+' · '+(ended&&item.state!=='revoked'?'expired':item.state)),
+      el('p',item.allowed.join(', ')+' · '+item.attempts+' attempts at most'),
+      el('p',(ended?'Closed':'Next '+local(item.next))+' · '+item.zone+' · expires '+local(item.expires)),
+      el('p',item.detail||'No simulated steps yet'),actions)
+  }
+  if(run?.mode!=='simulation'||run.schedule){
+    $('panel').append(el('p','Open a manual discovery simulation to preview a new schedule.'))
+    return
+  }
+  const zone=field('Time zone',['UTC','Europe/Istanbul','America/Chicago','Europe/London','Asia/Tokyo'])
+  const hour=field('Local hour',Array.from({length:24},(_,h)=>String(h)))
+  hour.input.value='9'
+  const period=field('Repeat',['daily','weekly'])
+  const attempts=field('Attempt ceiling'),days=field('Days before expiry')
+  for (const [f,n,v] of [[attempts,48,12],[days,30,30]]) {
+    f.input.type='number';f.input.min=1;f.input.max=n;f.input.value=v
+  }
+  $('panel').append(el('h3','New simulation'),row(period.label,zone.label,hour.label),row(attempts.label,days.label),button('Preview schedule',async()=>{
+    const spec={run:run.id,period:period.value,zone:zone.value,hour:Number(hour.value),attempts:Number(attempts.value),days:Number(days.value)}
+    const view=await request('subscriptions',{request:spec})
+    const s=view.plan.proposed
+    panel('Schedule preview',el('h2',s.period+' · '+s.zone),
+      el('p','Synthetic calendar from '+s.next+' until '+s.expires+'. Grant also expires at '+s.valid_until+'.'),
+      el('p','At most '+s.attempts+' attempts per step. Shared automation balance today · '+view.plan.automatic_attempts_left+' attempts and '+view.plan.automatic_bytes_left+' bytes.'),
+      el('p','No live requests, file transfers or payable usage. Manual steps only.'),
+      ...((s.excluded||[]).map(x=>el('p','Excluded · '+x))),
+      detail('Permitted route shapes',...view.plan.templates.map(t=>el('p',t.host+t.path+' '+JSON.stringify(t.parameters)))),
+      button('Enable synthetic schedule',async()=>{
+        await request('subscriptions',{request:spec,confirm:view.digest})
+        await watchPanel()
+      },true))
+  }))
+}
+async function alertsPanel(){
+  const list=await request('alerts')
+  panel('Updates',el('h2','Recent changes'),el('p','The latest 100 records stay visible after acknowledgment. A missing record alone cannot establish withdrawal.'))
+  if(!list.length)$('panel').append(el('p','No recorded changes yet.'))
+  const sections=['Warnings','Findings','Coverage']
+  for (const group of sections) {
+    const subset=list.filter(({change:c})=>{
+      if(/coverage|not observed/.test(c.kind))return group==='Coverage'
+      if(/retract|concern|correct|revoke|supersed|inspect/i.test(c.kind))return group==='Warnings'
+      return group==='Findings'
+    })
+    if(!subset.length)continue
+    $('panel').append(el('h3',group))
+    for(const item of subset){
+      const c=item.change
+      const actions=row(button('Open snapshot',async()=>{
+        const saved=await request('runs/'+item.run)
+        $('modal').close()
+        await openQuestion(await request('searches/'+saved.question),item.run)
+        const h=hits.find(x=>x.edition===c.edition)
+        if(h)await inspect(h,true)
+      }))
+      if(!item.acknowledged)actions.append(button('Acknowledge',async()=>{
+        await request('alerts/'+item.id+'/ack',{})
+        await alertsPanel()
+      }))
+      $('panel').append(el('p',[c.family,c.kind,c.to,item.acknowledged?'Acknowledged':''].filter(Boolean).join(' · ')),actions)
+    }
+  }
+}
+$('updates').onclick=act(alertsPanel)
+$('calendar').onclick=act(watchPanel)

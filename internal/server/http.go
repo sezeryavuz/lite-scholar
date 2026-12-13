@@ -26,6 +26,7 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	reviewed                             time.Time
 	thread                               provider.ThreadPreview
 	binding                              *binding
 	actions                              map[string]M
@@ -259,7 +260,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.get(w, r, p)
 		return
 	}
-	if r.Method == "DELETE" && path != "/v1/owner/provider-bindings" {
+	if r.Method == "DELETE" && path != "/v1/owner/provider-bindings" && !(strings.HasPrefix(path, "/v1/subscriptions/") && strings.Count(path, "/") == 3) {
 		fail(w, 405, "method")
 		return
 	}
@@ -362,7 +363,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Store.Profile.Saved > 0 {
 		growth := int64(len(b)*3 + 65536)
-		if path == "/v1/simulations" || path == "/v1/context" {
+		if path == "/v1/simulations" || path == "/v1/context" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
 		if strings.HasSuffix(path, "/runs") {
