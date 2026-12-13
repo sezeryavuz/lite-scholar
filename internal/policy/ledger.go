@@ -205,22 +205,23 @@ type Status struct {
 }
 
 func (l *Ledger) Status() (v Status, e error) {
-	e = l.change(func(s *state, t time.Time) error {
-		u, p := s.Total, s.Operator.clamp(s.Limits)
-		v.Used = u
-		v.Limits = p
-		v.Providers = s.Providers
-		v.Preferences = s.Preferences
-		v.Operator = s.Operator
-		v.Automatic = max(0, min(p.Daily-u.Attempts, p.Daily-48-u.Auto))
-		v.AutomaticBytes = max(0, min(p.DailyBytes-u.Bytes, p.DailyBytes-12*MiB-u.AutoBytes))
-		v.FileBytes = max(0, min(50*MiB-u.FileBytes, (p.Downloads-u.Files)*p.FileBytes))
-		v.Remaining = Limits{p.Attempts, p.Bytes, max(0, p.Daily-u.Attempts), max(0, p.DailyBytes-u.Bytes), max(0, p.Downloads-u.Files), p.FileBytes, max(0, p.Credits-u.Credits)}
-		v.Reset = t.Truncate(24 * time.Hour).Add(24 * time.Hour).Format(time.RFC3339)
-		v.Hosts = s.Hosts
-		v.Hold = s.Hold
-		return nil
-	})
+	e = l.change(func(s *state, t time.Time) error { v = s.status(t); return nil })
+	return
+}
+func (s *state) status(t time.Time) (v Status) {
+	u, p := s.Total, s.Operator.clamp(s.Limits)
+	v.Used = u
+	v.Limits = p
+	v.Providers = s.Providers
+	v.Preferences = s.Preferences
+	v.Operator = s.Operator
+	v.Automatic = max(0, min(p.Daily-u.Attempts, p.Daily-48-u.Auto))
+	v.AutomaticBytes = max(0, min(p.DailyBytes-u.Bytes, p.DailyBytes-12*MiB-u.AutoBytes))
+	v.FileBytes = max(0, min(50*MiB-u.FileBytes, (p.Downloads-u.Files)*p.FileBytes))
+	v.Remaining = Limits{p.Attempts, p.Bytes, max(0, p.Daily-u.Attempts), max(0, p.DailyBytes-u.Bytes), max(0, p.Downloads-u.Files), p.FileBytes, max(0, p.Credits-u.Credits)}
+	v.Reset = t.Truncate(24 * time.Hour).Add(24 * time.Hour).Format(time.RFC3339)
+	v.Hosts = s.Hosts
+	v.Hold = s.Hold
 	return
 }
 
@@ -246,124 +247,125 @@ type Block struct {
 func (b Block) Error() string  { return b.Reason }
 func deny(reason string) error { return Block{reason, 0} }
 func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
+	e = l.change(func(s *state, t time.Time) error { return s.reserve(a, t, &v) })
+	return
+}
+func (s *state) reserve(a Request, t time.Time, v *Ticket) error {
 	if !a.Free || !a.Max.Valid() || a.Run == "" || a.Host == "" || a.Route == "" || a.Bytes <= 0 || a.Credits < 0 || a.Credits > 500 || a.Interval < time.Second || a.Start.IsZero() || a.File && (!a.Confirmed || !a.Manual || a.Probe) {
-		return v, deny("unauthorized")
+		return deny("unauthorized")
 	}
-	e = l.change(func(s *state, t time.Time) error {
-		now := t.UnixMilli()
-		h := s.Hosts[a.Host]
-		provider := s.Providers[a.Route]
-		if err := apply(&a, s.Operator.Routes[a.Route], provider); err != nil {
-			return err
-		}
-		if err := apply(&a, s.Preferences[a.Route], provider); err != nil {
-			return err
-		}
-		if h.Last != 0 {
-			h.Next = max(h.Next, h.Last+a.Interval.Milliseconds())
-		}
-		if s.Hold > now {
-			return deny("history unresolved")
-		}
-		if h.Blocked && !a.Probe {
-			return deny("route paused")
-		}
-		if h.Active != "" || len(s.Active) >= 2 {
-			return deny("concurrency")
-		}
-		if h.Pause > now {
-			return Block{"cooldown", h.Pause}
-		}
-		if h.Next > now {
-			return Block{"spacing", h.Next}
-		}
-		r, ok := s.Runs[a.Run]
-		if !ok {
-			r = Run{Start: a.Start.UnixMilli(), Routes: map[string]int{}}
-		}
-		if r.Start != a.Start.UnixMilli() || r.Start > now || a.Start.UTC().Format(time.DateOnly) != s.Day {
-			return deny("run window")
-		}
-		duration := 5000
-		if a.File {
-			duration = int(r.Start + 60000 - now)
-			if duration <= 0 {
-				return deny("deadline")
-			}
-		}
-		deadline := now + int64(duration)
-		if deadline > r.Start+60000 || deadline > t.Truncate(24*time.Hour).Add(24*time.Hour).UnixMilli() {
+	now := t.UnixMilli()
+	h := s.Hosts[a.Host]
+	provider := s.Providers[a.Route]
+	if err := apply(&a, s.Operator.Routes[a.Route], provider); err != nil {
+		return err
+	}
+	if err := apply(&a, s.Preferences[a.Route], provider); err != nil {
+		return err
+	}
+	if h.Last != 0 {
+		h.Next = max(h.Next, h.Last+a.Interval.Milliseconds())
+	}
+	if s.Hold > now {
+		return deny("history unresolved")
+	}
+	if h.Blocked && !a.Probe {
+		return deny("route paused")
+	}
+	if h.Active != "" || len(s.Active) >= 2 {
+		return deny("concurrency")
+	}
+	if h.Pause > now {
+		return Block{"cooldown", h.Pause}
+	}
+	if h.Next > now {
+		return Block{"spacing", h.Next}
+	}
+	r, ok := s.Runs[a.Run]
+	if !ok {
+		r = Run{Start: a.Start.UnixMilli(), Routes: map[string]int{}}
+	}
+	if r.Start != a.Start.UnixMilli() || r.Start > now || a.Start.UTC().Format(time.DateOnly) != s.Day {
+		return deny("run window")
+	}
+	duration := 5000
+	if a.File {
+		duration = int(r.Start + 60000 - now)
+		if duration <= 0 {
 			return deny("deadline")
 		}
-		u := s.Total
-		p := s.Operator.clamp(s.Limits.Clamp(a.Max))
-		pool, cap := Allocation(a.Route, a.Feed)
-		if !a.File && r.Routes["pool/"+pool] >= cap {
-			return deny("allocated pool")
-		}
-		if r.Routes[a.Route] >= a.RouteCap {
-			return deny("route cap")
-		}
-		if h.Remaining != nil && h.Reset != 0 && h.Reset <= now {
-			h.Remaining = nil
-			h.Reset = 0
-		}
-		if a.Credits > 0 && (h.Remaining == nil || *h.Remaining < a.Credits || p.Credits-u.Credits < a.Credits) {
-			return deny("included balance")
-		}
-		if a.File {
-			for _, other := range s.Active {
-				if other.File {
-					return deny("active download")
-				}
+	}
+	deadline := now + int64(duration)
+	if deadline > r.Start+60000 || deadline > t.Truncate(24*time.Hour).Add(24*time.Hour).UnixMilli() {
+		return deny("deadline")
+	}
+	u := s.Total
+	p := s.Operator.clamp(s.Limits.Clamp(a.Max))
+	pool, cap := Allocation(a.Route, a.Feed)
+	if !a.File && r.Routes["pool/"+pool] >= cap {
+		return deny("allocated pool")
+	}
+	if r.Routes[a.Route] >= a.RouteCap {
+		return deny("route cap")
+	}
+	if h.Remaining != nil && h.Reset != 0 && h.Reset <= now {
+		h.Remaining = nil
+		h.Reset = 0
+	}
+	if a.Credits > 0 && (h.Remaining == nil || *h.Remaining < a.Credits || p.Credits-u.Credits < a.Credits) {
+		return deny("included balance")
+	}
+	if a.File {
+		for _, other := range s.Active {
+			if other.File {
+				return deny("active download")
 			}
-			if u.Files >= p.Downloads || a.Bytes > p.FileBytes || a.Bytes > 50*MiB-u.FileBytes {
-				return deny("file limit")
-			}
-			provider.Files++
-			provider.FileBytes += a.Bytes
-			u.Files++
-			u.FileBytes += a.Bytes
-		} else {
-			if a.Probe && r.Used.Attempts > 0 || r.Used.Attempts >= p.Attempts || a.Bytes > p.Bytes-r.Used.Bytes {
-				return deny("run limit")
-			}
-			if u.Attempts >= p.Daily || a.Bytes > p.DailyBytes-u.Bytes {
-				return deny("daily limit")
-			}
-			if !a.Manual {
-				if u.Auto >= p.Daily-48 || a.Bytes > p.DailyBytes-12*MiB-u.AutoBytes {
-					return deny("protected manual reserve")
-				}
-				u.Auto++
-				u.AutoBytes += a.Bytes
-			}
-			provider.Attempts++
-			provider.Bytes += a.Bytes
-			r.Routes["pool/"+pool]++
-			u.Attempts++
-			u.Bytes += a.Bytes
-			r.Used.Attempts++
-			r.Used.Bytes += a.Bytes
 		}
-		u.Credits += a.Credits
-		if h.Remaining != nil {
-			*h.Remaining -= a.Credits
+		if u.Files >= p.Downloads || a.Bytes > p.FileBytes || a.Bytes > 50*MiB-u.FileBytes {
+			return deny("file limit")
 		}
-		provider.Credits += a.Credits
-		s.Providers[a.Route] = provider
-		r.Routes[a.Route]++
-		v = Ticket{library.ID("receipt"), a.Host, a.Run, s.Day, a.Route, a.Bytes, a.Credits, !a.Manual, a.File, deadline}
-		h.Last = now
-		h.Next = t.Add(a.Interval).UnixMilli()
-		h.Active = v.ID
-		s.Total = u
-		s.Hosts[a.Host] = h
-		s.Runs[a.Run] = r
-		s.Active[v.ID] = v
-		return nil
-	})
-	return
+		provider.Files++
+		provider.FileBytes += a.Bytes
+		u.Files++
+		u.FileBytes += a.Bytes
+	} else {
+		if a.Probe && r.Used.Attempts > 0 || r.Used.Attempts >= p.Attempts || a.Bytes > p.Bytes-r.Used.Bytes {
+			return deny("run limit")
+		}
+		if u.Attempts >= p.Daily || a.Bytes > p.DailyBytes-u.Bytes {
+			return deny("daily limit")
+		}
+		if !a.Manual {
+			if u.Auto >= p.Daily-48 || a.Bytes > p.DailyBytes-12*MiB-u.AutoBytes {
+				return deny("protected manual reserve")
+			}
+			u.Auto++
+			u.AutoBytes += a.Bytes
+		}
+		provider.Attempts++
+		provider.Bytes += a.Bytes
+		r.Routes["pool/"+pool]++
+		u.Attempts++
+		u.Bytes += a.Bytes
+		r.Used.Attempts++
+		r.Used.Bytes += a.Bytes
+	}
+	u.Credits += a.Credits
+	if h.Remaining != nil {
+		*h.Remaining -= a.Credits
+	}
+	provider.Credits += a.Credits
+	s.Providers[a.Route] = provider
+	r.Routes[a.Route]++
+	*v = Ticket{library.ID("receipt"), a.Host, a.Run, s.Day, a.Route, a.Bytes, a.Credits, !a.Manual, a.File, deadline}
+	h.Last = now
+	h.Next = t.Add(a.Interval).UnixMilli()
+	h.Active = v.ID
+	s.Total = u
+	s.Hosts[a.Host] = h
+	s.Runs[a.Run] = r
+	s.Active[v.ID] = *v
+	return nil
 }
 
 type Result struct {
@@ -378,71 +380,72 @@ type Result struct {
 }
 
 func (l *Ledger) Settle(id string, x Result) error {
-	return l.change(func(s *state, t time.Time) error {
-		a, ok := s.Active[id]
-		if !ok {
-			return deny("unknown lease")
+	return l.change(func(s *state, t time.Time) error { return s.settle(id, x) })
+}
+func (s *state) settle(id string, x Result) error {
+	a, ok := s.Active[id]
+	if !ok {
+		return deny("unknown lease")
+	}
+	h := s.Hosts[a.Host]
+	h.Active = ""
+	delete(s.Active, id)
+	h.LastStatus = x.Status
+	if a.Day == s.Day && x.Bytes >= 0 && x.Bytes <= a.Bytes {
+		diff := a.Bytes - x.Bytes
+		u := s.Providers[a.Route]
+		if a.File {
+			u.FileBytes -= diff
+		} else {
+			u.Bytes -= diff
 		}
-		h := s.Hosts[a.Host]
-		h.Active = ""
-		delete(s.Active, id)
-		h.LastStatus = x.Status
-		if a.Day == s.Day && x.Bytes >= 0 && x.Bytes <= a.Bytes {
-			diff := a.Bytes - x.Bytes
-			u := s.Providers[a.Route]
-			if a.File {
-				u.FileBytes -= diff
-			} else {
-				u.Bytes -= diff
+		s.Providers[a.Route] = u
+		if a.File {
+			s.Total.FileBytes -= diff
+		} else {
+			s.Total.Bytes -= diff
+			if a.Auto {
+				s.Total.AutoBytes -= diff
 			}
-			s.Providers[a.Route] = u
-			if a.File {
-				s.Total.FileBytes -= diff
-			} else {
-				s.Total.Bytes -= diff
-				if a.Auto {
-					s.Total.AutoBytes -= diff
-				}
-				if r, ok := s.Runs[a.Run]; ok {
-					r.Used.Bytes -= diff
-					s.Runs[a.Run] = r
-				}
-			}
-		}
-		if x.ExtraCredits > 0 && a.Day == s.Day {
-			s.Total.Credits += x.ExtraCredits
-			u := s.Providers[a.Route]
-			u.Credits += x.ExtraCredits
-			s.Providers[a.Route] = u
-		}
-		if x.ClearBalance {
-			h.Remaining = nil
-			h.Blocked = true
-		} else if x.Remaining != nil && *x.Remaining >= 0 && (h.Remaining == nil || *x.Remaining < *h.Remaining) {
-			n := *x.Remaining
-			h.Remaining = &n
-		}
-		h.Reset = max(h.Reset, x.Reset.UnixMilli())
-		h.Pause = max(h.Pause, x.Pause.UnixMilli())
-		switch x.Status {
-		case "invalid", "denied":
-			h.Blocked = true
-		case "ok", "empty", "partial":
-			h.Failed = 0
-			if x.Probe && x.Status != "partial" && !x.ClearBalance {
-				h.Blocked = false
-			}
-		default:
-			if x.Final {
-				h.Failed++
-				if h.Failed >= 3 {
-					h.Blocked = true
-				}
+			if r, ok := s.Runs[a.Run]; ok {
+				r.Used.Bytes -= diff
+				s.Runs[a.Run] = r
 			}
 		}
-		s.Hosts[a.Host] = h
-		return nil
-	})
+	}
+	if x.ExtraCredits > 0 && a.Day == s.Day {
+		s.Total.Credits += x.ExtraCredits
+		u := s.Providers[a.Route]
+		u.Credits += x.ExtraCredits
+		s.Providers[a.Route] = u
+	}
+	if x.ClearBalance {
+		h.Remaining = nil
+		h.Blocked = true
+	} else if x.Remaining != nil && *x.Remaining >= 0 && (h.Remaining == nil || *x.Remaining < *h.Remaining) {
+		n := *x.Remaining
+		h.Remaining = &n
+	}
+	h.Reset = max(h.Reset, x.Reset.UnixMilli())
+	h.Pause = max(h.Pause, x.Pause.UnixMilli())
+	switch x.Status {
+	case "invalid", "denied":
+		h.Blocked = true
+	case "ok", "empty", "partial":
+		h.Failed = 0
+		if x.Probe && x.Status != "partial" && !x.ClearBalance {
+			h.Blocked = false
+		}
+	default:
+		if x.Final {
+			h.Failed++
+			if h.Failed >= 3 {
+				h.Blocked = true
+			}
+		}
+	}
+	s.Hosts[a.Host] = h
+	return nil
 }
 func Fit(start, now, next time.Time, spacing time.Duration, remaining int) int {
 	if next.Before(now) {

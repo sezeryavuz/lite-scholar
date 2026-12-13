@@ -160,11 +160,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 				return
 			}
 		}
-		a := policy.Request{Run: g.Run, Host: t.Host, Route: t.Query.Provider, Start: g.Start, Max: g.Limits, RouteCap: t.Cap, Bytes: t.MaxBytes, Credits: t.Credits, Interval: t.Cadence, Manual: g.Manual, Feed: t.Query.Op == "feed", File: g.File, Confirmed: g.File, Probe: g.Probe, Free: true}
-		if g.Probe {
-			a.Bytes = min(a.Bytes, 64<<10)
-			a.RouteCap = 1
-		}
+		a := t.Admission(g)
 		var v policy.Ticket
 		for {
 			if ctx.Err() != nil || !b.authorized(ctx, g, t, nil) || !b.Now().Before(expiry) {

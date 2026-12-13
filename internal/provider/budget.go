@@ -64,3 +64,14 @@ func limitsFor(p Profile, op string) OperationLimits {
 	v.Starts = policy.Fit(zero, zero, zero, time.Duration(v.Cadence)*time.Millisecond, min(v.Cap, v.PoolCap))
 	return v
 }
+
+// Admission is the same for an estimate and every actual lease. Only the
+// broker can provide the caller, operation and transport checks at dispatch.
+func (t Template) Admission(g Grant) policy.Request {
+	a := policy.Request{Run: g.Run, Host: t.Host, Route: t.Query.Provider, Start: g.Start, Max: g.Limits, RouteCap: t.Cap, Bytes: t.MaxBytes, Credits: t.Credits, Interval: t.Cadence, Manual: g.Manual, Feed: t.Query.Op == "feed", File: g.File, Confirmed: g.File, Probe: g.Probe, Free: true}
+	if g.Probe {
+		a.Bytes = min(a.Bytes, 64<<10)
+		a.RouteCap = 1
+	}
+	return a
+}

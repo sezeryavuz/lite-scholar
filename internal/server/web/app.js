@@ -965,6 +965,8 @@ async function threadPreview(mode,root='',resume=false) {
   panel('Context preview',el('h2',mode==='recent'?'Recent sample only':'Thread '+root),
     el('p',p.message),el('code',p.host+p.path),
     el('p','At most '+p.starts+' starts in the next minute, including a list or root. Structural limit '+p.structural_limit+'. '+p.spacing_ms+' ms between starts. Five seconds reserved for the last response.'),
+    el('p',p.remaining_attempts+' attempts and '+p.remaining_bytes+' decoded bytes left today. Reset '+p.reset+'.'),
+    el('p',(p.earliest?'Next opportunity '+p.earliest+' · ':'')+'Stop rule · '+p.stop+' · '+p.bytes_per_attempt+' bytes per attempt.'),
     el('p','Shared installation balance · no external request or payable charge. Only a new confirmation resumes missing context.'),runButton)
 }
 

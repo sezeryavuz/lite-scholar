@@ -20,6 +20,11 @@ type ThreadRequest struct {
 	Outage   bool   `json:"outage,omitempty"`
 }
 type ThreadPreview struct {
+	Left      int    `json:"remaining_attempts"`
+	LeftBytes int    `json:"remaining_bytes"`
+	Reset     string `json:"reset"`
+	Earliest  string `json:"earliest,omitempty"`
+	Reason    string `json:"stop"`
 	ThreadRequest
 	Host     string `json:"host,omitempty"`
 	Path     string `json:"path,omitempty"`
@@ -86,31 +91,25 @@ func (req ThreadRequest) Preview(s *library.Store, l *policy.Ledger, now time.Ti
 	}
 	p.Host = t.Host
 	p.Path = t.Path
-	state, e := l.Status()
+	state, estimates, e := l.Quote([]policy.Request{t.Admission(Grant{Limits: policy.Default(), Manual: true})})
 	if e != nil {
 		return p, e
 	}
-	host := state.Hosts[t.Host]
-	op, pref := state.Operator.Routes["hn_official"], state.Preferences["hn_official"]
-	p.Interval = max(p.Interval, op.SpacingMS, pref.SpacingMS)
-	ready := max(host.Pause, host.Next, host.Last+int64(p.Interval))
-	left := min(state.Remaining.Daily, state.Limits.Attempts, p.Ceiling)
+	window := estimates[0]
+	p.Left = state.Remaining.Daily
+	p.LeftBytes = state.Remaining.DailyBytes
+	p.Reset = state.Reset
+	p.Earliest = window.Earliest
+	p.Reason = window.Stop
+	p.Interval = window.Spacing
+	p.Bytes = window.Bytes
+	p.Starts = min(window.Starts, p.Ceiling)
 	if req.Continue && req.Mode == "recent" {
-		left = min(left, p.Pending)
+		p.Starts = min(p.Starts, p.Pending)
 	}
-	if op.PerRun > 0 {
-		left = min(left, op.PerRun)
+	if p.Starts < window.Starts {
+		p.Reason = "sample boundary"
 	}
-	if op.Daily > 0 {
-		left = min(left, op.Daily-state.Providers["hn_official"].Attempts)
-	}
-	if op.Bytes > 0 {
-		p.Bytes = min(p.Bytes, op.Bytes)
-	}
-	if host.Blocked || op.Disabled || pref.Disabled || host.Active != "" || state.Hold > now.UnixMilli() || min(state.Remaining.DailyBytes, state.Limits.Bytes) < p.Bytes {
-		return p, library.Denied
-	}
-	p.Starts = policy.Fit(now, now, time.UnixMilli(ready), time.Duration(p.Interval)*time.Millisecond, left)
 	return p, nil
 }
 
