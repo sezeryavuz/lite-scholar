@@ -21,3 +21,12 @@ func (s *Store) FirstSeen(m Edition) (string, error) {
 	}
 	return first.Retrieved, nil
 }
+
+// FeedStamp identifies a captured representation without retaining a body,
+// publisher token, cookie or arbitrary response header.
+type FeedStamp struct {
+	Tag      string `json:"tag_sha256,omitempty"`
+	Modified string `json:"last_modified,omitempty"`
+	Body     string `json:"body_sha256"`
+	State    string `json:"projection_sha256"`
+}

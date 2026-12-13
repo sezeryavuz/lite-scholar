@@ -144,6 +144,13 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				lang, title = "tr", "Gölgeleme ve öğle sıcaklığı"
 			}
 			body = fmt.Sprintf(`<rss version="2.0"><channel><language>%s</language><item><guid>n1</guid><title>%s</title><pubDate>Thu, 10 Dec 2026 09:00:00 +0000</pubDate><link>https://example.org/news/%s</link></item></channel></rss>`, lang, title, host)
+			stamp := "Thu, 10 Dec 2026 09:00:00 GMT"
+			tag := fixtureTag(fmt.Sprintf("%x", sha256.Sum256([]byte(body))))
+			h.Set("ETag", tag)
+			h.Set("Last-Modified", stamp)
+			if supplied := r.Header.Get("If-None-Match"); supplied == tag || supplied == "" && r.Header.Get("If-Modified-Since") == stamp {
+				code, body = 304, ""
+			}
 		case "export.arxiv.org":
 			body = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/"><opensearch:totalResults>1</opensearch:totalResults><opensearch:startIndex>0</opensearch:startIndex><entry><id>https://arxiv.org/abs/2601.00001v2</id><title>Shade sensor benchmark</title><author><name>A. Example</name></author><summary>Synthetic field measurements compare a shaded canopy with a control.</summary><category term="cs.LG"/><category term="stat.AP"/><primary_category xmlns="http://arxiv.org/schemas/atom" term="cs.LG"/><journal_ref xmlns="http://arxiv.org/schemas/atom">Synthetic Journal of Measurements 2</journal_ref><doi xmlns="http://arxiv.org/schemas/atom">10.0000/sensor-study</doi><link rel="alternate" href="https://arxiv.org/abs/2601.00001v2"/><published>2026-01-02T00:00:00Z</published><updated>2026-12-09T12:00:00Z</updated></entry></feed>`
 			if f.Refresh && r.URL.Query().Get("id_list") == "" {

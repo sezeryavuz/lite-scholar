@@ -233,6 +233,7 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
+	feeds     map[string]feedSample
 	release   releaseCheck
 	pubmed    map[string]summaryPlan
 	store     *library.Store
@@ -695,8 +696,12 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 			return x.run, library.Invalid
 		}
 		x.restore(prev, sc.kept)
-		if !sc.Resume {
+		if !sc.Resume && prev.Question == q.ID && prev.Lineage == library.Digest(q) {
+			x.feeds = map[string]feedSample{}
 			for _, t := range templates {
+				if t.Query.Op == "feed" {
+					x.feeds[t.Query.Provider] = feedHistory(t, prev)
+				}
 				if t.Query.Provider == "github" && t.Query.Op == "releases" {
 					x.release = releaseTime(t, prev)
 				}

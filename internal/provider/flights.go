@@ -50,7 +50,7 @@ func (b *Broker) selectFlight(ctx context.Context, g Grant, t Template) (sharedS
 			scenario = library.Digest(fixture)
 		}
 	}
-	access := library.Digest([]any{Version, ScopeDigest([]string{t.Query.Provider}, b.Now()), local.owner, g.Actor, g.Project, g.Library, g.Generation, g.Rights, g.Freshness, g.releaseModified, g.Manual, g.File, g.ReviewedContact, g.Plan, scenario})
+	access := library.Digest([]any{Version, ScopeDigest([]string{t.Query.Provider}, b.Now()), local.owner, g.Actor, g.Project, g.Library, g.Generation, g.Rights, g.Freshness, g.releaseModified, g.feed, g.Manual, g.File, g.ReviewedContact, g.Plan, scenario})
 	if g.Probe {
 		access = library.Digest(g)
 	}
@@ -153,6 +153,7 @@ func (r Response) clone() Response {
 	r.Coverage.Receipts = slices.Clone(r.Coverage.Receipts)
 	r.Coverage.Frontier = slices.Clone(r.Coverage.Frontier)
 	r.Coverage.Selection = slices.Clone(r.Coverage.Selection)
+	r.Coverage.Feed = copyValue(r.Coverage.Feed)
 	r.Coverage.FeedKeys = slices.Clone(r.Coverage.FeedKeys)
 	r.Coverage.Total = copyValue(r.Coverage.Total)
 	r.Page.Total = copyValue(r.Page.Total)

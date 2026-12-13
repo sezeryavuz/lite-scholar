@@ -15,6 +15,7 @@ import (
 )
 
 type Grant struct {
+	feed                                           library.FeedStamp
 	releaseModified                                time.Time
 	Rights, Freshness                              string
 	Actor, Project, Library, Run, Generation, Plan string
@@ -126,7 +127,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 	c.Status = "unavailable"
 	c.Checkpoint = "unchanged"
 	tries := 3
-	if g.File || g.Probe {
+	if g.File || g.Probe || t.Query.Op == "feed" {
 		tries = 1
 	}
 	pause := b.Wait
@@ -208,6 +209,11 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			publicProjectHeaders(req)
 			if t.Query.Op == "releases" && t.Query.Page == 0 && !g.releaseModified.IsZero() && !g.releaseModified.After(b.Now()) {
 				req.Header.Set("If-Modified-Since", g.releaseModified.UTC().Format(http.TimeFormat))
+			}
+		}
+		if t.Query.Op == "feed" && !g.Probe && req.Header.Get("Agent") == "" && req.Header.Get("Authorization") == "" {
+			for k, v := range conditionHeaders(g.feed, b.Now()) {
+				req.Header.Set(k, v[0])
 			}
 		}
 		conditional := cached.valid(b.Now()) && req.Header.Get("Authorization") == "" && req.Header.Get("Agent") == ""
@@ -297,7 +303,10 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			case res.StatusCode == 304:
 				x.Status = "partial"
 				c.Reason = "not modified · retained snapshot required"
-				if req.Header.Get("If-Modified-Since") != "" && e == nil && len(data) == 0 {
+				if t.Query.Op == "feed" && e == nil && len(data) == 0 && verifiedUnchanged(t, g.feed, req, res.Header, now) {
+					c.Feed = copyValue(&g.feed)
+					c.Validator = feedValidator(t, g.feed)
+				} else if req.Header.Get("If-Modified-Since") != "" && e == nil && len(data) == 0 {
 					c.Validator = releaseValidator(t, res.Header, now)
 				}
 				if conditional && e == nil && len(data) == 0 && b.Ledger.CachedView(a, cached.bytes) == nil && cached.revalidated(res.Header, now) {
@@ -364,6 +373,13 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 					}
 					if t.Query.Provider == "github" && t.Query.Op == "releases" {
 						c.Validator = releaseValidator(t, res.Header, now)
+					} else if t.Query.Op == "feed" {
+						if (x.Status == "ok" || x.Status == "empty") && !stampFeedResponse(c, res.Header, data, now, g.feed) {
+							x.Status, c.Reason = "invalid", "same strong feed validator with different body"
+							c.FeedKeys = nil
+							c.Observed, c.Skipped = 0, 0
+							out.Page = Page{}
+						}
 					} else if et := res.Header.Get("ETag"); len(et) > 0 && len(et) <= 128 && !strings.ContainsAny(et, "\r\n") {
 						c.Validator = library.Hash([]byte(et))
 					}

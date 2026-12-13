@@ -178,6 +178,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 		}
 	}
 	a := grant(t, g)
+	if t.Query.Op == "feed" {
+		a.feed = x.feedCheck(t)
+	}
 	if id == "github" && t.Query.Op == "releases" {
 		a.releaseModified = x.checkRelease(t)
 	}
@@ -214,6 +217,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	}
 	reply := b.Call(ctx, a, t)
 	c := reply.Coverage
+	if t.Query.Op == "feed" && c.HTTP == 304 {
+		return x.reuseFeed(t, c)
+	}
 	if id == "github" && t.Query.Op == "releases" && c.HTTP == 304 {
 		return x.reuseRelease(t, c)
 	}
@@ -244,6 +250,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 				c.Reason = "capacity or observation cap"
 			}
 		}
+	}
+	if t.Query.Op == "feed" {
+		sealFeed(t, &c, x.run.Observations)
 	}
 	return c
 }
