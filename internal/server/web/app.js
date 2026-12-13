@@ -261,6 +261,7 @@ async function inspect(h,jump){
     try {await read(saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:m.source==='fixture'?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
+  if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
   for(const v of related.filter(v=>v.kind==='notice'))out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))
   out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),
@@ -284,10 +285,11 @@ async function edited(h) {
 }
 function claim(h,related){
   const stance=field('Stance',['unresolved','supports','challenges','mixed','unsupported','abstract only','discussion'])
+  const form=field('Writing mode',['interpretation','paraphrase'])
   const words=field('Your interpretation','textarea'),reason=field('Rationale and limitations','textarea')
   const ref=field('Verified evidence',['',...related.filter(v=>v.kind==='evidence').map(v=>v.id)])
-  panel('Finding',el('h2',h.title),words.label,stance.label,ref.label,reason.label,button('Save interpretation',async()=>{
-    await request('claims',{run:run.id,edition:h.edition,stance:stance.value,claim:words.value,reason:reason.value,evidence:ref.value?[ref.value]:[]})
+  panel('Finding',el('h2',h.title),form.label,words.label,stance.label,ref.label,reason.label,button('Save interpretation',async()=>{
+    await request('claims',{run:run.id,edition:h.edition,form:form.value,stance:stance.value,claim:words.value,reason:reason.value,evidence:ref.value?[ref.value]:[]})
     await edited(h)
   },true))
 }
@@ -350,7 +352,7 @@ async function providers(){
 $('locale').onclick=act(async()=>{
   language=language==='en'?'tr':'en'
   document.documentElement.lang=language
-  for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
+  for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['findings','Findings','Bulgular'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
   if(question)await openQuestion(question,run?.id)
 })
 start().catch(()=>{ $('code').focus() })
@@ -795,3 +797,113 @@ function drawGraph(g) {
   pool.append(el('p','Suggestions are separate from ranked hits. Similarity is not a citation.'))
   return detail('Related works · '+(g.pool||[]).length+' candidates · '+(g.edges||[]).length+' paths',pool)
 }
+
+function recordLink(h,target='') {
+  const others=hits.filter(x=>x.edition!==h.edition)
+  const to=field('Second edition',[])
+  for(const x of others)to.input.add(new Option(x.title+' · '+x.source+' · '+x.edition.slice(-6),x.edition))
+  if(target)to.input.value=target
+  const type=field('Relationship',['possible_same_work','same_work','same_study','preprint_of','supersedes','prefer','split','independent_replication','supplements','reports_on','replies_to','corrects','retracts','reinstates'])
+  const why=field('Reason and reviewed conditions','textarea')
+  panel('Study links',el('h2',h.title),type.label,to.label,why.label,
+    el('p','Describe how this edition relates to the second. Check authors, cohort, methods, versions and source hashes. A study link groups reports without moving the original passages.'),
+    el('p','Prefer marks this edition for reading. Split separates this edition from all previous groupings. Independent replication requires a separate research judgment.'),
+    button('Record relationship',async()=>{
+      if(!why.value.trim())throw Error('Explain this link or split.')
+      await request('relations',{run:run.id,edition:h.edition,target:to.value,action:type.value,reason:why.value})
+      events=await request('runs/'+run.id+'/reviews')
+      await findings()
+    },true))
+}
+function inspectLink(id,label) {
+  const h=hits.find(x=>x.edition===id)
+  if(!h)return el('p','Edition unavailable')
+  return button(label||h.title,async()=>{
+    $('modal').close()
+    filterLane('all')
+    await inspect(h,true)
+    $('reader').focus()
+  })
+}
+async function findings(){
+  const report=await request('runs/'+run.id+'/findings')
+  panel('Findings',el('h2','What does the evidence say?'),
+    el('p',report.linked_study_units+' linked study unit(s) · '+report.reviewed_replication_pairs+' reviewed replication pair(s) · '+report.unassigned_research_editions+' research editions with no assigned study'),
+    el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
+    row(button('Study families',()=>showFamilies(report)),button('Timeline',()=>showTimeline(report)),button('Attention',()=>showAttention(report))))
+  if(!report.cards?.length)$('panel').append(el('p','No saved findings yet. Select a result and choose Add interpretation.'))
+  for(const f of report.cards||[]){
+    const v=f.claim,h=hits.find(x=>x.edition===v.edition)
+    const article=el('section',undefined,'finding')
+    article.append(el('small',(v.form||'interpretation')+' · '+v.stance),el('h3',v.claim),el('p',v.reason))
+    if(h){
+      const meta=el('dl')
+      for(const [key,value] of [['Topic match',h.why],['Source',h.source+' · '+h.lane],['Date',h.date||'undated'],['Review',[f.method,f.warning].join(' · ')],['Popularity','No count recorded']])meta.append(el('dt',key),el('dd',value))
+      article.append(meta)
+      for (const id of f.verified||[]){
+        const ev=events.find(e=>e.id===id)
+        if(!ev)continue
+        const quote=el('p')
+        quote.append(el('mark',ev.quote))
+        article.append(quote,el('p','Verified quotation · '+(ev.locator.section||'text')+' ¶'+ev.locator.paragraph+' · page '+ev.locator.page))
+      }
+      article.append(inspectLink(v.edition,h.title))
+    }else article.append(el('p','No supporting edition linked.'))
+    $('panel').append(article)
+  }
+}
+function showFamilies(report){
+  panel('Study families',el('h2','Reports and shared data'),button('Back to findings',findings))
+  for(const g of report.families||[]){
+    const nodes=[]
+    for(const id of g.editions){
+      const h=hits.find(x=>x.edition===id)
+      nodes.push(row(inspectLink(id,(g.preferred===id?'Preferred · ':'')+h.title),button('Review links',()=>recordLink(h))))
+    }
+    $('panel').append(el('hr'),el('small',g.lane+' · '+(g.studies?.length||0)+' linked units'),...nodes)
+  }
+  const name=id=>hits.find(h=>h.edition===id)?.title||'Unavailable edition'
+  if(report.suggestions?.length)$('panel').append(el('h3','Possible links · unmerged'))
+  for(const pair of report.suggestions||[]){
+    $('panel').append(button(name(pair.edition)+' / '+name(pair.target),()=>recordLink(hits.find(x=>x.edition===pair.edition),pair.target)),el('p',pair.reason))
+  }
+  if(report.more)$('panel').append(el('p',report.more+' more possible links. Narrow your search to inspect.'))
+  for(const l of report.links||[])$('panel').append(detail(name(l.edition)+' · '+l.action+' · '+name(l.target),el('p',l.reason+' · '+l.reviewer+' · '+l.at)))
+}
+function showTimeline(report) {
+  const basis=field('Date basis',['publication','event','observed','changed'])
+  const result=el('section')
+  const render=()=>{
+    const order=report.timeline?.slice()||[],key=basis.value
+    const precise=order.filter(row=>row[key]?.length>=10)
+    precise.sort((a,b)=>b[key].localeCompare(a[key]))
+    result.replaceChildren(el('h3','Recorded dates'))
+    const add=r=>result.append(el('p',r[key]||'Unknown'),inspectLink(r.edition))
+    precise.forEach(add)
+    result.append(el('h3','Uncertain or unavailable dates'))
+    order.filter(row=>!row[key]||row[key].length<10).forEach(add)
+  }
+  basis.input.onchange=render
+  panel('Timeline',el('h2','When did it happen?'),button('Back to findings',findings),basis.label,
+    el('p','Observed means the first local capture. Changed uses available updates and notices. A date without a time stays a date.'),result)
+  render()
+}
+function showAttention(report){
+  const a=report.attention
+  panel('Attention',el('h2','Threads and news origins'),button('Back to findings',findings),el('p',a.from+' to '+a.through+' · '+a.version),
+    el('p','Seven-day windows · '+a.previous_eligible+' previous and '+a.current_eligible+' current eligible origins. '+a.undated+' records lack a usable date.'),
+    el('p',a.reason||'Increasing means at least three origins and twice the prior count. A zero baseline is labeled first observed.'))
+  if(!a.phrases?.length)$('panel').append(el('p','No mapped or recurring phrases found.'))
+  for(const v of a.phrases||[])$('panel').append(el('h3',v.phrase+(v.candidate?' · suggested phrase':'')),el('p',v.previous+' → '+v.current+' · '+v.state))
+}
+$('findings').onclick=act(findings)
+
+$('list').addEventListener('keydown',event=>{
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key)||event.altKey||event.metaKey||event.ctrlKey)return
+  const list=[...$('list').querySelectorAll('button')]
+  const index=list.indexOf(event.target)
+  if(index<0)return
+  event.preventDefault()
+  const next=event.key==='Home'?0:event.key==='End'?list.length-1:index+(event.key==='ArrowDown'?1:-1)
+  list[Math.min(Math.max(0,next),list.length-1)].focus()
+})

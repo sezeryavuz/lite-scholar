@@ -42,6 +42,7 @@ var operations = []operation{
 	{"GET", "/runs/{id}/coverage", "coverage", "records:read", "", "Coverage[]", "200", "Inspect gaps, attempted routes and source limits without fan-out."},
 	{"GET", "/runs/{id}/diff", "compare", "search:local", "", "Change[]", "200", "Compare two snapshots or the previous base with recovery context."},
 	{"GET", "/runs/{id}/screening", "panel", "screen:read", "", "object", "200", "Read a blinded panel or adjudication queue when lab mode is enabled."},
+	{"GET", "/runs/{id}/findings", "findings", "review:read", "", "Findings", "200", "Inspect reviewed study groupings, claim links, date precision and topic counts."},
 	{"GET", "/runs/{id}/reviews", "events", "review:read", "", "Event[]", "200", "Inspect the library review history for visible editions."},
 	{"GET", "/editions/{id}", "edition", "records:read", "", "metadata", "200", "Read scoped metadata and the current status warning."},
 	{"GET", "/editions/{id}/passages", "passage", "passages:read", "", "Passage", "200", "Read a bounded UTF-8 span and locator. Offsets are half-open."},

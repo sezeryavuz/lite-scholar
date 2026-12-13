@@ -24,6 +24,7 @@ type Locator struct {
 	Note      string    `json:"note,omitempty"`
 }
 type Event struct {
+	Form      string   `json:"form,omitempty"`
 	Original  string   `json:"original_sha256,omitempty"`
 	Regions   []string `json:"related_regions,omitempty"`
 	Occurred  string   `json:"occurred,omitempty"`
@@ -140,6 +141,12 @@ func (s *Store) Passage(id, section string, a, z int) (Passage, error) {
 	for hi > z && hi < len(b) && !utf8.RuneStart(b[hi]) {
 		hi--
 	}
+	if cut := bytes.LastIndexByte(b[lo:a], '\f'); cut >= 0 {
+		lo += cut + 1
+	}
+	if cut := bytes.IndexByte(b[z:hi], '\f'); cut >= 0 {
+		hi = z + cut
+	}
 	before := bytes.Split(b[lo:a], []byte{'\n'})
 	after := bytes.Split(b[z:hi], []byte{'\n'})
 	result := Passage{id, m.Hash, string(b[a:z]), Hash(b[a:z]), Locator{Section: section, Paragraph: para, Page: page, Bytes: [2]int{a, z}}, string(bytes.Join(before[max(0, len(before)-2):], []byte{'\n'})), string(bytes.Join(after[:min(2, len(after))], []byte{'\n'})), m.Warning(s.Now())}
@@ -250,7 +257,7 @@ func (s *Store) Record(v Event) (Event, error) {
 		}
 	}
 	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil || v.Original != "" || len(v.Regions) > 0 || v.Hash != "" || v.QuoteHash != "" || v.Confirm || v.Scope != "") ||
-		v.Kind != "claim" && (v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
+		v.Kind != "claim" && (v.Form != "" || v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
 		v.Kind != "decision" && v.Kind != "adjudication" && (v.Blind || len(v.Resolves) > 0 || v.Stage != "" || v.Rule != "") ||
 		v.Kind != "relation" && v.Target != "" || v.Kind != "notice" && (v.Reporter != "" || v.Link != "" || v.Occurred != "") ||
 		(v.Kind == "claim" || v.Kind == "evidence") && v.Action != "" {
@@ -287,6 +294,9 @@ func (s *Store) Record(v Event) (Event, error) {
 			return v, Conflict
 		}
 	case "claim":
+		if !one(v.Form, "", "paraphrase", "interpretation") || v.Form == "paraphrase" && len(v.Evidence) == 0 {
+			return v, Invalid
+		}
 		if v.Claim == "" || v.Reason == "" || !one(v.Stance, "supports", "challenges", "mixed", "unresolved", "unsupported", "abstract only", "discussion") {
 			return v, Invalid
 		}
@@ -304,11 +314,37 @@ func (s *Store) Record(v Event) (Event, error) {
 			}
 		}
 	case "relation":
-		if !one(v.Action, "preprint_of", "supersedes", "supplements", "same_study", "possible_same_work", "split", "prefer", "reports_on", "replies_to", "corrects", "retracts", "reinstates") || v.Reason == "" || v.Edition == v.Target {
+		if !one(v.Action, "preprint_of", "supersedes", "supplements", "same_study", "same_work", "independent_replication", "possible_same_work", "split", "prefer", "reports_on", "replies_to", "corrects", "retracts", "reinstates") || v.Reason == "" || v.Edition == v.Target {
 			return v, Invalid
 		}
-		if _, e := s.Edition(v.Target); e != nil {
-			return v, e
+		target, err := s.Edition(v.Target)
+		if err != nil {
+			return v, err
+		}
+		if one(v.Action, "same_study", "independent_replication") && (m.Lane() != "research" || target.Lane() != "research") {
+			return v, Denied
+		}
+		if one(v.Action, "same_work", "preprint_of", "supersedes", "prefer") && m.Lane() != target.Lane() {
+			return v, Invalid
+		}
+		if v.Action == "independent_replication" && (m.Study != "" && m.Study == target.Study || m.Work == target.Work || adverse(m.Status) || adverse(target.Status)) {
+			return v, Conflict
+		}
+		if v.Run != "" {
+			snap, e := s.Run(v.Run)
+			if e != nil {
+				return v, e
+			}
+			found := false
+			for _, h := range snap.Hits {
+				if h.Edition == v.Target {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return v, Conflict
+			}
 		}
 	case "notice":
 		if !noticeAllowed(m, v.Action) || v.Occurred != "" && (!Date(v.Occurred) || v.Occurred > v.At) {
@@ -362,18 +398,20 @@ func (s *Store) Events(run string, revision int) ([]Event, error) {
 	for _, h := range r.Hits {
 		visible[h.Edition] = true
 	}
-	rows, e := s.DB.Query("select id from event where seq<=? order by seq", revision)
+	rows, e := s.DB.Query("select id,edition from event where seq<=? order by seq", revision)
 	if e != nil {
 		return nil, e
 	}
 	var ids []string
 	for rows.Next() {
-		var id string
-		if rows.Scan(&id) != nil {
+		var id, edition string
+		if rows.Scan(&id, &edition) != nil {
 			rows.Close()
 			return nil, Damaged
 		}
-		ids = append(ids, id)
+		if edition == "" || visible[edition] {
+			ids = append(ids, id)
+		}
 	}
 	rows.Close()
 	ev := []Event{}

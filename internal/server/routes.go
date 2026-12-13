@@ -118,6 +118,20 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			items, err := st.Screening(id, p.Actor, p.Role == "reviewer")
 			e = err
 			v = M{"revision": st.Revision(), "items": items}
+		case "findings":
+			if p.Audience != "" || !p.allows("passages:read") {
+				fail(w, 403, "scope")
+				return
+			}
+			rev := st.Revision()
+			if q.Has("revision") {
+				rev, e = strconv.Atoi(q.Get("revision"))
+				if e != nil {
+					fail(w, 422, "revision")
+					return
+				}
+			}
+			v, e = st.Findings(run, rev)
 		case "reviews":
 			if p.Audience != "" {
 				fail(w, 403, "scope")
