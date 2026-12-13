@@ -61,11 +61,29 @@ func (b *Broker) authorized(ctx context.Context, g Grant, t Template, r *http.Re
 	if check, ok := ctx.Value(callerGate{}).(func() bool); ok && !check() {
 		return false
 	}
-	return ctx.Err() == nil && b.Authorize != nil && b.Authorize(g, t, r)
+	return ctx.Err() == nil && b.Now().Before(g.Expiry) && eligible(t, b.Now()) && b.Authorize != nil && b.Authorize(g, t, r)
+}
+
+// The settings view is advisory. Enforce the same operation policy on
+// admission, every dispatch and every response, including joined consumers.
+func eligible(t Template, now time.Time) bool {
+	d, e := Describe(t.Query.Provider, now)
+	if e == nil {
+		for _, op := range d.Operations {
+			if t.Query.Op == op.Name {
+				return op.Fixture && op.State != "local"
+			}
+		}
+	}
+	return false
 }
 
 func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
-	fail := Response{Coverage: library.Coverage{Status: "denied", Source: t.Query.Provider, Reason: "unapproved operation"}}
+	fail := Response{Coverage: library.Coverage{Status: "denied", Source: t.Query.Provider, Reason: "unapproved operation", Checkpoint: "unchanged"}}
+	if !eligible(t, b.Now()) {
+		fail.Coverage.Reason = "unavailable operation or expired policy"
+		return fail
+	}
 	canonical, e := Translate(t.Query)
 	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || g.Probe && g.File || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
 		return fail
@@ -191,10 +209,10 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			return
 		}
 		out.Receipts = append(out.Receipts, v.ID)
-		duration := time.UnixMilli(v.Deadline).Sub(b.Now())
+		duration := min(time.UnixMilli(v.Deadline).Sub(b.Now()), expiry.Sub(b.Now()))
 		one, cancel := context.WithTimeout(ctx, duration)
-		req, _ := http.NewRequestWithContext(one, http.MethodGet, t.URL(), nil)
-		if !b.authorized(ctx, g, t, req) || one.Err() != nil {
+		req, createErr := http.NewRequestWithContext(one, http.MethodGet, t.URL(), nil)
+		if createErr != nil || !b.authorized(ctx, g, t, req) || one.Err() != nil {
 			cancel()
 			b.Ledger.Settle(v.ID, policy.Result{Status: "cancelled"})
 			c.Status = "denied"
@@ -205,13 +223,43 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 		res, err := b.Transport.RoundTrip(req)
 		x := policy.Result{Status: "unavailable", Final: i == tries-1, Probe: g.Probe, Bytes: -1}
 		retry := err != nil
-		if err == nil && res != nil {
+		if err != nil || res == nil || res.Body == nil {
+			// A dispatched attempt with no reliable body length keeps the entire
+			// reservation. Display the same conservative debit in the receipt.
+			if res != nil && res.Body != nil {
+				res.Body.Close()
+			}
+			c.Bytes += v.Bytes
+			c.Reason = "transport failure · reserved bytes retained"
+			if !b.authorized(ctx, g, t, nil) || one.Err() != nil && ctx.Err() != nil {
+				x.Status = "cancelled"
+				retry = false
+			}
+		} else {
 			// Only allowlisted rate information survives. Never log the response or follow Location.
 			now := b.Now()
 			c.HTTP = res.StatusCode
-			if res.Header.Get("X-RateLimit-Remaining-USD") != "" {
-				if n, ok := credits(res.Header.Get("X-RateLimit-Remaining-USD")); ok {
-					x.Remaining = &n
+			priceMismatch := false
+			if t.Query.Provider == "openalex" {
+				if raw := res.Header.Get("X-RateLimit-Remaining-USD"); raw != "" {
+					if n, ok := credits(raw); ok {
+						x.Remaining = &n
+					} else {
+						x.ClearBalance = true
+						priceMismatch = true
+					}
+				}
+				if raw := res.Header.Get("X-RateLimit-Cost-USD"); raw != "" {
+					n, ok := credits(raw)
+					_, fraction, _ := strings.Cut(raw, ".")
+					if !ok || n != v.Credits || len(fraction) > 4 && strings.Trim(fraction[4:], "0") != "" {
+						priceMismatch = true
+						x.ClearBalance = true
+					}
+					if ok && n > v.Credits {
+						x.ExtraCredits = n - v.Credits
+						c.Credits += x.ExtraCredits
+					}
 				}
 			}
 			if sec, e := strconv.ParseInt(res.Header.Get("X-RateLimit-Reset"), 10, 32); e == nil && sec > 0 {
@@ -222,8 +270,10 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 					x.Pause = now.Add(d)
 				}
 			}
-			if s := res.Header.Get("X-Concurrency-Limit"); s == "0" {
-				x.Pause = now.Add(time.Minute)
+			if res.Header.Get("X-Concurrency-Limit") == "0" || res.Header.Get("X-Rate-Limit-Limit") == "0" {
+				if stop := now.Add(time.Minute); stop.After(x.Pause) {
+					x.Pause = stop
+				}
 			}
 			data, e := bounded(res, v.Bytes)
 			res.Body.Close()
@@ -236,6 +286,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 			switch {
 			case !b.authorized(ctx, g, t, nil) || one.Err() != nil || now.After(time.UnixMilli(v.Deadline)):
 				x.Status = "cancelled"
+				c.Reason = "deadline, policy or consent expired"
 			case res.StatusCode == 429:
 				x.Status = "throttled"
 				if proposed := retryAfter(now, res.Header.Get("Retry-After")); proposed.After(x.Pause) {
@@ -246,6 +297,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 				}
 				c.Reason = "429 · retry after " + x.Pause.UTC().Format(time.RFC3339)
 				x.Final = true
+			case priceMismatch:
+				x.Status = "invalid"
+				c.Reason = "cost or balance differs from approved policy"
 			case res.StatusCode == 401 || res.StatusCode == 403:
 				x.Status = "denied"
 				c.Reason = "authorization"
@@ -253,7 +307,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template) (out Response
 				x.Status = "partial"
 				c.Reason = "not modified · retained snapshot required"
 			case res.StatusCode >= 500:
-				if pause := nextDelay(res.Header, now); !pause.IsZero() {
+				if pause := nextDelay(res.Header, now); pause.After(x.Pause) {
 					x.Pause = pause
 				}
 				retry = true
@@ -314,7 +368,15 @@ func retryAfter(now time.Time, s string) time.Time {
 	return now.Add(61 * time.Second)
 }
 func credits(s string) (int, bool) {
-	a, b, _ := strings.Cut(s, ".")
+	a, b, decimal := strings.Cut(s, ".")
+	if a == "" || decimal && b == "" || len(s) > 32 {
+		return 0, false
+	}
+	for _, c := range a + b {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+	}
 	if len(b) > 4 {
 		b = b[:4]
 	}

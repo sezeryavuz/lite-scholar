@@ -370,6 +370,8 @@ type Result struct {
 	Bytes        int
 	Status       string
 	Remaining    *int
+	ClearBalance bool
+	ExtraCredits int
 	Reset, Pause time.Time
 	Final        bool
 	Probe        bool
@@ -407,7 +409,16 @@ func (l *Ledger) Settle(id string, x Result) error {
 				}
 			}
 		}
-		if x.Remaining != nil && *x.Remaining >= 0 && (h.Remaining == nil || *x.Remaining < *h.Remaining) {
+		if x.ExtraCredits > 0 && a.Day == s.Day {
+			s.Total.Credits += x.ExtraCredits
+			u := s.Providers[a.Route]
+			u.Credits += x.ExtraCredits
+			s.Providers[a.Route] = u
+		}
+		if x.ClearBalance {
+			h.Remaining = nil
+			h.Blocked = true
+		} else if x.Remaining != nil && *x.Remaining >= 0 && (h.Remaining == nil || *x.Remaining < *h.Remaining) {
 			n := *x.Remaining
 			h.Remaining = &n
 		}
@@ -418,7 +429,7 @@ func (l *Ledger) Settle(id string, x Result) error {
 			h.Blocked = true
 		case "ok", "empty", "partial":
 			h.Failed = 0
-			if x.Probe {
+			if x.Probe && x.Status != "partial" && !x.ClearBalance {
 				h.Blocked = false
 			}
 		default:
