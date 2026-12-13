@@ -40,11 +40,12 @@
 <button id="refresh">Refresh locally</button>
 <button id="changes">Changes</button>
 <button id="findings">Findings</button>
-<button id="review">Screening</button>
+<button id="review" aria-pressed="false" aria-controls="queue">Screening</button>
 <button id="export">Export</button></div>
 <div id="coverage"></div>
 <section id="results" tabindex="-1">
-<div><div id="lanes"></div><div id="list"></div></div>
+<div><div id="lanes"></div><div id="list"></div>
+<aside id="queue" tabindex="-1" aria-label="Screening queue" hidden></aside></div>
 <article id="reader" tabindex="-1"></article>
 </section>
 </div>

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 module.exports=async function findings(page,click,shot) {
   await click('Findings')
   const panel=page.locator('#panel')
-  await panel.getByText(/1 linked study unit\(s\) · 0 reviewed/).waitFor()
+  await panel.getByText(/1 linked study unit · 0 reviewed/).waitFor()
   await panel.getByText('Shade always increases crop yield').waitFor()
   await panel.getByText(/Contrary result/).waitFor()
   assert.equal(await panel.locator('.finding mark').count(),1)

@@ -1,5 +1,6 @@
 'use strict'
 const $ = id => document.getElementById(id)
+const quantity=(value,word)=>value+' '+word+(value===1?'':'s')
 const el = (tag, text, cls) => {
   const e = document.createElement(tag)
   if (text !== undefined) e.textContent = text
@@ -70,6 +71,7 @@ $('login').onsubmit=act(async()=>{
 $('logout').onclick=act(async()=>{await request('session',{},'DELETE');location.reload()})
 $('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
 $('new').onclick=()=>{
+  closeQueue()
   $('search').reset();$('heading').textContent='What are you investigating?'
   $('mode').textContent='New local question'
   $('tools').hidden=true
@@ -113,6 +115,7 @@ $('refresh').onclick=act(async()=>{
   await changes()
 })
 async function openRun(id){
+  closeQueue()
   $('message').textContent='Reading snapshot…'
   $('runs').value=id
   $('tools').hidden=false
@@ -128,8 +131,8 @@ async function openRun(id){
   const coverage=gaps.length?'Partial coverage · '+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
-  $('coverage').replaceChildren(detail(coverage+' · '+count+' linked trial(s) · '+threads+' thread(s)',
-    ...run.sources.map(c=>el('p',[c.source,c.status,(c.observed||0)+' observations',c.reason,c.checkpoint,(c.attempts||0)+' attempts',c.page?'page '+c.page:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
+  $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
+    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,quantity(c.attempts||0,'attempt'),c.page?'page '+c.page:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()
@@ -151,6 +154,7 @@ async function openRun(id){
   if(hits.length) await inspect(hits[0],false)
 }
 function filterLane(lane) {
+  closeQueue()
   $('lanes').replaceChildren()
   $('list').replaceChildren()
   for(const k of ['all','research','data','discussion','news']) {
@@ -175,6 +179,7 @@ function markSelection(){
 async function inspect(h,jump){
   selected=h.edition
   markSelection()
+  if(!$('queue').hidden)renderQueue()
   const out=$('reader')
   const {edition:m,warning}=await request('editions/'+h.edition)
   if(selected!==h.edition)return
@@ -295,10 +300,75 @@ function claim(h,related){
     await edited(h)
   },true))
 }
+let queueFilter='All records'
+function closeQueue(){
+  $('review').setAttribute('aria-pressed','false')
+  $('queue').hidden=true
+  $('queue').replaceChildren()
+  $('lanes').hidden=$('list').hidden=false
+  queueFilter='All records'
+}
+
+function renderQueue(){
+  const view=$('queue')
+  const history=new Map()
+  for(const v of events) {
+    if(v.blind||!v.edition||!['claim','decision'].includes(v.kind))continue
+    if(!history.has(v.edition))history.set(v.edition,[])
+    history.get(v.edition).push(v)
+  }
+  const rows=hits.map(h=>{
+    const saved=history.get(h.edition)||[]
+    const choice=saved.filter(v=>v.kind==='decision'&&v.run===run.id&&v.reviewer==='owner').at(-1)
+    const earlier=saved.filter(v=>v.kind==='decision'&&v.run!==run.id).at(-1)
+    const claims=saved.filter(v=>v.kind==='claim')
+    const adverse=claims.filter(v=>['abstract only','mixed','challenges'].includes(v.stance))
+    return {h,choice,earlier,claims,adverse}
+  })
+  const reviewed=rows.filter(x=>x.choice).length
+  const filters=field('Show',['All records','No decision yet','Awaiting text','Excluded','Findings to compare'])
+  filters.input.value=queueFilter
+  filters.input.onchange=()=>{queueFilter=filters.value;renderQueue();view.querySelector('select').focus()}
+  const back=button('Back to results',()=>{closeQueue();$('review').focus()})
+  const top=row(el('small','Screening queue'),back)
+  top.classList.add('between')
+  view.replaceChildren(top,el('h2',reviewed+' of '+rows.length+' reviewed'),el('p','Your decisions for this snapshot · rule '+run.revision+'. Earlier decisions stay separate.'),filters.label)
+  const visible=rows.filter(x=>queueFilter==='All records'||
+    queueFilter==='No decision yet'&&!x.choice||
+    queueFilter==='Awaiting text'&&x.choice?.action==='awaiting text'||
+    queueFilter==='Excluded'&&x.choice?.action==='exclude'||
+    queueFilter==='Findings to compare'&&x.adverse.length)
+  const priority=x=>x.h.edition===selected?0:x.adverse.length?1:x.earlier?2:3
+  visible.sort((a,b)=>priority(a)-priority(b))
+  if(!visible.length)view.append(el('p','No records match this filter.'))
+  for(const {h,choice,earlier,claims,adverse} of visible){
+    const current=h.edition===selected
+    const entry=el('section',undefined,current?'queue-row current':'queue-row')
+    entry.append(el('small',[current?'Selected edition':h.lane,choice?.action||'Awaiting decision'].join(' · ')))
+    entry.append(el('h3',h.title))
+    if(choice)entry.append(el('p',[choice.stage,choice.reason,choice.note].filter(Boolean).join(' · ')))
+    if(earlier)entry.append(el('p',['Earlier snapshot',earlier.action,earlier.reason].filter(Boolean).join(' · ')))
+    for(const v of adverse.length?adverse:claims.slice(-1)){
+      const finding=el('div',undefined,'queue-finding')
+      finding.append(el('small',(v.form||'interpretation')+' · '+v.stance),el('p',v.claim),el('p',v.reason))
+      entry.append(finding)
+    }
+    const actions=row()
+    if(!current)actions.append(button('Inspect edition',async()=>{await inspect(h,true);$('reader').focus()}))
+    else if(innerWidth<760)actions.append(button('Read source',()=>$('reader').focus()))
+    actions.append(button(choice?'Revise decision':'Decide',()=>decision(h),current))
+    entry.append(actions)
+    view.append(entry)
+  }
+}
 $('review').onclick=act(()=>{
-  panel('Screening queue',el('h2','Findings and decisions'))
-  for(const v of events.filter(v=>v.kind==='claim'||v.kind==='decision')) $('panel').append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
-  for(const h of hits)$('panel').append(el('hr'),button(h.title,()=>decision(h)))
+  if(!$('queue').hidden){closeQueue();return}
+  $('review').setAttribute('aria-pressed','true')
+  $('lanes').hidden=$('list').hidden=true
+  $('queue').hidden=false
+  renderQueue()
+  $('queue').focus({preventScroll:true})
+  $('results').scrollIntoView({block:'start'})
 })
 async function changes(baseline){
   const versions=[...$('runs').options].filter(o=>o.value!==run.id)
@@ -313,8 +383,35 @@ async function changes(baseline){
   panel('Change inbox',el('h2',base===run.base?'Since the previous snapshot':'Compared with the selected snapshot'),selection.label)
   if(base!==run.base)$('panel').append(el('p','This compares two selected snapshots directly. Check their dates and coverage before interpreting differences.'))
   if(!diff.length)$('panel').append(el('p','No observed differences in these saved results.'))
-  diff.sort((a,b)=>Number(b.kind.includes('coverage'))-Number(a.kind.includes('coverage')))
-  for(const v of diff)$('panel').append(el('h3',v.kind),el('p',[v.family,hits.find(h=>h.edition===v.edition)?.title,v.from,v.to].filter(Boolean).join(' · ')))
+  const priority=['coverage gap','coverage recovered','retracted','concern','corrected','withdrawn','revoked','deleted','superseded','new publication','older newly found','new edition']
+  const order=x=>priority.includes(x.kind)?priority.indexOf(x.kind):priority.length
+  diff.sort((a,b)=>order(a)-order(b))
+  const more=detail('')
+  let shown=0
+  for(const v of diff){
+    const gap=v.kind==='coverage gap'
+    const c=v.kind.startsWith('coverage ')?run.sources.find(x=>x.source===v.family):null
+    const h=hits.find(x=>x.edition===v.edition)
+    const entry=el('section',undefined,'change'+(gap?' missing':''))
+    const title=v.kind==='older newly found'?'Previously missed · older report':v.kind
+    const heading=row(el('small',title),el('span',h?.date||c?.source||'','sub'))
+    heading.classList.add('between')
+    entry.append(heading)
+    const transition=[v.from,v.to].filter(Boolean).join(' → ')
+    if(c){
+      entry.append(el('strong',transition))
+      if(gap)entry.append(el('p',[(c.from&&c.to)?c.from.slice(0,10)+' to '+c.to.slice(0,10):'Interval incomplete','No negative conclusion. Resume from the last successful check.'].join(' · ')))
+    }else if(h){
+      entry.append(inspectLink(h.edition))
+      if(v.from&&v.from!==v.to)entry.append(el('span',transition,'sub'))
+    }else if(v.family||transition)entry.append(el('p',[v.family,transition].filter(Boolean).join(' · ')))
+    if(shown<4||order(v)<9){$('panel').append(entry);shown++}
+    else more.append(entry)
+  }
+  if(diff.length>shown){
+    more.querySelector('summary').textContent='Show '+quantity(diff.length-shown,'more change')
+    $('panel').append(more)
+  }
 }
 $('changes').onclick=act(changes)
 $('export').onclick=act(async()=>{
@@ -410,7 +507,7 @@ function showOperations(x){
   for(const [id,a] of Object.entries(v.Sources||{})){
     if(a.Throttles>=2)notices.push(id+' returned repeated rate limits.')
     const age=a.LastSuccess?Math.floor(a.SinceSuccessSeconds/60)+' min since a completed check':'no completed check'
-    lines.push(el('p',id+' · '+age+' · '+a.Starts+' starts · '+a.OpenGaps+' open gaps · '+a.Throttles+' throttles · '+a.ParserFailures+' parse or import failures · '+a.StaleChecks+' stale checks · '+a.Omitted+' omitted rows'))
+    lines.push(el('p',id+' · '+age+' · '+a.Starts+' starts · '+a.OpenGaps+' open gaps · '+quantity(a.Throttles,'throttle')+' · '+quantity(a.ParserFailures,'parse or import failure')+' · '+quantity(a.StaleChecks,'stale check')+' · '+quantity(a.Omitted,'omitted row')))
   }
   if(notices.length)wrap.append(el('p',notices.join(' '),'warning'))
   wrap.append(detail('Operator status',
@@ -911,7 +1008,7 @@ function inspectLink(id,label) {
 async function findings(){
   const report=await request('runs/'+run.id+'/findings')
   panel('Findings',el('h2','What does the evidence say?'),
-    el('p',report.linked_study_units+' linked study unit(s) · '+report.reviewed_replication_pairs+' reviewed replication pair(s) · '+report.unassigned_research_editions+' research editions with no assigned study'),
+    el('p',quantity(report.linked_study_units,'linked study unit')+' · '+quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
     el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
     row(button('Study families',()=>showFamilies(report)),button('Timeline',()=>showTimeline(report)),button('Attention',()=>showAttention(report))))
   if(!report.cards?.length)$('panel').append(el('p','No saved findings yet. Select a result and choose Add interpretation.'))
