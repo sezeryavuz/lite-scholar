@@ -12,6 +12,9 @@
   contained PDF inspection, optional local transcription and bibliography sidecars.
 - Added evidence bundles, offline verification, storage pressure handling,
   isolated backup and restore checks, native CI and container smoke tests.
+- Added a reproducible example walkthrough, an offline profile catalog,
+  reviewed-scope checks, source-specific boundary tests and separate
+  evaluation worksheets for retrieval and evidence reviewers.
 
 No tagged version, signing, package publication, hosted service or live source
 acceptance is implied by this development record.

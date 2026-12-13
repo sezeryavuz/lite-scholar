@@ -76,3 +76,35 @@ release.
 | GitHub verification | 4e8914f | passed | Four jobs on [push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49120825107) and four on [pull request](https://github.com/sezeryavuz/lite-scholar/actions/runs/49120828709) |
 | Pre-release rollback | 4e8914f | passed | Earlier development executable 9238203 and paired backup, first-reader schema, corruption rejected |
 | Hosted launch | 4e8914f | blocked | [Operational review](hosting.md), private runtime bootstrap, actual volume and isolation, independent security, content rights and billing decisions |
+
+## Source and evidence regression checks
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Publication vs edition | d33e842 | passed | Separate new journal publication, same-study revision and older newly found publication |
+| Screening and navigation | 65b1ff2 | passed | Keyboard queue, 320 px, delayed and failed reads and explicit retry |
+| Walkthrough | a45de87 | passed | 140 local references, [six synthetic captures](assets/README.md), six local diagrams and hero variants, 91 text regions, 5.23 minimum contrast and ten display cases |
+| Discussion label separation | a505f44 | passed | Independently specified synthetic relevance for 120 roots, frozen before supplementary scoring. No human review implied |
+| Bilingual research | d5cbb03 | passed | [Fixed pages and local scores](science.md#measured-synthetic-regressions), precision@10 and recall@20 each 60/60 in EN and TR |
+| Single-language control | d5cbb03 | failed | 30/60 in each language on the bilingual corpus. Does not meet the healthy thresholds |
+| Bilingual discussion | d5cbb03 | passed | Precision@10 46/60 and recall@20 60/60 per language with distinct roots. Lowest recall 1.00 |
+| Source contribution | d5cbb03 | passed | Both missing families recovered in every topic. Mirror adds no new family or extra vote |
+| Adverse coverage | d5cbb03 | passed | Removing both supplemental routes reduces recall to 48/60 per language. Reported as degraded |
+| Reversible grouping | d5cbb03 | passed | 20/20 duplicate pairs grouped, 20/20 near pairs distinct, 20/20 reviewed splits, zero extra trials from ten copies |
+| Verbatim and identifier search | e741b37 | passed | Language-independent byte match, wrapper handling, Unicode and punctuation collisions |
+| Review worksheets | 1f92173 | passed | 5,760 blank retrieval and 47 evidence cases. Simulated disagreement retained and modified identifiers rejected |
+| Unseen field effectiveness | 1f92173 | untested | Needs separate data rights and independent judgments |
+| Expiry and usage | 9719392 | passed | Shortened grants, expired profiles, rate changes and adverse credit balances |
+| Parser and failure coverage | 6c0e7f9 | passed | 552 classified responses across 46 fixture operations on 26 profiles, 27 valid empty collections and twelve missing-page cases |
+| Shared controls | 246d89b | passed | New feed uses existing allowance. Local notice import honors operator and owner stops before preview and confirmation |
+| Wrong identity | 3b1fdba | passed | Thirteen mismatched responses leave gaps. Six requested identifier forms resolve the intended PMC edition |
+| Changed source policy | 13a098c | passed | Prior schedule rejected without moving the frontier or spending an attempt |
+| Offline catalog | 9a34c03 | passed | 41 profiles, 46 synthetic operations, 13 unsupported, 2 manual, 1 local, 1 deprecated. No live route |
+| Native PDF boundary | 4166456 | passed | macOS arm64. Nine helper cases including sibling denial, 200/201 pages, attachment and dimensions. 60/60 regions on the same layout |
+| Protected report channel | 2775c08 | blocked | Needs independent setup, private test and administrator verification |
+| Local review procedures | cb5d134 | passed | Offline source and rights exercises, private test values, event fixtures and negative scan controls |
+| Linux arm64 reader | cb5d134 | passed | Cross-compiled with Zig and executed in a native Linux arm64 VM. Same nine cases, denied egress and read-only root |
+| Mac candidate | cb5d134 | passed | Native macOS arm64, all seven package suites and race tests, containment, 20 cells, empty-library simulation, three replays, browser checks, earlier backup rollback and unsigned archive |
+| Independent assessments | cb5d134 | blocked | Separate retrieval, bilingual, evidence, source rights, security and release decisions |
+| External providers | cb5d134 | untested | Authored responses only. No transport to a live provider |
+| Authenticated distribution | cb5d134 | blocked | Complete native inventory, protected release process, signatures, compatibility and independent review pending |
