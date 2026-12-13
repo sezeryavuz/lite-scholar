@@ -245,3 +245,40 @@ func TestAdverse(t *testing.T) {
 		t.Fatal("forged host")
 	}
 }
+
+func TestEachProfileHasAWorkingStop(t *testing.T) {
+	b, c, _ := harness(t)
+	for i, p := range Profiles() {
+		if err := b.Ledger.SetRoute(p.ID, true, 0); err != nil {
+			t.Fatal(p.ID, err)
+		}
+		for _, op := range p.Ops {
+			a := policy.Request{Host: p.Host, Route: p.ID, Interval: time.Second, Start: c.now(), Run: fmt.Sprint(i), Max: policy.Default(), Bytes: 1, RouteCap: 1, Free: true, Manual: true}
+			if _, e := b.Ledger.Reserve(a); e == nil || e.Error() != "source disabled" {
+				t.Fatal(p.ID, op, e)
+			}
+		}
+	}
+	if state, e := b.Ledger.Status(); e != nil || state.Used.Attempts != 0 || state.Used.Files != 0 {
+		t.Fatal("blocked traffic", e)
+	}
+}
+func TestRecheckConsentBeforeRetry(t *testing.T) {
+	b, c, g := harness(t)
+	tm := mustTemplate(Query{Provider: "crossref", Op: "search", Terms: "fixture"})
+	attempts := 0
+	b.Transport = round(func(r *http.Request) (*http.Response, error) {
+		attempts++
+		return Fixture{Failures: map[string]int{tm.Host: 503}}.RoundTrip(r)
+	})
+	b.Wait = func(ctx context.Context, d time.Duration) error {
+		if e := b.Ledger.SetRoute("crossref", true, 0); e != nil {
+			return e
+		}
+		return c.advance(ctx, d)
+	}
+	reply := b.Call(t.Context(), grant(tm, g), tm)
+	if attempts != 1 || reply.Coverage.Reason != "source disabled" {
+		t.Fatal(attempts, reply.Coverage)
+	}
+}

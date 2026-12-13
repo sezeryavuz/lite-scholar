@@ -56,6 +56,7 @@ func run() error {
 	site := flags.String("origin", "", "exact trusted HTTPS origin")
 	dest := flags.String("destination", "", "fresh offline backup destination")
 	source := flags.String("source", "", "trusted backup directory")
+	confirm := flags.String("confirm", "", "operator policy preview digest")
 	digest := flags.String("digest", "", "independently stored inventory SHA-256")
 	denied := flags.String("revoked", "", "comma-separated later deletion IDs")
 	if len(os.Args) > 2 {
@@ -70,8 +71,8 @@ func run() error {
 		}
 		return library.Restore(*source, *root, *digest, revocations)
 	}
-	if cmd != "backup" && cmd != "serve" && cmd != "example" && cmd != "check" {
-		return fmt.Errorf("use serve, example, check, backup or restore")
+	if cmd != "policy" && cmd != "backup" && cmd != "serve" && cmd != "example" && cmd != "check" {
+		return fmt.Errorf("use serve, example, check, policy, backup, restore, ocr or convert")
 	}
 	address := fmt.Sprintf("127.0.0.1:%d", *port)
 	bootstrap := ""
@@ -95,7 +96,7 @@ func run() error {
 			return fmt.Errorf("admission history missing, restore required")
 		}
 	}
-	if (cmd == "backup" || cmd == "check") && before != nil {
+	if (cmd == "backup" || cmd == "check" || cmd == "policy") && before != nil {
 		return fmt.Errorf("library missing")
 	}
 	st, e := library.Open(*root, *host)
@@ -116,6 +117,9 @@ func run() error {
 	}
 	if *host && st.Profile.Version != "hosted-small/1" {
 		return fmt.Errorf("profile conflict, offline review required")
+	}
+	if cmd == "policy" {
+		return operator(st, l, *confirm)
 	}
 	if cmd == "backup" {
 		id, e := st.Backup(*dest)

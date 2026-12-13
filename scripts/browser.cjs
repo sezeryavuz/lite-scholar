@@ -52,6 +52,12 @@ async function main(){
     await page.waitForSelector('#reader mark')
     await click('Settings')
     await page.getByText('Settings → Providers').waitFor()
+    await page.getByText('crossref · anonymous · off',{exact:true}).click()
+    await page.getByLabel(/^crossref requested starts/).fill('3')
+    await click('Review crossref limit')
+    await page.getByText(/Requested 3.*effective 1.*1000 ms/).waitFor()
+    await click('Apply source limit')
+    await page.getByText('Settings → Providers').waitFor()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length,document.cookie]),[0,0,''])
     if(fs.existsSync('bin/lite-pdf')){

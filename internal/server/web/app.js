@@ -324,8 +324,9 @@ $('settings').onclick=act(async()=>{
 async function providers(){
   const x=await request('owner/providers')
   panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. A self-hosted operator can inspect server memory.'),
-    el('p','Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
+    el('p',!x.history_available?'Ledger unavailable · simulations blocked.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
+  if(!x.history_available)return
   if(run)$('panel').append(button('Snapshot access',()=>manageReaders(x.lab)))
   providerControls(x)
 }
@@ -354,16 +355,16 @@ function providerControls(x){
     f.input.type='number';f.input.min=0;f.input.value=value
     fields.append(f.label);edits.push([key,f])
   }
-  const limits=async values=>{
-    const plan=await request('owner/limits',{limits:values})
+  const limits=async (values,reset=false)=>{
+    const plan=await request('owner/limits',{limits:values,reset})
     panel('Review limits',el('pre',JSON.stringify(plan,null,2)),button('Confirm limits',async()=>{
-      await request('owner/limits',{limits:values,confirm:plan.digest})
+      await request('owner/limits',{limits:values,reset,confirm:plan.digest})
       await providers()
     },true))
   }
   wrap.append(detail('Installation limits · bytes and counts',fields,
     row(button('Preview preferences',()=>limits(Object.fromEntries(edits.map(([k,f])=>[k,Number(f.value)])))),
-      button('Preview defaults',()=>limits({attempts:48,bytes:12582912,daily:144,daily_bytes:37748736,downloads:2,file_bytes:26214400,credits:500})))))
+      button('Preview defaults',()=>limits({attempts:48,bytes:12582912,daily:144,daily_bytes:37748736,downloads:2,file_bytes:26214400,credits:500},true)))))
   const access=field('Synthetic profile',['openalex','crossref_polite']),secret=field('Test value · fixture- followed by at least 8 characters')
   secret.input.type='password';secret.input.autocomplete='off'
   const bound=x.binding
@@ -391,11 +392,35 @@ function providerControls(x){
   }
   wrap.append(detail('Session test · '+(bound.configured?'configured until '+bound.expires:'none configured'),
     el('p','Never enter real credentials. This simulator accepts test values only. Disconnect erases the local value. Revoke any real key separately in your provider account. A sent request cannot be recalled.'),access.label,secret.label,controls))
-  wrap.append(el('h3','Source policies'),el('p','Provider balances and reset times are unknown. No provider response cache. Choose a source to inspect its limits.'))
-  for(const p of x.profiles.sources)wrap.append(detail(p.id+' · '+p.access+' · off',
-    el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
-    el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
-    el('p',p.reviewer+' · '+p.review+' to '+p.expires),el('code',p.evidence)))
+  wrap.append(el('h3','Source policies'),el('p','All live routes are off. Only authored responses can be enabled here. Provider balances, shared IP capacity and undocumented resets are unknown. No response cache.'),
+    el('p','Remaining for tests and scheduled simulations · '+x.ledger.automatic_attempts_left+' attempts · '+x.ledger.automatic_bytes_left+' bytes. Confirmed file slots left · '+x.ledger.remaining.downloads+' · '+x.ledger.file_bytes_left+' bytes.'))
+  for(const p of x.profiles.sources){
+    const usage=x.ledger.sources?.[p.id]||{}
+    const host=x.ledger.hosts?.[p.host]||{}
+    const operator=x.ledger.operator?.routes?.[p.id]||{}
+    const choice=x.ledger.preferences?.[p.id]||{}
+    const stop=field('Block '+p.id+' simulations')
+    stop.input.type='checkbox'
+    stop.input.checked=Boolean(choice.disabled||operator.disabled)
+    stop.input.disabled=Boolean(operator.disabled)
+    const rate=field(p.id+' requested starts per second · 0 uses default')
+    rate.input.type='number';rate.input.min=0;rate.input.step='any'
+    rate.input.value=choice.spacing_ms?1000/choice.spacing_ms:0
+    const review=button('Review '+p.id+' limit',async()=>{
+      const input={provider:p.id,rate:Number(rate.value),disabled:stop.input.checked}
+      const v=await request('owner/source-limits',input)
+      panel('Review source limit',el('h2',p.id),el('p','Requested '+v.requested_per_second+'/s · effective '+v.effective_per_second+'/s · '+v.minimum_spacing_ms+' ms spacing'),el('p',v.reason),
+        el('p',v.disabled?'Simulation blocked':'Simulations still require explicit confirmation'),
+        button('Apply source limit',async()=>{await request('owner/source-limits',{...input,confirm:v.digest});await providers()},true))
+    })
+    wrap.append(detail(p.id+' · '+p.access+' · off',
+      el('p',p.host+' · '+p.operations.join(', ')+' · '+p.clock),
+      el('p',p.ceiling+' · '+p.condition),el('p',p.fields+' · '+p.retention+' · fallback '+p.fallback),
+      el('p',p.reviewer+' · '+p.review+' to '+p.expires),el('code',p.evidence),
+      el('p',(usage.Attempts||0)+' metadata requests · '+(usage.Bytes||0)+' bytes · '+(usage.Credits||0)+' included units · '+(usage.Files||0)+' files. Last host status · '+(host.LastStatus||'unknown')+' · in flight '+Number(Boolean(host.Active))),
+      el('p',host.Blocked?'Host paused':host.Pause?'Cooldown boundary '+new Date(host.Pause).toISOString():'No recorded cooldown'),
+      el('p',p.attribution),rate.label,stop.label,review))
+  }
 }
 $('simulate').onclick=act(()=>{
   const ids=['openalex','crossref','hn_search','hn_official','mit','trt','nasa','datacite','pmc_cloud','pmc']

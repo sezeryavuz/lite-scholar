@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"net/url"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -36,6 +37,8 @@ type Usage struct {
 	Attempts, Bytes, Auto, AutoBytes, Files, FileBytes, Credits int
 }
 type Host struct {
+	Last               int64
+	LastStatus         string
 	Next, Pause, Reset int64
 	Remaining          *int
 	Failed             int
@@ -48,14 +51,17 @@ type Run struct {
 	Routes map[string]int
 }
 type state struct {
-	Day    string
-	Last   int64
-	Hold   int64
-	Limits Limits
-	Total  Usage
-	Hosts  map[string]Host
-	Runs   map[string]Run
-	Active map[string]Ticket
+	Operator    Bound
+	Preferences map[string]Rule
+	Providers   map[string]Usage
+	Day         string
+	Last        int64
+	Hold        int64
+	Limits      Limits
+	Total       Usage
+	Hosts       map[string]Host
+	Runs        map[string]Run
+	Active      map[string]Ticket
 }
 type Ledger struct {
 	db  *sql.DB
@@ -64,6 +70,11 @@ type Ledger struct {
 
 func Open(root string, now func() time.Time) (*Ledger, error) {
 	path := filepath.Join(root, "admission.sqlite")
+	fi, stat := os.Lstat(path)
+	fresh := os.IsNotExist(stat)
+	if !fresh && (stat != nil || !fi.Mode().IsRegular() || fi.Size() == 0) {
+		return nil, library.Damaged
+	}
 	u := url.URL{Scheme: "file", Path: path}
 	db, e := sql.Open("sqlite3", u.String()+"?_synchronous=FULL&_txlock=immediate&_busy_timeout=5000")
 	if e != nil {
@@ -71,14 +82,22 @@ func Open(root string, now func() time.Time) (*Ledger, error) {
 	}
 	db.SetMaxOpenConns(1)
 	l := &Ledger{db, now}
-	if _, e = db.Exec(`create table if not exists ledger(id integer primary key,body blob);create table if not exists receipts(id text primary key,at integer,host text,bytes integer,units integer,status text)`); e != nil {
-		db.Close()
-		return nil, e
-	}
-	initial := state{Limits: Default(), Hosts: map[string]Host{}, Active: map[string]Ticket{}, Runs: map[string]Run{}}
-	if _, e = db.Exec("insert or ignore into ledger values(1,?)", library.JSON(initial)); e != nil {
-		db.Close()
-		return nil, e
+	if fresh {
+		if _, e = db.Exec(`create table if not exists ledger(id integer primary key,body blob);create table if not exists receipts(id text primary key,at integer,host text,bytes integer,units integer,status text)`); e != nil {
+			db.Close()
+			return nil, e
+		}
+		initial := state{Limits: Default(), Hosts: map[string]Host{}, Active: map[string]Ticket{}, Runs: map[string]Run{}}
+		if _, e = db.Exec("insert or ignore into ledger values(1,?)", library.JSON(initial)); e != nil {
+			db.Close()
+			return nil, e
+		}
+	} else {
+		var count int
+		if db.QueryRow("select count(*) from ledger where id=1").Scan(&count) != nil || count != 1 {
+			db.Close()
+			return nil, library.Damaged
+		}
 	}
 	e = l.change(func(s *state, t time.Time) error {
 		// Restart loses leases, never the worst-case reservations.
@@ -108,6 +127,9 @@ func (l *Ledger) change(fn func(*state, time.Time) error) error {
 	if tx.QueryRow("select body from ledger where id=1").Scan(&b) != nil || json.Unmarshal(b, &s) != nil {
 		return library.Damaged
 	}
+	if !s.Limits.Valid() || !s.Operator.Valid() || s.Active == nil || s.Hosts == nil || s.Runs == nil || s.Total.Attempts < 0 || s.Total.Bytes < 0 {
+		return library.Damaged
+	}
 	t := l.Now().UTC()
 	day := t.Format(time.DateOnly)
 	if s.Last > t.UnixMilli() {
@@ -116,7 +138,11 @@ func (l *Ledger) change(fn func(*state, time.Time) error) error {
 	if day != s.Day {
 		s.Day = day
 		s.Total = Usage{}
+		s.Providers = nil
 		s.Runs = map[string]Run{}
+	}
+	if s.Providers == nil {
+		s.Providers = map[string]Usage{}
 	}
 	for k, r := range s.Runs {
 		if t.UnixMilli()-r.Start > 120000 {
@@ -164,18 +190,35 @@ func (l *Ledger) Hold(until time.Time) error {
 }
 
 type Status struct {
-	Used      Usage           `json:"used,omitempty"`
-	Limits    Limits          `json:"limits,omitempty"`
-	Remaining Limits          `json:"remaining,omitempty"`
-	Reset     string          `json:"reset,omitempty"`
-	Hosts     map[string]Host `json:"hosts,omitempty"`
-	Hold      int64           `json:"hold,omitempty"`
+	Providers      map[string]Usage `json:"sources,omitempty"`
+	Operator       Bound            `json:"operator"`
+	Preferences    map[string]Rule  `json:"preferences,omitempty"`
+	Automatic      int              `json:"automatic_attempts_left"`
+	AutomaticBytes int              `json:"automatic_bytes_left"`
+	FileBytes      int              `json:"file_bytes_left"`
+	Used           Usage            `json:"used,omitempty"`
+	Limits         Limits           `json:"limits,omitempty"`
+	Remaining      Limits           `json:"remaining,omitempty"`
+	Reset          string           `json:"reset,omitempty"`
+	Hosts          map[string]Host  `json:"hosts,omitempty"`
+	Hold           int64            `json:"hold,omitempty"`
 }
 
 func (l *Ledger) Status() (v Status, e error) {
 	e = l.change(func(s *state, t time.Time) error {
-		u, p := s.Total, s.Limits
-		v = Status{u, p, Limits{p.Attempts, p.Bytes, max(0, p.Daily-u.Attempts), max(0, p.DailyBytes-u.Bytes), max(0, p.Downloads-u.Files), p.FileBytes, max(0, p.Credits-u.Credits)}, t.Truncate(24 * time.Hour).Add(24 * time.Hour).Format(time.RFC3339), s.Hosts, s.Hold}
+		u, p := s.Total, s.Operator.clamp(s.Limits)
+		v.Used = u
+		v.Limits = p
+		v.Providers = s.Providers
+		v.Preferences = s.Preferences
+		v.Operator = s.Operator
+		v.Automatic = max(0, min(p.Daily-u.Attempts, p.Daily-48-u.Auto))
+		v.AutomaticBytes = max(0, min(p.DailyBytes-u.Bytes, p.DailyBytes-12*MiB-u.AutoBytes))
+		v.FileBytes = max(0, min(50*MiB-u.FileBytes, (p.Downloads-u.Files)*p.FileBytes))
+		v.Remaining = Limits{p.Attempts, p.Bytes, max(0, p.Daily-u.Attempts), max(0, p.DailyBytes-u.Bytes), max(0, p.Downloads-u.Files), p.FileBytes, max(0, p.Credits-u.Credits)}
+		v.Reset = t.Truncate(24 * time.Hour).Add(24 * time.Hour).Format(time.RFC3339)
+		v.Hosts = s.Hosts
+		v.Hold = s.Hold
 		return nil
 	})
 	return
@@ -190,10 +233,10 @@ type Request struct {
 	Manual, File, Confirmed, Probe, Free bool
 }
 type Ticket struct {
-	ID, Host, Run, Day string
-	Bytes, Credits     int
-	Auto, File         bool
-	Deadline           int64
+	ID, Host, Run, Day, Route string
+	Bytes, Credits            int
+	Auto, File                bool
+	Deadline                  int64
 }
 type Block struct {
 	Reason string
@@ -209,6 +252,16 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 	e = l.change(func(s *state, t time.Time) error {
 		now := t.UnixMilli()
 		h := s.Hosts[a.Host]
+		provider := s.Providers[a.Route]
+		if err := apply(&a, s.Operator.Routes[a.Route], provider); err != nil {
+			return err
+		}
+		if err := apply(&a, s.Preferences[a.Route], provider); err != nil {
+			return err
+		}
+		if h.Last != 0 {
+			h.Next = max(h.Next, h.Last+a.Interval.Milliseconds())
+		}
 		if s.Hold > now {
 			return deny("history unresolved")
 		}
@@ -243,7 +296,11 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 			return deny("deadline")
 		}
 		u := s.Total
-		p := s.Limits.Clamp(a.Max).Clamp(Default())
+		p := s.Operator.clamp(s.Limits.Clamp(a.Max))
+		pool, cap := allocation(a.Route)
+		if !a.File && r.Routes["pool/"+pool] >= cap {
+			return deny("allocated pool")
+		}
 		if r.Routes[a.Route] >= a.RouteCap {
 			return deny("route cap")
 		}
@@ -263,6 +320,8 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 			if u.Files >= p.Downloads || a.Bytes > p.FileBytes || a.Bytes > 50*MiB-u.FileBytes {
 				return deny("file limit")
 			}
+			provider.Files++
+			provider.FileBytes += a.Bytes
 			u.Files++
 			u.FileBytes += a.Bytes
 		} else {
@@ -279,6 +338,9 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 				u.Auto++
 				u.AutoBytes += a.Bytes
 			}
+			provider.Attempts++
+			provider.Bytes += a.Bytes
+			r.Routes["pool/"+pool]++
 			u.Attempts++
 			u.Bytes += a.Bytes
 			r.Used.Attempts++
@@ -288,8 +350,11 @@ func (l *Ledger) Reserve(a Request) (v Ticket, e error) {
 		if h.Remaining != nil {
 			*h.Remaining -= a.Credits
 		}
+		provider.Credits += a.Credits
+		s.Providers[a.Route] = provider
 		r.Routes[a.Route]++
-		v = Ticket{library.ID("receipt"), a.Host, a.Run, s.Day, a.Bytes, a.Credits, !a.Manual, a.File, deadline}
+		v = Ticket{library.ID("receipt"), a.Host, a.Run, s.Day, a.Route, a.Bytes, a.Credits, !a.Manual, a.File, deadline}
+		h.Last = now
 		h.Next = t.Add(a.Interval).UnixMilli()
 		h.Active = v.ID
 		s.Total = u
@@ -319,8 +384,16 @@ func (l *Ledger) Settle(id string, x Result) error {
 		h := s.Hosts[a.Host]
 		h.Active = ""
 		delete(s.Active, id)
+		h.LastStatus = x.Status
 		if a.Day == s.Day && x.Bytes >= 0 && x.Bytes <= a.Bytes {
 			diff := a.Bytes - x.Bytes
+			u := s.Providers[a.Route]
+			if a.File {
+				u.FileBytes -= diff
+			} else {
+				u.Bytes -= diff
+			}
+			s.Providers[a.Route] = u
 			if a.File {
 				s.Total.FileBytes -= diff
 			} else {

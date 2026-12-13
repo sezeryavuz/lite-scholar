@@ -362,3 +362,27 @@ func Translate(q Query) (Template, error) {
 	}
 	return t, nil
 }
+
+// IntervalMS is the minimum spacing across a profile's operations. An individual
+// operation may require a longer interval, such as GitHub release listing.
+func IntervalMS(id string) int {
+	p, _ := Lookup(id)
+	if slices.Contains(p.Ops, "feed") {
+		return 21600000
+	}
+	switch id {
+	case "hn_official", "pmc_id", "pmc", "pmc_cloud", "trdizin", "unpaywall", "openml", "doaj":
+		return 5000
+	case "arxiv":
+		return 3000
+	case "zenodo":
+		return 4000
+	case "github":
+		return 12000
+	case "stack":
+		return 60000
+	case "openaire":
+		return 120000
+	}
+	return 1000
+}

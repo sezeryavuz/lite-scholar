@@ -4,6 +4,7 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 	"github.com/sezeryavuz/lite-scholar/internal/provider"
+	"math"
 	"net/http"
 	"time"
 )
@@ -77,21 +78,81 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			}
 		}
 		send(w, 200, M{"revoked": true})
+	case "/v1/owner/source-limits":
+		var x struct {
+			Provider, Confirm string
+			Disabled          bool
+			Rate              float64
+		}
+		if library.Decode(b, &x) != nil || x.Rate < 0 || x.Rate > 1000 || x.Rate > 0 && x.Rate < 1.0/86400 {
+			failure(w, library.Invalid)
+			return
+		}
+		profile, ok := provider.Lookup(x.Provider)
+		if !ok {
+			failure(w, library.Invalid)
+			return
+		}
+		v, e := s.Ledger.Status()
+		if e != nil {
+			fail(w, 503, "ledger_unavailable")
+			return
+		}
+		ms := 0
+		if x.Rate > 0 {
+			ms = int(math.Ceil(1000 / x.Rate))
+		}
+		rule := v.Operator.Routes[profile.ID]
+		effective := max(ms, rule.SpacingMS, provider.IntervalMS(profile.ID))
+		digest := library.Digest([]any{p.Library, x.Provider, x.Rate, x.Disabled, rule, v.Preferences[profile.ID]})
+		if x.Confirm == "" {
+			send(w, 200, M{"digest": digest, "requested_per_second": x.Rate, "effective_per_second": 1000.0 / float64(effective), "minimum_spacing_ms": effective, "disabled": rule.Disabled || x.Disabled, "live": false, "reason": "strictest of product, source, operator and user limits. Cooldowns can add further delay."})
+			return
+		}
+		if x.Confirm != digest || s.Ledger.SetRoute(profile.ID, x.Disabled, ms) != nil {
+			failure(w, library.Conflict)
+			return
+		}
+		p.plan = ""
+		p.preview = ""
+		send(w, 200, s.settings(p))
 	case "/v1/owner/limits":
 		var x struct {
 			Limits  policy.Limits
+			Reset   bool
 			Confirm string
 		}
 		if library.Decode(b, &x) != nil || !x.Limits.Valid() {
 			fail(w, 422, "invalid_limits")
 			return
 		}
-		preview := library.Digest(x.Limits)
-		if x.Confirm == "" {
-			send(w, 200, M{"digest": preview, "requested": x.Limits, "effective": x.Limits.Clamp(policy.Default()), "reason": "product and provider ceilings, no usage reset"})
+		if x.Reset {
+			x.Limits = policy.Default()
+		}
+		v, e := s.Ledger.Status()
+		if e != nil {
+			fail(w, 503, "ledger_unavailable")
 			return
 		}
-		if preview != x.Confirm || s.Ledger.Set(x.Limits) != nil {
+		preview := library.Digest([]any{p.Library, x.Limits, x.Reset, v.Limits, v.Operator, v.Preferences})
+		effective := x.Limits.Clamp(policy.Default())
+		if v.Operator.Limits != nil {
+			effective = effective.Clamp(*v.Operator.Limits)
+		}
+		if x.Confirm == "" {
+			send(w, 200, M{"digest": preview, "requested": x.Limits, "effective": effective, "reset_preferences": x.Reset, "reason": "product and provider ceilings, no usage reset"})
+			return
+		}
+		if preview == x.Confirm {
+			if x.Reset {
+				e = s.Ledger.ResetPreferences()
+			} else {
+				e = s.Ledger.Set(x.Limits)
+			}
+		}
+		p.plan = ""
+		p.preview = ""
+		if preview != x.Confirm || e != nil {
 			fail(w, 409, "limits_changed")
 			return
 		}
