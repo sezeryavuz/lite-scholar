@@ -222,3 +222,7 @@ release.
 | File authorization | 475273b | failed | The general authored record permission still allowed retrieval and quotation on two metadata-only records |
 | Versioned data | 2504b2c | passed | [Recovery and calendar](../internal/provider/deposit_run_test.go) including four retained attempts and one missing update. Both permissions denied. Two versions per source, zero trial increments, offline navigation at 320 px and three identical study replays after restart |
 | Repository eligibility | 2504b2c | blocked | No live acceptance, repository file grants, guest eligibility or independent terms approval |
+| Integrated checks | d9859cb | passed | Sixteen macOS checks including the [two-source version walkthrough](../scripts/deposits.cjs), three restored replays, source budgets, history and package |
+| Dataset scope | d9859cb | failed | Omitted exact selectors and accepted private, inactive, mismatched and nonnumeric listing records in five new cases |
+| Dataset scope | f92356b | passed | [OpenML selectors](../internal/provider/openml_test.go) rejected 12 request variants and 19 inconsistent listings. The 320 px reader showed two upload dates and no publication. One retained deactivation and one new version after recovery. Three race runs included the 14-day scenario |
+| OpenML live access | f92356b | blocked | Anonymous quotas, depth, actual response compatibility, distribution rights and independent attribution review |
