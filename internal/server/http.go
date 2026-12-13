@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -53,6 +54,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	VolumeOK   func() bool
 	generation uint64
 	pending    map[string]chan struct{}
 	Lab        bool
@@ -149,13 +151,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "origin")
 		return
 	}
+	if (path != "/healthz" || r.Method != "GET") && !s.mounted() {
+		fail(w, 503, "unready")
+		return
+	}
 	if r.Method == "GET" {
 		switch path {
 		case "/healthz", "/readyz":
-			var n int
-			if path == "/readyz" && s.Store.DB.QueryRow("select count(*) from config").Scan(&n) != nil {
-				fail(w, 503, "unready")
-				return
+			if path == "/readyz" {
+				ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+				defer cancel()
+				if !s.Store.Ready(ctx) || !s.Ledger.Ready(ctx) || !s.mounted() {
+					fail(w, 503, "unready")
+					return
+				}
 			}
 			send(w, 200, M{"ok": true})
 			return
@@ -208,9 +217,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 256))
+		defer clear(b)
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if e != nil || s.Bootstrap == "" || subtle.ConstantTimeCompare([]byte(s.Bootstrap), b) != 1 {
+		if !s.mounted() || r.Context().Err() != nil || e != nil || s.Bootstrap == "" || subtle.ConstantTimeCompare([]byte(s.Bootstrap), b) != 1 {
 			fail(w, 401, "login")
 			return
 		}
@@ -223,6 +233,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.mounted() {
+		fail(w, 503, "unready")
+		return
+	}
 	p, key := s.auth(r)
 	if p == nil {
 		fail(w, 401, "authentication_required")
@@ -293,7 +307,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		observed := &responseStatus{ResponseWriter: w}
 		observed.Header().Set("X-Request-ID", event.ID())
 		w = observed
-		defer func() { _ = s.Store.Diagnostic(event, observed.status) }()
+		defer func() {
+			if s.mounted() {
+				_ = s.Store.Diagnostic(event, observed.status)
+			}
+		}()
 	}
 	limit := int64(128 << 10)
 	if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
@@ -317,7 +335,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer clear(b)
 	valid := func() bool {
 		current, _ := s.auth(r)
-		return current == p && p.Actor == actor && p.Role == role && p.Library == lib && p.CSRF == csrf && permittedWrite(p, path)
+		return s.mounted() && current == p && p.Actor == actor && p.Role == role && p.Library == lib && p.CSRF == csrf && permittedWrite(p, path)
 	}
 	if !valid() || r.Context().Err() != nil {
 		fail(w, 401, "authentication_required")
@@ -390,7 +408,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			case <-r.Context().Done():
 			}
 			s.mu.Lock()
-			if current, _ := s.auth(r); current != p {
+			if !valid() {
 				fail(w, 401, "authentication_required")
 				return
 			}
@@ -453,6 +471,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.pending[pendingKey] = make(chan struct{})
 	defer func() { close(s.pending[pendingKey]); delete(s.pending, pendingKey) }()
 	status, res := s.post(r, p, b)
+	if !s.mounted() {
+		fail(w, 503, "unready")
+		return
+	}
 	// Only opaque result identifiers and safe status codes survive a retry.
 	if _, e = db.Exec("update receipt set status=?,result=? where actor=? and library=? and action=? and key=?", append([]any{status, library.JSON(res)}, args...)...); e != nil {
 		fail(w, 503, "receipt")
@@ -487,6 +509,8 @@ func (s *Server) readCursor(filter, token string, limit int) int {
 	return n
 }
 
+func (s *Server) mounted() bool { return s.VolumeOK == nil || s.VolumeOK() }
+
 // Maintain only expires local state. It has no provider or scheduling authority.
 func (s *Server) Maintain() {
 	s.mu.Lock()
@@ -498,6 +522,9 @@ func (s *Server) Maintain() {
 		} else {
 			p.bound(s.Store.Now())
 		}
+	}
+	if !s.mounted() {
+		return
 	}
 	if p, e := s.Store.Clean(""); e == nil && len(p.Items) > 0 {
 		_, _ = s.Store.Clean(p.Digest)

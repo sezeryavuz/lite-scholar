@@ -510,6 +510,22 @@ func main() {
 		}
 		fmt.Printf("replacement abrupt=%t downtime since restart request %s to verified digest %s\n", abrupt, time.Since(cut), retry)
 	}
+	// The marker is exclusively owned by this newly created disposable
+	// mount. Simulate losing it while the library remains open.
+	marker := []byte("fixture-volume-1")
+	must(os.WriteFile("/data/.volume-id", []byte("different-fixture"), 0600))
+	call("/readyz", nil, 503)
+	call("/v1/runs/s1/hits", nil, 503)
+	call("/healthz", nil, 200)
+	must(os.WriteFile("/data/.volume-id", marker, 0600))
+	call("/readyz", nil, 503)
+	must(cmd.Process.Signal(syscall.SIGTERM))
+	must(cmd.Wait())
+	start()
+	if library.Hash(call(id, nil, 200)) != digest {
+		panic("volume recovery drift")
+	}
+	fmt.Println("runtime mount change blocked readiness and data access, restart verified the original export")
 	must(cmd.Process.Signal(syscall.SIGTERM))
 	must(cmd.Wait())
 }

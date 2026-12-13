@@ -3,6 +3,7 @@ package library
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -400,4 +401,21 @@ func Free(path string) int64 {
 		return 0
 	}
 	return int64(fs.Bavail) * int64(fs.Bsize)
+}
+
+// Ready checks configuration identity without creating or migrating data.
+func (s *Store) Ready(ctx context.Context) bool {
+	var id, migration string
+	var raw []byte
+	var version int
+	if s.DB.QueryRowContext(ctx, "select (select v from config where k='library'),(select v from config where k='migration'),(select v from config where k='profile'),user_version from pragma_user_version").Scan(&id, &migration, &raw, &version) != nil {
+		return false
+	}
+	if version != 1 || id == "" || id != s.Library || migration != Hash([]byte(schema)) {
+		return false
+	}
+	profile, e := priorProfile(raw)
+	s.space.mu.Lock()
+	defer s.space.mu.Unlock()
+	return e == nil && profile == s.Profile
 }

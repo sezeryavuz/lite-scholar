@@ -17,7 +17,7 @@ COPY testdata/bench/corpus.json testdata/bench/judgments.json testdata/bench/rep
 COPY scripts/smoke.sh scripts/
 USER 10001:10001
 ENV HOME=/tmp GOCACHE=/tmp/lite-scholar-cache GOPROXY=off GOPATH=/go GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension
-RUN --network=none go test -count=1 ./internal/library ./internal/policy ./internal/server ./internal/provider ./internal/exchange ./internal/validation && scripts/smoke.sh
+RUN --network=none go test -count=1 ./cmd/lite-scholar ./internal/library ./internal/policy ./internal/server ./internal/provider ./internal/exchange ./internal/validation && scripts/smoke.sh
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=offline-check /src/bin /opt/lite/

@@ -181,6 +181,11 @@ func run() error {
 	app := server.New(st, l, origin)
 	app.Lab = *lab && !*host
 	if *host {
+		guard, err := volumeGuard(st.Root, *volume, "/proc/self/mountinfo")
+		if err != nil {
+			return err
+		}
+		app.VolumeOK = guard
 		app.Bootstrap = bootstrap
 	} else {
 		fmt.Printf("Open %s\nOne-time local code: %s\n", origin, app.Bootstrap)

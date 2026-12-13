@@ -2,6 +2,7 @@
 package policy
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -127,7 +128,7 @@ func (l *Ledger) change(fn func(*state, time.Time) error) error {
 	if tx.QueryRow("select body from ledger where id=1").Scan(&b) != nil || json.Unmarshal(b, &s) != nil {
 		return library.Damaged
 	}
-	if !s.Limits.Valid() || !s.Operator.Valid() || s.Active == nil || s.Hosts == nil || s.Runs == nil || s.Total.Attempts < 0 || s.Total.Bytes < 0 {
+	if !s.valid() {
 		return library.Damaged
 	}
 	t := l.Now().UTC()
@@ -459,4 +460,16 @@ func Fit(start, now, next time.Time, spacing time.Duration, remaining int) int {
 }
 func (b Status) String() string {
 	return fmt.Sprintf("%d attempts, %d bytes until %s", b.Remaining.Daily, b.Remaining.DailyBytes, b.Reset)
+}
+
+func (s *state) valid() bool {
+	u := s.Total
+	return s.Limits.Valid() && s.Operator.Valid() && s.Active != nil && s.Hosts != nil && s.Runs != nil && u.Attempts >= 0 && u.Bytes >= 0 && u.Files >= 0 && u.FileBytes >= 0 && u.Credits >= 0 && u.Auto >= 0 && u.Auto <= u.Attempts && u.AutoBytes >= 0 && u.AutoBytes <= u.Bytes
+}
+
+// Ready does not roll windows or write a receipt.
+func (l *Ledger) Ready(ctx context.Context) bool {
+	var raw []byte
+	var s state
+	return l.db.QueryRowContext(ctx, "select body from ledger where id=1").Scan(&raw) == nil && json.Unmarshal(raw, &s) == nil && s.valid() && s.Last <= l.Now().UnixMilli()
 }

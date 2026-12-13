@@ -78,8 +78,8 @@ is installed. Do not mount a container socket, repository or real library.
 Mount identity and origin are deployment-specific public configuration.
 The example below uses a reserved domain. An approved runtime supervisor
 must supply the one-time owner code **on standard input** and close the
-pipe. Generate a new high-entropy value for each start, 32–128 characters,
-without spaces or newlines. Deliver it only over an authenticated private
+pipe. Generate a new high-entropy value for each start, 32–128 printable ASCII
+characters without spaces. An optional final LF or CRLF is accepted. Deliver it only over an authenticated private
 channel. Keep secrets out of flags, environment, build inputs, histories and
 platform logs. [Sealed variables](https://docs.railway.com/variables) are
 available to builds. They cannot provide this isolation by themselves.
@@ -105,11 +105,18 @@ and 64 MiB of additional headroom. The Go memory target alone cannot
 limit native code. Disable idle suspension if it invalidates your session
 or backup guarantees.
 
-- Use `/healthz` for liveness and `/readyz` for readiness after a database
-  read. Only readiness accepts the special Host `healthcheck.railway.app`.
+- Use `/healthz` for liveness and `/readyz` for readiness. Readiness checks
+  the library ID, migration digest, schema, active storage profile, admission
+  state and clock. Only readiness accepts the special Host `healthcheck.railway.app`.
   Railway [rollout checks](https://docs.railway.com/deployments/healthchecks)
   accept 2xx, normally wait up to 300 seconds and stop after activation.
   Continuous checks would need their own authorization.
+- A hosted request checks the writable mount, marker, lock, databases and
+  storage directories. A detected replacement blocks readiness and further
+  data access until a restart, even if the marker is restored. Stop, inspect
+  the original volume and verify the backup before restarting. Liveness can
+  still succeed. Request checks cannot protect against a privileged operator
+  swapping files during a write. Never attach a second writer.
 - Verify a wrong Host, a wrong Origin, an unauthenticated read, a reused
   bootstrap and a prior session are denied. Inspect secure cookies, CSRF,
   expiry and operator-only settings. Confirm zero real provider bindings,

@@ -18,29 +18,10 @@ func hosted(root, identity, origin string, init bool) (string, error) {
 		return "", fail
 	}
 	u, e := url.Parse(origin)
-	if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || origin != "https://"+u.Host || u.Hostname() == "healthcheck.railway.app" {
+	if e != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || origin != "https://"+u.Host || strings.EqualFold(u.Hostname(), "healthcheck.railway.app") || strings.HasSuffix(u.Host, ":") {
 		return "", fail
 	}
-	mount, e := os.ReadFile("/proc/self/mountinfo")
-	if e != nil {
-		return "", fail
-	}
-	found := false
-	for _, line := range strings.Split(string(mount), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) > 5 && fields[4] == root && strings.HasPrefix(fields[5], "rw") {
-			found = true
-		}
-	}
-	if !found {
-		return "", fail
-	}
-	info, e := os.Lstat("/data/.volume-id")
-	if e != nil || !info.Mode().IsRegular() || info.Size() > 128 {
-		return "", fail
-	}
-	b, e := os.ReadFile("/data/.volume-id")
-	if e != nil || strings.TrimSpace(string(b)) != identity {
+	if _, e = volumeIdentity(root, identity, "/proc/self/mountinfo"); e != nil {
 		return "", fail
 	}
 	_, e = os.Stat("/data/library.sqlite")
@@ -54,10 +35,13 @@ func hosted(root, identity, origin string, init bool) (string, error) {
 	return "0.0.0.0:" + strconv.Itoa(port), nil
 }
 func loginCode() (string, error) {
-	b, e := io.ReadAll(io.LimitReader(os.Stdin, 130))
-	secret := strings.TrimSpace(string(b))
-	clear(b)
-	if e != nil || len(secret) < 32 || len(secret) > 128 || strings.ContainsAny(secret, "\r\n ") {
+	return readCode(os.Stdin)
+}
+func readCode(input io.Reader) (string, error) {
+	b, e := io.ReadAll(io.LimitReader(input, 131))
+	defer clear(b)
+	secret := strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r")
+	if e != nil || len(secret) < 32 || len(secret) > 128 || strings.IndexFunc(secret, func(c rune) bool { return c < 33 || c > 126 }) != -1 {
 		return "", errors.New("runtime bootstrap required on stdin")
 	}
 	return secret, nil
