@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ func TestPDFium(t *testing.T) {
 		t.Skip("run helpers/pdf/build.sh first")
 	}
 	file := filepath.Join(t.TempDir(), "study.pdf")
+	var parsing, rendering []time.Duration
 	mapped := 0
 	pages := 0
 	start := time.Now()
@@ -32,7 +34,9 @@ func TestPDFium(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
+		started := time.Now()
 		doc, e := Read(context.Background(), helper, b, 0)
+		parsing = append(parsing, time.Since(started))
 		if e != nil || len(doc.Pages) != 10 {
 			t.Fatal(i, e)
 		}
@@ -47,7 +51,9 @@ func TestPDFium(t *testing.T) {
 				t.Fatal(n, gold)
 			}
 			pages++
+			started = time.Now()
 			view, e := Read(context.Background(), helper, b, n)
+			rendering = append(rendering, time.Since(started))
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -72,6 +78,14 @@ func TestPDFium(t *testing.T) {
 			mapped++
 		}
 	}
+	for label, sample := range map[string][]time.Duration{"parse": parsing, "fresh render": rendering} {
+		slices.Sort(sample)
+		n := len(sample)
+		t.Logf("%s n=%d p50=%v p95=%v max=%v", label, n, sample[(n-1)/2], sample[(95*n-1)/100], sample[n-1])
+	}
+	if parsing[29] > 30*time.Second || rendering[56] > 5*time.Second {
+		t.Error("reader deadline")
+	}
 	if pages != 60 || mapped < 57 {
 		t.Fatal(pages, mapped)
 	}
@@ -83,4 +97,28 @@ func TestPDFium(t *testing.T) {
 func FuzzHelperOutput(f *testing.F) {
 	f.Add([]byte("LSP1"))
 	f.Fuzz(func(t *testing.T, b []byte) { _, _ = decode(b, 1) })
+}
+
+func TestReaderAdmission(t *testing.T) {
+	const edge = 448 * MiB
+	if fitsReader(0) || !fitsReader(edge-1) || !fitsReader(edge) || fitsReader(edge+1) || fitsReader(640*MiB) {
+		t.Fatal("headroom")
+	}
+	if !fitsWorkingSet(edge, 512*MiB) || fitsWorkingSet(edge+1, 512*MiB) || fitsWorkingSet(1, 512*MiB+1) || fitsWorkingSet(0, 1) || fitsWorkingSet(^uint64(0), 1) {
+		t.Fatal("working set")
+	}
+	path := filepath.Join(t.TempDir(), "missing-helper")
+	active <- struct{}{}
+	defer func() { <-active }()
+	if _, e := Read(t.Context(), path, []byte("%PDF-1.7"), 1); e == nil || e.Error() != "reader busy" {
+		t.Fatal(e)
+	}
+	if _, e := Read(t.Context(), path, []byte("%PDF-1.7"), 201); e != invalid {
+		t.Fatal("page range")
+	}
+	blob := make([]byte, 25*MiB+1)
+	copy(blob, "%PDF-1.7")
+	if _, e := Read(t.Context(), path, blob, 0); e != invalid {
+		t.Fatal("file limit")
+	}
 }

@@ -48,6 +48,16 @@ func Available() bool {
 	i, e := os.Lstat(Binary())
 	return e == nil && i.Mode().IsRegular() && i.Mode().Perm()&0022 == 0
 }
+
+// Reserve the full helper limit and 64 MiB headroom before reading any
+// untrusted document. Unknown core memory must fail closed.
+func fitsReader(core uint64) bool { return core > 0 && core <= 448*MiB }
+
+// Once active, continue to enforce both limits. A process that has already
+// exited can produce a zero child sample between the final write and Wait.
+func fitsWorkingSet(core, helper uint64) bool {
+	return core > 0 && helper <= 512*MiB && core <= 960*MiB-helper
+}
 func Read(parent context.Context, helper string, data []byte, page int) (Document, error) {
 	if len(data) > 25*MiB || !bytes.HasPrefix(data, []byte("%PDF-")) || page < 0 || page > 200 || !filepath.IsAbs(helper) {
 		return Document{}, invalid
@@ -58,7 +68,7 @@ func Read(parent context.Context, helper string, data []byte, page int) (Documen
 	default:
 		return Document{}, errors.New("reader busy")
 	}
-	if rss := resident(os.Getpid()); rss == 0 || rss > 448*MiB {
+	if !fitsReader(resident(os.Getpid())) {
 		return Document{}, errors.New("insufficient memory headroom")
 	}
 	timeout := 30 * time.Second
@@ -88,7 +98,7 @@ func Read(parent context.Context, helper string, data []byte, page int) (Documen
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if resident(pid) > 512*MiB {
+				if !fitsWorkingSet(resident(os.Getpid()), resident(pid)) {
 					cancel()
 					return
 				}
