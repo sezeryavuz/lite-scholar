@@ -17,6 +17,11 @@ docker run --name "lite-scholar-dev-smoke-$$" --rm --network none --read-only \
    /opt/lite/lite-scholar example --data /data/restored > /data/replay
    test "$(sha256sum /data/gold | cut -d " " -f1)" = "$(sha256sum /data/replay | cut -d " " -f1)"
  done
+ /opt/lite/lite-scholar verify --digest aca75fb754c624d598a29141df093358bd68e079c3cd462552a49b1d855daa14 < /data/replay
+ test ! -w /opt/lite
+ test ! -e /opt/lite/lite-ocr
+ test -s /opt/lite/licenses/pdfium.txt && test -s /opt/lite/Go-BSD-3-Clause.txt
+ if command -v cc || command -v go; then exit 1; fi
  sha256sum /data/replay
  if /opt/lite/lite-scholar serve --hosted --data /data --origin https://library.example.org --volume-id invalid; then exit 1; fi
 '

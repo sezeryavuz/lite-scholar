@@ -66,3 +66,28 @@ for(const a of ['success','failure','cancelled','skipped','']){
 assert.notEqual(cp.spawnSync('scripts/aggregate.sh',['success']).status,0)
 assert.ok(!/^\s+paths(-ignore)?:/m.test(verify),'fork, dependency and workflow revisions need complete checks')
 console.log('Issue event fixtures, duplicate delivery, fork and unfiltered CI policy, 25 aggregate outcomes passed')
+const tag=fs.readFileSync('.github/workflows/release.yml','utf8')
+assert.ok(tag.includes("tags: ['v*.*.*']"))
+assert.ok(tag.includes('github.ref_protected && !github.event.deleted'))
+assert.ok(tag.includes('head_sha="$GITHUB_SHA" -f event=push -f branch=main'))
+assert.ok(tag.includes('test "$result" = success'))
+assert.ok(!/pull_request|: write|secrets\.|upload-artifact|persist-credentials: true|packages:|id-token:|workflow_dispatch/.test(tag))
+assert.equal(tag.match(/needs: gate/g).length,2)
+assert.ok(!tag.split('  native:\n')[0].includes('checkout@'))
+const validation=tag.split('set -euo pipefail\n')[1].split('          repository=')[0]
+assert.equal(validation.split('\n').filter(Boolean).length,3)
+assert.ok(!validation.includes('$('))
+const sha='b'.repeat(40)
+for (const [name,kind,head,valid] of [
+  ['v0.1.0','tag',sha,true], ['v1.2.30','tag',sha,true],
+  ['v1.0.0','branch',sha,false],['v01.0.0','tag',sha,false],
+  ['v1.2.3-rc1','tag',sha,false],['v1.2.3;echo X','tag',sha,false],
+  ['v1.2.3','tag','abcdef1',false],['v1.2.3','tag',sha.slice(0,39)+'P',false],
+  ['v1.2.3','tag','',false],['v1.2.3\nwrong','tag',sha,false],
+]) {
+  const check=cp.spawnSync('/bin/bash',['-c','set -euo pipefail\n'+validation],{
+    env:{GITHUB_REF_TYPE:kind,GITHUB_REF_NAME:name,GITHUB_SHA:head}
+  })
+  assert.equal(check.status===0,valid,JSON.stringify({name,kind,head}))
+}
+console.log('Protected release conditions and 10 synthetic ref cases passed')

@@ -10,6 +10,8 @@ import sys
 import tempfile
 
 LOCKED = {
+    "tools/checks/go.mod": "8824aa642e1c210ad7d63478d991cd3d579aa964f8dc26c7ad94c0d0924c7321",
+    "tools/checks/go.sum": "0fd736c20778e6e7103b491f1f917fd5b929e50939760b366e21a90d40be9c6c",
     "go.mod": "babaddd2de2e82f88d6df769d0c55febc34b0c645bb7485f1c696518d76c0e49",
     "go.sum": "f9104d3c09f3280538cb6160fd1d7b3d0037eaddb1d5bb4a21195fa57c7e1666",
     "package-lock.json": "fe24dfc1eb19ceda9d569231aed9b621e98bc7506bb7f0110c6e3ce7c6fdc1ca",
