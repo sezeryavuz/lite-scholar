@@ -55,3 +55,14 @@ release.
 | Crossref correction | 07b5570 | failed | Integrated refresh minted an extra identity for a status-only notice |
 | Crossref correction | b6d81a3 | passed | One identity, one correction, no repeat after feed cooldown |
 | Empty-library study | d938ff2 | passed | Local macOS, Python [study](../scripts/study.py), physical page 4, contrary report, bilingual feeds, changed coverage and three replays of each export after a service restart |
+| Read-only streaming | d7e09d4 | passed | Browser verification and read-only local bundle with the approved hash |
+| Pressure transitions | 5b93f28 | passed | Exact 80%, 95%, quota and free-space thresholds, concurrent reservations and partial cleanup |
+| Allocated-byte quota | 9238203 | passed | Native macOS, 1,073,741,824 bytes, rejected growth, streamed export, withdrawal and intact earlier edition |
+| Recovery capacity | 9238203 | passed | Interrupted intake, link rejection and charged emergency storage |
+| End-to-end CI | 9238203 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49118445723) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49118449631) passed all four jobs including the integrated study |
+| Transaction failure | 3750798 | passed | [Rebuild interruption](migrations.md#fault-exercises), full database, incompatible schema, ledger and blob damage, verified fallback |
+| Local shelf | dd4161b | passed | [Local measurements](measurements.md), three imports, 500 warm and 20 cold searches, 15.58 s restore |
+| Reference laptop | dd4161b | untested | Requires a matching Ubuntu host |
+| Session revocation | 30fc24b | passed | No later route after logout, slow upload, cross-library handle denial, 20 identical probe submissions and one debit |
+| Preference reset | ca8ac7e | passed | Stale preview rejection, grant invalidation, preserved allowance history and explicit separate disconnect |
+| Browser privacy | ca8ac7e | passed | Two synthetic canaries, no observed browser persistence or URL disclosure in the local workflow |
