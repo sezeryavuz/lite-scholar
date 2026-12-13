@@ -745,41 +745,7 @@ function providerControls(x){
       ...(available?(local?[stop.label,review]:[rate.label,stop.label,review]):[])))
   }
 }
-$('simulate').onclick=act(async()=>{
-  const baseline=['openalex','crossref','hn_search','hn_official','mit','trt','nasa','datacite','pmc_cloud']
-  const profiles=await request('providers')
-  const resume=run?.mode==='simulation'
-  const ids=Object.keys(profiles.operations).filter(id=>id!=='crossref_polite'&&id!=='notice_csv'&&profiles.operations[id].operations.some(op=>op.fixture))
-  ids.sort((a,b)=>Number(a==='pmc')-Number(b==='pmc'))
-  const toggle=(name,checked=false)=>{
-    const f=field(name);f.input.type='checkbox';f.input.checked=checked;return f
-  }
-  const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,id!=='pmc'&&(resume?question.sources:baseline).includes(id))])
-  const outage=field('Simulate an outage',['none',...ids])
-  const bilingual=toggle('Review English and Turkish variants',resume&&question.protocol.bilingual==='true')
-  const pages=toggle('Follow a second page of results',resume&&question.protocol.two_pages==='true')
-  const gap=field('Interrupt page two',['none','crossref','hn_search'])
-  const cloud=toggle('Confirm one CC0 synthetic Cloud PDF · PMC100.2')
-  const changed=toggle('Simulate changed PDF bytes at the same location')
-  const preview=async retry=>{
-    const scenario={sources:sources.filter(([,f])=>f.input.checked).map(([id])=>id),outages:outage.value==='none'?[]:[outage.value],copy:sources.find(([id])=>id==='pmc')?.[1].input.checked||false,cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
-    const plan=await request('simulations',{scenario})
-    panel('Disclosure preview',el('h2','Fixture transport only'),el('p','Uses the shared installation ledger. No external calls or payable charges. Each metadata response is limited to 1 MiB. The separately confirmed copy is limited to 25 MiB.'),
-      button('Run simulation',async()=>{
-        $('error').textContent='Reading authored responses within the shared limits…'
-        const x=await request('simulations',{scenario,confirm:plan.digest})
-        $('modal').close()
-        await openQuestion(await request('searches/'+x.question),x.run)
-      },true))
-    for(const t of plan.templates)$('panel').append(el('p',t.host+' · '+t.query.operation+' · '+t.credits+' credits'),el('code',t.path+' '+JSON.stringify(t.parameters)),el('p',t.loss||''))
-  }
-  const buttons=row(button('Preview selected routes',()=>preview(false),true))
-  if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
-  panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
-    row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
-    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label)),
-    ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,detail('Simulation options',bilingual.label,pages.label,gap.label,changed.label,outage.label),buttons)
-})
+$('simulate').onclick=act(async()=>discoveryPicker(await request('providers')))
 
 function manageReaders(lab) {
   const role=field('Access level',lab?['client','reader','reviewer','adjudicator','operator']:['client'])

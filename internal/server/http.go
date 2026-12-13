@@ -27,6 +27,7 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	discovery                            *discoveryView
 	reviewed                             time.Time
 	thread                               provider.ThreadPreview
 	binding                              *binding
@@ -158,8 +159,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/app.js", "/strategy.js", "/app.css":
-			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/strategy.js": "text/javascript", "/app.css": "text/css"}[path]
+		case "/", "/app.js", "/strategy.js", "/discovery.js", "/app.css":
+			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/strategy.js": "text/javascript", "/discovery.js": "text/javascript", "/app.css": "text/css"}[path]
 			if path == "/" {
 				path = "/index.html"
 			}

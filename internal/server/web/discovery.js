@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict'
+
+function suggestion(id){
+  const sources={
+    openalex:'Broad work discovery and identifier resolution',
+    crossref:'Deposited DOI metadata and status updates',
+    trdizin:'Turkish national index',
+    datacite:'Registered datasets and other research outputs',
+    pubmed:'Health and biomedical literature',
+    europepmc:'Life sciences and preprints',
+    arxiv:'Computing and quantitative preprints',
+    zenodo:'Deposited data and software',
+    pmc_id:'Check which PMC edition an identifier refers to',
+    pmc_cloud:'Check a public location for the selected edition',
+    pmc:'Read the confirmed synthetic JATS copy',
+    hn_search:'Topic leads from stories and comments',
+    hn_official:'Inspect two specific discussion items',
+    unpaywall:'Look up available locations without downloading',
+    opencitations:'Citation links for an identified work',
+    doaj:'Open journal metadata',
+    openaire:'Repository research outputs',
+    github:'Public project leads',
+    openml:'Machine learning datasets',
+    stack:'Community questions and answers'
+  }
+  return sources[id]||'Dated feed items in a limited publication window'
+}
+
+function discoveryPreview(profiles,scenario,plan,local){
+  const b=plan.budget
+  const picks=scenario.sources
+  const excluded=profiles.sources.filter(p=>!picks.includes(p.id))
+  const maxPages=scenario.two_pages?2:1
+  const reason=p=>{
+    const op=profiles.operations[p.id].operations.find(o=>o.fixture)
+    return op?'not selected':p.condition
+  }
+  const shown=el('div')
+  shown.setAttribute('aria-live','polite')
+  shown.append(el('h3','Local matches'),...resultSamples(local.local))
+  const confirm=button('Run simulation',async()=>{
+    confirm.disabled=true
+    try{await runDiscovery(scenario,plan,shown)}
+    finally{confirm.disabled=false}
+  },true)
+  panel('Disclosure preview',el('h2','Fixture transport only'),
+    el('p','Authored responses only. No payment or external requests. Check the fixed search terms, identifiers and disclosure losses below.'),
+    el('p',b.initial_metadata+' initial metadata operations · '+b.initial_units+' requested included units · '+quantity(b.confirmed_files,'confirmed file')),
+    el('p','At most '+b.run_attempts+' metadata attempts and '+b.run_bytes+' decoded bytes within '+b.metadata_seconds+' seconds. Up to '+quantity(maxPages,'page')+' per approved query, two retries for eligible transient failures and no automatic file retry.'),
+    el('p','Today · '+b.daily_attempts+' attempts, '+b.daily_bytes+' bytes, '+b.included_units+' included units and '+quantity(b.file_slots,'file slot')+' left. Reset '+b.reset+'.'),
+    ...(b.confirmed_files?[el('p','Separate file · up to '+b.file_limit+' decoded bytes in '+b.confirmation_seconds+' seconds for the selected edition.')]:[]),
+    row(confirm,button('Edit sources',()=>discoveryPicker(profiles,scenario))),shown,
+    el('h3','Approved order for this preview'),
+    el('p','Current windows share the ledger. Each estimate assumes this route runs alone. A balance check, outage, competing request or cancellation can reduce it. No provider response cache is used.'),
+    detail('Excluded sources · '+excluded.length,...excluded.map(p=>el('p',p.id+' · '+reason(p)))))
+  for(const [i,t] of plan.templates.entries()){
+    const w=plan.windows[i]
+    const q=t.query
+    const route=detail((i+1)+' · '+q.provider+' · '+q.operation+(q.language?' · '+q.language:'')+(q.tag?' · '+q.tag:''),
+      el('p',suggestion(q.provider)),
+      el('code','https://'+t.host+t.path+'\n'+JSON.stringify(t.parameters||{},null,2)),
+      el('p','Mapped by '+t.mapper+' · '+t.credits+' included units · '+w.response_bytes+' bytes per response.'),
+      el('p','Pool · '+w.pool+' up to '+w.pool_cap+' · '+w.spacing_ms+' ms between starts.'),
+      el('p','Currently '+quantity(w.starts,'start')+' · '+w.stop+(w.earliest?' · earliest '+w.earliest:''),w.starts?'':'warning'))
+    if(t.loss)route.append(el('p',t.loss,'warning'))
+    if(q.provider==='openalex'&&q.operation==='search')
+      route.append(el('p',(w.stop==='included balance'?'The initial identifier lookup may establish an included balance. ':'')+'Search is skipped unless enough units are verified.'))
+    if(q.from||q.to)route.append(el('p','Day precision · '+(q.from||'unknown')+' to '+(q.to||'unknown')+' · '+(q.clock||'source date')))
+    $('panel').append(route)
+  }
+  $('modal').scrollTop=0
+}
+
+function resultSamples(items){
+  if(!items?.length)return [el('p','No accessible titles in this sample.')]
+  return items.map(h=>el('p',[h.title,h.lane,h.language,h.date||'undated'].filter(Boolean).join(' · ')))
+}
+
+async function runDiscovery(scenario,plan,shown){
+  const controller=new AbortController()
+  const cancel=()=>controller.abort()
+  const pages=el('section'),summary=el('p','Reading the first approved page…')
+  summary.setAttribute('role','status')
+  panel('Discovery in progress',el('h2','Provisional results'),el('p','The first five accessible titles per page are shown. Ranking and coverage are final only after a snapshot closes.'),
+    row(button('Stop discovery',cancel),summary),shown,pages)
+  $('modal').scrollTop=0
+  $('modal').addEventListener('close',cancel,{once:true})
+  let seen=0,timer,finished=false
+  const check=async()=>{
+    if(finished||controller.signal.aborted)return
+    try{
+      const v=await request('owner/discovery',undefined,'GET',controller.signal)
+      if(finished||v.state!=='provisional'||v.digest!==plan.digest||!pages.isConnected)return
+      shown.replaceChildren(el('h3','Local matches'),...resultSamples(v.local))
+      if(seen===v.pages.length)return
+      for(const c of v.pages.slice(seen)){
+        const item=detail([c.source,c.operation,'page '+c.page,c.state].join(' · '),
+          el('p',quantity(c.observed,'observation')+' · '+quantity(c.attempts,'attempt')+(c.reason?' · '+c.reason:'')),...resultSamples(c.items))
+        item.open=seen===0&&c.items.length>0
+        pages.append(item)
+      }
+      seen=v.pages.length
+      summary.textContent=quantity(seen,'page')+' checked · '+quantity(v.pages.reduce((n,c)=>n+c.attempts,0),'attempt')
+    }catch(e){
+      if(!controller.signal.aborted)summary.textContent='Page progress unavailable. Waiting for the final snapshot.'
+    }finally{
+      if(!finished&&!controller.signal.aborted)timer=setTimeout(check,1800)
+    }
+  }
+  timer=setTimeout(check,250)
+  let x
+  try{
+    x=await request('simulations',{scenario,confirm:plan.digest},'POST',controller.signal)
+  }catch(e){
+    if(e.name!=='AbortError')throw e
+    const text='Discovery stopped. Open Library to inspect any saved progress. No automatic retry.'
+    if($('modal').open)panel('Cancellation requested',el('p',text))
+    else $('message').textContent=text
+    return
+  }finally{
+    finished=true
+    clearTimeout(timer)
+    $('modal').removeEventListener('close',cancel)
+  }
+  $('modal').close()
+  await openQuestion(await request('searches/'+x.question),x.run)
+}
+
+async function discoveryPicker(profiles,draft){
+  const baseline=['openalex','crossref','hn_search','hn_official','mit','trt','nasa','datacite','pmc_cloud']
+  const resume=run?.mode==='simulation'
+  const ids=Object.keys(profiles.operations).filter(id=>id!=='crossref_polite'&&id!=='notice_csv'&&profiles.operations[id].operations.some(op=>op.fixture))
+  const order=[...(draft?.sources||(resume?question.sources:baseline))]
+  ids.sort((a,b)=>Number(a==='pmc')-Number(b==='pmc'))
+  const toggle=(name,checked=false)=>{
+    const f=field(name)
+    f.input.type='checkbox'
+    f.input.checked=checked
+    return f
+  }
+  const sources=ids.map(id=>[id,toggle(id==='pmc'?'Confirm one CC0 synthetic JATS download · PMC100.2':id,(id!=='pmc'||!!draft?.copy)&&order.includes(id))])
+  const outage=field('Simulate an outage',['none',...ids])
+  const bilingual=toggle('Review English and Turkish variants',draft?.bilingual??(resume&&question.protocol.bilingual==='true'))
+  const pages=toggle('Follow a second page of results',draft?.two_pages??(resume&&question.protocol.two_pages==='true'))
+  const gap=field('Interrupt page two',['none','crossref','hn_search'])
+  const cloud=toggle('Confirm one CC0 synthetic Cloud PDF · PMC100.2',draft?.cloud_copy)
+  const changed=toggle('Simulate changed PDF bytes at the same location',draft?.changed_pdf)
+  if(draft){outage.input.value=draft.outages[0]||'none';gap.input.value=draft.page_gap||'none'}
+  const priorities=el('div')
+  const updateOrder=()=>{
+    const chosen=sources.filter(([,f])=>f.input.checked).map(([id])=>id)
+    for(const id of chosen)if(!order.includes(id))order.push(id)
+    for(let i=order.length-1;i>=0;i--)if(!chosen.includes(order[i]))order.splice(i,1)
+    priorities.replaceChildren()
+    for(const [i,id] of order.entries()){
+      const up=button('Prioritize '+id,()=>{
+        order.splice(i,1)
+        order.unshift(id)
+        updateOrder()
+        priorities.querySelector('button')?.focus()
+      })
+      up.disabled=i===0
+      priorities.append(row(up,el('p',suggestion(id))))
+    }
+  }
+  for(const [,f] of sources)f.input.onchange=updateOrder
+  updateOrder()
+  const preview=async retry=>{
+    const scenario={sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    if(!order.length)throw Error('Select at least one source.')
+    if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
+    if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
+    if(scenario.outages.some(id=>!order.includes(id)))throw Error('Choose a selected source for the simulated outage.')
+    const plan=await request('simulations',{scenario})
+    const local=await request('owner/discovery')
+    if(local.digest!==plan.digest)throw Error('Preview expired. Check the sources again.')
+    discoveryPreview(profiles,scenario,plan,local)
+  }
+  const buttons=row(button('Preview selected routes',()=>preview(false),true))
+  if(resume)buttons.append(button('Preview gap recovery',()=>preview(true)))
+  panel('Discovery simulator',el('h2','Shade and canopy temperature'),el('p','Uses fixed public example terms only. Private questions stay in this library. Alter the source set or simulate an interruption.'),el('p','Three feeds and nine flexible metadata attempts fit in this run. Extra routes appear as coverage gaps. Choose at most one file. Each new download needs explicit consent.'),
+    row(...sources.filter(([id])=>baseline.includes(id)).map(([,f])=>f.label)),
+    detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label)),
+    ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
+    detail('Source order and purpose',priorities),
+    detail('Simulation options',bilingual.label,pages.label,gap.label,changed.label,outage.label),buttons)
+  $('modal').scrollTop=0
+}

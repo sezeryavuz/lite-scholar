@@ -55,6 +55,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 	case "providers":
 		v = s.providers()
 	case "owner":
+		if id == "discovery" {
+			v = s.arrivals(p)
+			break
+		}
 		if id != "providers" {
 			fail(w, 404, "unknown")
 			return

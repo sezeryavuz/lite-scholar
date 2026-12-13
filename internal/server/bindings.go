@@ -211,16 +211,9 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	if scope == "" {
 		return errResult(library.Denied)
 	}
-	digest := library.Digest([]any{p.Library, p.Actor, in.Scenario, plan, scope})
-	if in.Confirm == "" {
-		p.plan = digest
-		p.planTTL = s.Store.Now().Add(5 * time.Minute)
-		return 200, M{"digest": digest, "templates": plan, "external_requests": 0, "simulation": true, "payable_usd": 0}
-	}
-	if in.Confirm != digest || in.Confirm != p.plan || !s.Store.Now().Before(p.planTTL) {
+	if p.discovery != nil && p.discovery.active {
 		return errResult(library.Conflict)
 	}
-	p.plan = ""
 	var q library.Question
 	sc := in.Scenario
 	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"source_policy": scope, "basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
@@ -228,6 +221,21 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	if sc.Bilingual {
 		sim.Variants = append(sim.Variants, library.Variant{Language: "tr", Query: "gölgeleme yaprak sıcaklığı"})
 	}
+	if in.Confirm == "" {
+		return s.reviewDiscovery(p, sc, plan, scope, sim)
+	}
+	status, e := s.Ledger.Status()
+	if e != nil {
+		return errResult(e)
+	}
+	digest := disclosureDigest(p, sc, plan, scope, status)
+	if in.Confirm != digest || p.plan != digest || p.discovery == nil || p.discovery.digest != digest || !s.Store.Now().Before(p.planTTL) {
+		return errResult(library.Conflict)
+	}
+	p.plan = ""
+	view := p.discovery
+	view.active = true
+	defer func() { p.discovery = nil }()
 	if in.Scenario.Base != "" {
 		prev, e := s.Store.Run(in.Scenario.Base)
 		if e != nil || prev.Mode != "simulation" {
@@ -253,7 +261,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 			return errResult(e)
 		}
 	}
-	out, e := in.Scenario.Discover(r.Context(), s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))
+	out, e := sc.OnPage(view.record).WithLimits(status.Limits).Discover(r.Context(), s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))
 	if e != nil {
 		return errResult(e)
 	}

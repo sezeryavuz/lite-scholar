@@ -16,6 +16,7 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	limits       *policy.Limits
 	arrival      func(library.Coverage, []string)
 	due          time.Time
 	progress     func(string) (library.Progress, error)
@@ -413,6 +414,9 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 	}
 	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, prior: map[string]library.Coverage{}, originals: map[string]library.Edition{}, checked: map[string]bool{}, run: library.Run{Tick: sc.tick, ID: library.ID("run"), Base: sc.Base, Created: now().UTC().Format(time.RFC3339), Mode: "simulation"}}
 	g := Grant{Actor: "fixture", Project: "synthetic", Library: st.Library, Generation: "anonymous", Run: x.run.ID, Start: now(), Expiry: now().Add(time.Minute), Limits: policy.Default(), Manual: !sc.Scheduled}
+	if sc.limits != nil {
+		g.Limits = g.Limits.Clamp(*sc.limits)
+	}
 	if sc.AttemptLimit > 0 {
 		g.Limits.Attempts = min(g.Limits.Attempts, sc.AttemptLimit)
 	}

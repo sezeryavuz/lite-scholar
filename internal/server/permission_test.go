@@ -48,8 +48,15 @@ func TestLogoutBeforeFallback(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+	seen := a.request("GET", "owner/discovery", "", nil)
+	if seen.Code != 200 || !bytes.Contains(seen.Body.Bytes(), []byte("provisional")) || !bytes.Contains(seen.Body.Bytes(), []byte(`"source":"hn_official"`)) {
+		t.Fatal("missing provisional page", seen.Code)
+	}
 	if r := a.request("DELETE", "session", "logout-test", nil); r.Code != 200 {
 		t.Fatal("logout", r.Code)
+	}
+	if stale := a.request("GET", "owner/discovery", "", nil); stale.Code != 401 {
+		t.Fatal("revoked preview")
 	}
 	w := <-done
 	if w.Code != 401 || bytes.Contains(w.Body.Bytes(), []byte("run_")) {

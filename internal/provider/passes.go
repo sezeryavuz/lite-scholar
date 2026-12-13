@@ -9,7 +9,12 @@ import (
 
 	"github.com/sezeryavuz/lite-scholar/internal/document"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"github.com/sezeryavuz/lite-scholar/internal/policy"
 )
+
+// WithLimits prevents relaxing an installation preference during the run
+// from silently broadening an earlier confirmation.
+func (sc Scenario) WithLimits(v policy.Limits) Scenario { sc.limits = &v; return sc }
 
 // OnPage observes the synchronous discovery attempt. Only edition keys go
 // to the coordinator. It rechecks rights before returning any title.
