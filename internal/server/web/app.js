@@ -178,15 +178,40 @@ async function inspect(h,jump){
       const loc=p.locator
       span.replaceChildren(el('small',label),quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
         detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),el('pre',(p.before||'')+p.quote+(p.after||'')))
+      if(m.media==='application/pdf') {
+        const canvas=el('canvas')
+        const img=new Image()
+        canvas.setAttribute('aria-label','Physical page '+loc.page+', printed '+(loc.printed||'unknown')+'. Selected text: '+p.quote)
+        img.onload=()=>{
+          canvas.width=img.width;canvas.height=img.height
+          const c=canvas.getContext('2d')
+          c.drawImage(img,0,0)
+          const [x,y,r,b]=loc.box
+          const region=[x*img.width-6,y*img.height-6,(r-x)*img.width+12,(b-y)*img.height+12]
+          c.lineWidth=3;c.strokeStyle='#b94f00';c.strokeRect(...region)
+          c.fillStyle='#ffc11344';c.fillRect(...region)
+        }
+        img.onerror=()=>showError(Error('Page unavailable. Check the helper and current rights.'))
+        img.src='/v1/editions/'+m.id+'/page?number='+loc.page
+        span.append(el('p','Printed '+(loc.printed||'unknown')+' · original SHA-256'),el('code',m.original),canvas)
+        const table=detail('Table cell · enter all fields for a table citation')
+        for(const k of ['table','caption','row','column','unit','note']){
+          const f=field(k)
+          f.input.oninput=()=>{loc[k]=f.value}
+          table.append(f.label)
+        }
+        span.append(table)
+      }
       if(!verified)span.append(button('I compared these words in context',async()=>{
         await request('evidence',{kind:'evidence',run:run.id,edition:m.id,sha256:p.sha256,quote_sha256:p.quote_sha256,quote:p.quote,locator:p.locator,confirmed:true})
         events=await request('runs/'+run.id+'/reviews');await inspect(h,false)
       }))
     }
     const span=el('div')
-    const section=field('Section heading'),a=field('Start byte'),z=field('End byte')
-    out.append(span,detail('Locate another passage',section.label,row(a.label,z.label),button('Inspect bytes',()=>{
+    const section=field('Section heading'),a=field('Start byte'),z=field('End byte'),literal=field('Unique literal in this edition')
+    out.append(span,detail('Locate another passage',section.label,literal.label,row(a.label,z.label),button('Inspect bytes',async()=>{
       const params=new URLSearchParams({section:section.value})
+      if(literal.value){const selection=await request('editions/'+m.id+'/locate',{literal:literal.value});params.set('start',selection.start);params.set('end',selection.end)}
       if(a.value)params.set('start',a.value)
       if(z.value)params.set('end',z.value)
       return read(params)
@@ -247,7 +272,7 @@ $('export').onclick=act(async()=>{
   choose()
 })
 $('add').onclick=act(()=>{
-  const file=field('Local file'),format=field('Format',['text','csl']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
+  const file=field('Local file'),format=field('Format',['text','csl','pdf']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
   file.input.type='file'
   const check=field('I may retain, display and index this file locally.');check.input.type='checkbox'
   const quote=field('I may export excerpts locally.');quote.input.type='checkbox'

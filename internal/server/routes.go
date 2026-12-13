@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/sezeryavuz/lite-scholar/internal/document"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"io"
 	"mime"
@@ -156,6 +157,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			fail(w, 404, "not_found")
 			return
 		}
+		if op == "page" {
+			s.page(w, r, p, id)
+			return
+		}
 		if op == "passages" {
 			if !p.allows("passages:read") {
 				fail(w, 403, "scope")
@@ -279,6 +284,24 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte) (int, M) {
 	case "imports":
 		return s.importFile(r, b)
 	case "editions":
+		if op == "locate" {
+			var x struct{ Literal string }
+			if !p.allows("passages:read") || library.Decode(b, &x) != nil || len(x.Literal) == 0 || len(x.Literal) > 2048 {
+				return errResult(library.Invalid)
+			}
+			text, e := st.Read(id, false)
+			if e != nil {
+				return errResult(e)
+			}
+			start := bytes.Index(text, []byte(x.Literal))
+			if start < 0 {
+				return errResult(library.Missing)
+			}
+			if bytes.Index(text[start+1:], []byte(x.Literal)) >= 0 {
+				return errResult(library.Conflict)
+			}
+			return 200, M{"start": start, "end": start + len(x.Literal)}
+		}
 		if op == "locations" {
 			m, e := st.Edition(id)
 			if e != nil {
@@ -452,6 +475,18 @@ func (s *Server) importFile(r *http.Request, b []byte) (int, M) {
 	}
 	var out []library.Edition
 	switch info.Format {
+	case "pdf":
+		if !document.Available() || !m.Rights.Allows(s.Store.Now()) {
+			return errResult(library.Denied)
+		}
+		doc, err := document.Read(r.Context(), document.Binary(), body, 0)
+		if err != nil {
+			return errResult(err)
+		}
+		m.Media = "application/pdf"
+		m.Tool = "PDFium 8206 · glyph map/1"
+		m.Note = doc.Quality + " · visual review required"
+		out, e = s.Store.Import([]library.Input{{Meta: m, Text: doc.Text, Original: body}})
 	case "text":
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: body}})
 	case "csl":

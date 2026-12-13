@@ -22,9 +22,13 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: go mod download
+      - run: helpers/pdf/build.sh
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: make check race
         env:
           GOPROXY: 'off'
+          REQUIRE_PDF: '1'
+      - run: npm test
   required:
     if: always()
     needs: [native]

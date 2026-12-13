@@ -137,7 +137,13 @@ func (s *Store) Passage(id, section string, a, z int) (Passage, error) {
 	}
 	before := bytes.Split(b[lo:a], []byte{'\n'})
 	after := bytes.Split(b[z:hi], []byte{'\n'})
-	return Passage{id, m.Hash, string(b[a:z]), Hash(b[a:z]), Locator{Section: section, Paragraph: para, Page: page, Bytes: [2]int{a, z}}, string(bytes.Join(before[max(0, len(before)-2):], []byte{'\n'})), string(bytes.Join(after[:min(2, len(after))], []byte{'\n'})), m.Warning(s.Now())}, nil
+	result := Passage{id, m.Hash, string(b[a:z]), Hash(b[a:z]), Locator{Section: section, Paragraph: para, Page: page, Bytes: [2]int{a, z}}, string(bytes.Join(before[max(0, len(before)-2):], []byte{'\n'})), string(bytes.Join(after[:min(2, len(after))], []byte{'\n'})), m.Warning(s.Now())}
+	if m.Media == "application/pdf" {
+		if err := s.mapPDF(id, &result.Locator); err != nil {
+			return p, err
+		}
+	}
+	return result, nil
 }
 func (s *Store) CheckQuote(v Event) error {
 	if v.Locator == nil || v.Reviewer == "" || !v.Confirm || v.Quote == "" {
@@ -158,6 +164,11 @@ func (s *Store) CheckQuote(v Event) error {
 	if m.Original != "" {
 		if _, e = s.Read(m.ID, true); e != nil {
 			return e
+		}
+	}
+	if m.Media == "application/pdf" {
+		if err := s.checkPDF(m.ID, l, p.Locator); err != nil {
+			return err
 		}
 	}
 	if m.Media == "application/pdf" && (len(l.Box) != 4 || l.Box[2] <= l.Box[0] || l.Box[3] <= l.Box[1] || l.Box[0] < 0 || l.Box[1] < 0 || l.Box[2] > 1 || l.Box[3] > 1) {

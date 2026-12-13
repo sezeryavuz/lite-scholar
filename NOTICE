@@ -26,3 +26,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Optional PDF reader built with the no-V8, no-XFA PDFium archive from
+https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8206
+Retain PDFIUM-LICENSE and the entire licenses directory produced by the build
+next to the library, including PDFium, font, codec, Unicode and utility notices.
+The source tree contains the wrapper only.

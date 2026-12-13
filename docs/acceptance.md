@@ -6,7 +6,7 @@ simulated pass.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| R0 local library | — | untested | anchors, decisions, replay |
+| R0 local workflow | b8acbb6 | passed | make check race and npm test on arm64 macOS, 40 anchors, 20 negative checks, browser and CLI file equality |
 | R1 simulated discovery | — | untested | coverage, PDFs, credentials, costs |
 | Live access | — | blocked | terms and independent acceptance |
 | R2a refresh and graph | — | untested | bilingual longitudinal fixtures |
