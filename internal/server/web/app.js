@@ -30,6 +30,16 @@ const field = (name, type='input') => {
   return {label, input, get value(){return input.value}}
 }
 let csrf='', run, question, hits=[], events=[], selected, language='en'
+let navigation=0, inspection=0
+function resetReading(){
+  ++navigation
+  ++inspection
+  closeQueue()
+  hits=[];events=[];selected=run=undefined
+  for(const id of ['list','reader','lanes','coverage'])$(id).replaceChildren()
+  for(const b of $('tools').querySelectorAll('button'))b.disabled=true
+  return navigation
+}
 async function request(path,body,method,signal) {
   const headers={'X-CSRF':csrf}
   if (body!==undefined) {
@@ -71,12 +81,12 @@ $('login').onsubmit=act(async()=>{
 $('logout').onclick=act(async()=>{await request('session',{},'DELETE');location.reload()})
 $('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
 $('new').onclick=()=>{
-  closeQueue()
+  resetReading()
+  $('message').textContent=''
   $('search').reset();$('heading').textContent='What are you investigating?'
   $('mode').textContent='New local question'
   $('tools').hidden=true
-  for(const id of ['list','reader','lanes','coverage']) $(id).replaceChildren()
-  question=run=undefined
+  question=undefined
   $('query').focus()
 }
 $('library').onclick=act(async()=>{
@@ -96,6 +106,9 @@ $('search').onsubmit=act(async()=>{
   await openQuestion(await request('searches/'+saved.question),result.run)
 })
 async function openQuestion(q,id){
+  const ticket=resetReading()
+  $('tools').hidden=true
+  $('message').textContent='Opening question…'
   question=q
   for(const f of ['original','turkish','query','language','from','to']) $(f).value=q[f]||''
   $('method').value=q.mode
@@ -104,6 +117,8 @@ async function openQuestion(q,id){
   for(const k of ['include','exclude']) $(k).value=q.protocol?.[k]||''
   $('heading').textContent=language==='tr'&&q.turkish?q.turkish:q.original
   const runs=await request('searches/'+q.id+'/runs')
+  if(ticket!==navigation)return
+  $('message').textContent=''
   $('runs').replaceChildren()
   runs.forEach((r,i)=>$('runs').add(new Option(r.length<10?r:'Run '+(runs.length-i)+' · '+r.slice(-6),r)))
   if(runs.length) await openRun(id||runs[0])
@@ -115,15 +130,32 @@ $('refresh').onclick=act(async()=>{
   await changes()
 })
 async function openRun(id){
-  closeQueue()
+  const ticket=resetReading()
   $('message').textContent='Reading snapshot…'
   $('runs').value=id
   $('tools').hidden=false
-  run=await request('runs/'+id+'?limit=100')
-  hits=run.hits||[]
-  let cursor=run.next_cursor
-  while(cursor){const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor));hits.push(...page.hits);cursor=page.next_cursor}
-  events=await request('runs/'+id+'/reviews')
+  let snapshot,items,reviews
+  try{
+    snapshot=await request('runs/'+id+'?limit=100')
+    if(ticket!==navigation)return
+    items=snapshot.hits||[]
+    let cursor=snapshot.next_cursor
+    while(cursor){
+      const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor))
+      if(ticket!==navigation)return
+      items.push(...page.hits)
+      cursor=page.next_cursor
+    }
+    reviews=await request('runs/'+id+'/reviews')
+  }catch(e){
+    if(ticket!==navigation)return
+    $('mode').textContent='Snapshot unavailable'
+    $('list').replaceChildren(button('Retry snapshot',()=>openRun(id)))
+    throw e
+  }
+  if(ticket!==navigation)return
+  run=snapshot;hits=items;events=reviews
+  for(const b of $('tools').querySelectorAll('button'))b.disabled=false
   $('mode').textContent=(run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base && $('runs').options.length<2
@@ -177,12 +209,21 @@ function markSelection(){
   for(const b of $('list').children) if(b.dataset.edition)b.setAttribute('aria-pressed',String(b.dataset.edition===selected))
 }
 async function inspect(h,jump){
+  const ticket=++inspection
   selected=h.edition
   markSelection()
   if(!$('queue').hidden)renderQueue()
   const out=$('reader')
-  const {edition:m,warning}=await request('editions/'+h.edition)
-  if(selected!==h.edition)return
+  out.replaceChildren(el('p','Opening edition…'))
+  let result
+  try{result=await request('editions/'+h.edition)}
+  catch(e){
+    if(ticket!==inspection)return
+    out.replaceChildren(el('p','Edition unavailable. Check access and current rights.'),button('Retry edition',()=>inspect(h,jump)))
+    throw e
+  }
+  if(ticket!==inspection)return
+  const {edition:m,warning}=result
   const related=events.filter(v=>v.edition===m.id)
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
@@ -195,7 +236,7 @@ async function inspect(h,jump){
     const path='editions/'+m.id+'/passages?'
     const read=async params=>{
       const p=await request(path+params)
-      if(selected!==m.id)return
+      if(ticket!==inspection)return
       const quote=el('blockquote')
       quote.append(el('mark','[ '+p.quote+' ]'))
       const verified=related.find(v=>v.kind==='evidence'&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
@@ -274,7 +315,7 @@ async function inspect(h,jump){
   out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),
     row(button('Record notice',()=>notice(m)),button('Review withdrawal',()=>withdraw(m)))))
   out.append(detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')),el('code',JSON.stringify(h.votes||{}))))
-  if(jump&&innerWidth<760)out.focus()
+  if(ticket===inspection&&jump&&innerWidth<760)out.focus()
 }
 function decision(h) {
   const stage=field('Stage',['title','full text']),choice=field('Decision',['uncertain','include','exclude','awaiting text'])
@@ -287,7 +328,10 @@ function decision(h) {
 }
 async function edited(h) {
   $('modal').close()
-  events=await request('runs/'+run.id+'/reviews')
+  const ticket=navigation
+  const reviews=await request('runs/'+run.id+'/reviews')
+  if(ticket!==navigation)return
+  events=reviews
   await inspect(h,false)
 }
 function claim(h,related){

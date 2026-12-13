@@ -40,6 +40,7 @@ details{margin:16px 0;font-size:14px}
 #coverage{margin:10px 0;font-size:14px}
 #coverage summary,.warning,#message,#error{color:var(--warn);font-weight:600}
 #lanes{margin-bottom:8px}#lanes button{padding:6px 10px}
+#lanes button[aria-pressed=true]{box-shadow:inset 0 -2px var(--action);border-radius:5px;color:var(--action);background:var(--wash)}
 #message:not(:empty){padding:8px 0}
 blockquote{font-size:clamp(23px,2vw,33px);line-height:1.42;margin:15px 0;letter-spacing:-.012em}
 mark{color:var(--ink);background:var(--amber);box-shadow:inset 0 -2px var(--action)}

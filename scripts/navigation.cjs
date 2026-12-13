@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+const assert=require('node:assert/strict')
+module.exports=async function navigation(page,origin,click){
+  const path=origin+'/v1/runs/s0?limit=100'
+  const mark=page.locator('#reader mark')
+  const original=()=>mark.filter({hasText:'3 C in plot A'}).waitFor()
+  const revised=()=>mark.filter({hasText:'2 C in plot A'}).waitFor()
+  const fault=route=>route.fulfill({status:503,json:{error:{code:'test_unavailable'}}})
+  await page.route(path,fault,{times:1})
+  await page.selectOption('#runs','s0')
+  await page.getByText('Snapshot unavailable',{exact:true}).waitFor()
+  await page.getByText(/test_unavailable \(503\)/).waitFor()
+  assert.equal(await mark.count(),0)
+  assert.ok(await page.locator('#export').isDisabled())
+  await click('Retry snapshot')
+  await original()
+  await page.selectOption('#runs','s1')
+  await revised()
+  let unblock,arrived
+  const blocked=new Promise(resolve=>{unblock=resolve})
+  const received=new Promise(resolve=>{arrived=resolve})
+  // A pending read must never update a newer reader, even when its HTTP status is 200.
+  await page.route(path,async route=>{
+    const response=await route.fetch({maxRedirects:0})
+    arrived()
+    await blocked
+    await route.fulfill({response})
+  },{times:1})
+  await page.selectOption('#runs','s0')
+  await received
+  await page.getByText('Reading snapshot…',{exact:true}).waitFor()
+  assert.equal(await mark.count(),0)
+  assert.ok(await page.locator('#review').isDisabled())
+  await page.selectOption('#runs','s1')
+  await revised()
+  const delayed=page.waitForResponse(path)
+  unblock()
+  await (await delayed).finished()
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  assert.equal(await page.inputValue('#runs'),'s1')
+  assert.match(await mark.innerText(),/2 C in plot A/)
+  assert.match(await page.innerText('#coverage'),/Partial/)
+  await page.route(origin+'/v1/editions/eb',fault,{times:1})
+  await page.locator('#list [data-edition="eb"]').click()
+  await page.getByText('Edition unavailable. Check access and current rights.').waitFor()
+  assert.equal(await mark.count(),0)
+  await click('Retry edition')
+  await page.locator('#reader h2').filter({hasText:'plot B'}).waitFor()
+  await page.locator('#list [data-edition="e2"]').click()
+  await revised()
+  console.log('Delayed, unavailable and retried reads kept their own snapshot')
+}
