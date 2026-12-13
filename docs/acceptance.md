@@ -160,3 +160,17 @@ release.
 | Review history | 1405f0c | passed | One successful correction per twelve simultaneous edits in six race runs. Title and full-text choices remain separate. Stale browser edits retain their draft. A new quotation requires an explicit claim revision |
 | Actual upstream access | 1405f0c | untested | All new connector work exercised controlled local responses only |
 | Publication and deployment | 1405f0c | blocked | Independent rights, science, security, operating costs, protection settings and release authorization remain open |
+
+## Follow-up checks
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Restricted clients | 61b9703 | passed | [600-second retest](measurements.md#restricted-sessions-and-packaged-replay) with five readers and one writer after projection changes |
+| Public CI | 8ae023c | failed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49139368833) image inspection failed twice. Native jobs passed. The required check stopped both attempts. The [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49139373137) passed four jobs on the same head |
+| Directory metadata | 930cb72 | passed | DOAJ article namespace, identity, ISSN, inclusive date window, deletion, missing results and token expiry. One resumed page after 121 seconds and a fresh window after 301 seconds |
+| Image diagnostics | 8d6a2c5 | passed | Fourteen unsafe variants rejected. Failures reveal only a local check location and category. Cause of the earlier failure remains undetermined |
+| Passage comparison | 9bff115 | passed | Two read-verified editions. Byte 49 changed from 3 to 2. Missing or altered input withheld both passages. At 320 px the reader opened each exact span and revision 15 was unchanged |
+| Candidate verification | 9bff115 | passed | 16 macOS checks and four jobs each on [branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49141142270) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49141150956). Both images verified four layers and 25 runtime files |
+| Source comparison | b712f7d | passed | [69 operations](../api/openapi.json), redaction, projection, bearer denial, DOI, literal, disabled route, expiration and exhausted day. Race checks on the library, adapters and API |
+| Source order | 8fc105b | passed | [Offline exercise](search.md#compare-sources-without-contacting-them) saved the next revision with no debit. Reopened at 320 px, recovered a comparison outage and verified the original question |
+| Live and independent checks | 8fc105b | blocked | Provider acceptance, science, rights, security, reference environment, signing and operational decisions remain separate |

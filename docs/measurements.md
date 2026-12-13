@@ -246,3 +246,20 @@ work=$(mktemp -d)
 go test -tags sqlite_fts5,sqlite_omit_load_extension -c -o "$work/citations" ./internal/library
 /usr/bin/time -l "$work/citations" -test.v -test.run '^TestSixtyBriefs$'
 ```
+
+## Restricted sessions and packaged replay
+
+On macOS arm64 at `61b9703` five reader clients and one writer ran for 600.11 seconds on loopback. The compiled test, including setup, used 600.51 s wall time, 4.41 CPU seconds and 25,083,904 bytes maximum RSS. Times include the clients.
+
+| HTTP operation | Count | Median ms | p95 ms | Maximum ms |
+|---|---:|---:|---:|---:|
+| Read snapshot | 3,000 | 2.31 | 7.01 | 40.08 |
+| Write blinded decision | 300 | 6.95 | 17.57 | 40.88 |
+
+```sh
+work=$(mktemp -d)
+go test -tags sqlite_fts5,sqlite_omit_load_extension -c -o "$work/lab" ./internal/server
+LITE_LAB=1 /usr/bin/time -l "$work/lab" -test.v -test.run '^TestTenMinuteHTTP$' -test.timeout 12m
+```
+
+The [Linux amd64 package check at 9bff115](https://github.com/sezeryavuz/lite-scholar/actions/runs/49141142270) exercised a disposable memory-backed mount without external networking. Ordinary web activity consumed 0.11708 CPU seconds in 1.0381 s, with 20,025,344 bytes idle RSS and 26,238,976 bytes kernel cgroup peak. The busy web interval took 0.46637 CPU seconds in 1.3131 s. Idle RSS was 19,369,984 bytes. The cgroup reached 58,576,896 bytes including a helper peaking separately at 14,184,448 RSS bytes. The saved allocation reached 8,708,096 bytes. The separate synthetic intake used 0.76548 CPU seconds and reached the full metadata and file attempt budgets. The two busy replacements recovered the digest in 21.78 and 18.16 ms. These short checks cannot measure a hosted month.
