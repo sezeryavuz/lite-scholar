@@ -81,7 +81,7 @@ func TestGitHubRateWindows(t *testing.T) {
 		g.Run = library.ID("later")
 		g.Start = c.t
 		g.Expiry = c.t.Add(time.Minute)
-		for _, op := range []string{"repositories", "issues", "releases"} {
+		for _, op := range []string{"repositories", "issues", "since", "releases", "tag"} {
 			other := fixtureTemplate(t, "github", op)
 			if result := b.Call(t.Context(), grant(other, g), other); result.Coverage.Attempts != 0 || n != 1 {
 				t.Fatal("cross-operation bypass")

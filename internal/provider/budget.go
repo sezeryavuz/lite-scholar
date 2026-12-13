@@ -52,7 +52,7 @@ func limitsFor(p Profile, op string) OperationLimits {
 			v.Decoded = v.Wire
 		}
 	case "github":
-		if op == "releases" {
+		if op == "releases" || op == "tag" || op == "since" {
 			v.Cadence = 120000
 		}
 	default:

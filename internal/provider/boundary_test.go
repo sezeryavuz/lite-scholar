@@ -16,7 +16,7 @@ func emptyCollection(tm Template) string {
 	switch tm.Query.Op {
 	case "feed":
 		return "<rss><channel/></rss>"
-	case "recent", "releases":
+	case "recent", "releases", "since":
 		return "[]"
 	case "pages":
 		return `<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><error code="noRecordsMatch"/></OAI-PMH>`

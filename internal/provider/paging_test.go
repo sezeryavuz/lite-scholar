@@ -43,7 +43,8 @@ func pageCase(t *testing.T, q Query) []byte {
 			rows = append(rows, strconv.Itoa(id))
 			continue
 		case "github":
-			row["private"] = false
+			name := fmt.Sprintf("demo%d", id)
+			row = obj{"id": id, "name": name, "owner": obj{"login": "example"}, "full_name": "example/" + name, "visibility": "public", "private": false, "archived": false, "disabled": false, "topics": []string{"shade"}, "html_url": "https://github.com/example/" + name, "created_at": "2026-10-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z"}
 		case "stack":
 			row["question_id"] = id
 		case "openaire":

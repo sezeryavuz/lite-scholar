@@ -187,13 +187,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				body = "[]"
 			}
 		case "api.github.com":
-			body = `{"incomplete_results":false,"total_count":1,"items":[{"id":31,"private":false,"title":"Shade data logger","created_at":"2026-12-05T14:10:00Z","html_url":"https://example.org/logger"}]}`
-			if path == "/search/issues" {
-				body = `{"incomplete_results":false,"total_count":1,"items":[{"id":33,"repository_url":"https://api.github.com/repos/example/demo","title":"Canopy logging interval","created_at":"2026-12-05T14:10:00Z","html_url":"https://example.org/logger/issues/33"}]}`
-			}
-			if strings.HasSuffix(path, "releases") {
-				body = `[{"id":32,"name":"Logger release","tag_name":"v1","draft":false,"published_at":"2026-12-05T14:11:00Z","html_url":"https://example.org/logger/v1"}]`
-			}
+			body, code = projectFixture(r, f.Refresh)
 		case "api.stackexchange.com":
 			body = `{"items":[{"question_id":103,"title":"Shielding a sensor from noon sun","link":"https://example.org/q/103","creation_date":1796893200,"last_activity_date":1796894100}],"quota_remaining":250,"has_more":false}`
 		case "www.openml.org":

@@ -62,7 +62,18 @@ func fixtureTemplate(t *testing.T, provider, op string) Template {
 	case "arxiv":
 		q.ID = "2601.00001v2"
 	case "github":
-		q.ID = "example/demo"
+		q.ID = demoProject
+		switch op {
+		case "repositories":
+			q.ID = ""
+		case "since":
+			q.Terms = ""
+			q.From, q.To = "2026-12-01", "2026-12-10"
+		case "releases":
+			q.Terms = ""
+		case "tag":
+			q.Terms, q.Tag = "", demoTag
+		}
 	}
 	if op == "feed" {
 		q.Terms = ""

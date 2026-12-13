@@ -203,6 +203,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			c.Status = "denied"
 			return
 		}
+		if t.Query.Provider == "github" {
+			publicProjectHeaders(req)
+		}
 		conditional := cached.valid(b.Now()) && req.Header.Get("Authorization") == "" && req.Header.Get("Agent") == ""
 		if conditional {
 			req.Header.Set("If-None-Match", cached.validator)
@@ -320,7 +323,8 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 					x.Status = p.Status
 					c.Reason = p.Warning
 					c.Next = p.Next
-					c.Observed = len(p.Items)
+					c.Observed = len(p.Items) + p.Omitted
+					c.Skipped = p.Omitted
 					if t.Query.Provider == "pubmed" && t.Query.Op == "search" {
 						c.Translated = p.Translation
 						for _, row := range p.Items {

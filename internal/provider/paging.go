@@ -175,7 +175,10 @@ func pageDetails(p *Page, q Query, m obj, size int) error {
 			p.Next = next
 		}
 	case "github":
-		if q.Op == "releases" {
+		if q.Op == "tag" {
+			return nil
+		}
+		if q.Op == "releases" || q.Op == "since" {
 			if full {
 				p.Next = next
 			}

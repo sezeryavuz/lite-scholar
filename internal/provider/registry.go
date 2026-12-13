@@ -22,9 +22,9 @@ func mapper(id string) string {
 	switch id {
 	case "arxiv", "datacite":
 		return id + "/4"
-	case "openaire", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "github", "openaire", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "openalex", "pmc", "pmc_id", "opencitations", "github", "stack":
+	case "openalex", "pmc", "pmc_id", "opencitations", "stack":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -108,7 +108,6 @@ func (t Template) URL() string {
 var number = regexp.MustCompile(`^[1-9][0-9]{0,15}$`)
 var pmcID = regexp.MustCompile(`^PMC[1-9][0-9]{0,11}\.[1-9][0-9]{0,8}$`)
 var work = regexp.MustCompile(`^W[1-9][0-9]{0,15}$`)
-var repo = regexp.MustCompile(`^[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+$`)
 
 func supportsClock(q Query) bool {
 	switch q.Provider {
@@ -333,24 +332,9 @@ func Translate(q Query) (Template, error) {
 		}
 		t.Path += dir + "/doi:" + library.DOI(id)
 	case "github":
-		if q.Op == "releases" {
-			if !repo.MatchString(id) {
-				return t, library.Invalid
-			}
-			t.Path = "/repos/" + id + "/releases"
-		} else {
-			t.Path += q.Op
-			if q.Op == "issues" {
-				if !repo.MatchString(id) {
-					return t, library.Invalid
-				}
-				put("q", q.Terms+" repo:"+id+" is:issue is:public")
-			} else {
-				put("q", "topic:"+q.Terms+" is:public")
-			}
+		if e := projectRequest(&t); e != nil {
+			return t, e
 		}
-		put("page", page)
-		put("per_page", "50")
 	case "stack":
 		put("site", "stackoverflow")
 		put("q", q.Terms)

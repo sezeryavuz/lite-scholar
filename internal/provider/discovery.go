@@ -318,6 +318,9 @@ func (x *simulationState) keep(t Template, reply Response) error {
 			item.Type = "article"
 		}
 		meta := library.Edition{Source: id, Native: item.ID, Title: item.Title, Date: item.Date, Basis: profile.Clock, Kind: item.Type, Language: item.Language, Link: item.Link, DOI: item.DOI, Version: item.Version, Rights: library.ExampleRights(), Note: "Authored response · " + item.Status}
+		if item.Project != nil {
+			keepProject(&meta, item)
+		}
 		if item.Product != nil {
 			keepProduct(&meta, item)
 		}
@@ -519,6 +522,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		o.Rank = 0
 		o.Reason = q.Op + " lookup"
 	}
+	if item.Project != nil {
+		projectFields(&o, q, item, i)
+	}
 	if item.Dataset != nil {
 		mlObservation(&o, q, item)
 	}
@@ -557,6 +563,9 @@ func observation(t Template, m library.Edition, item Record, i int, now time.Tim
 		}
 		if item.Deposit != nil {
 			depositAssertion(&a, k, q, item)
+		}
+		if item.Project != nil {
+			projectAssertion(&a, k, q, item)
 		}
 		if item.Product != nil {
 			productAssertion(&a, k, item)

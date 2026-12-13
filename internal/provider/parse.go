@@ -14,6 +14,7 @@ import (
 )
 
 type Record struct {
+	Project                                                                                         *ProjectChange   `json:"project,omitempty"`
 	Product                                                                                         *ResearchProduct `json:"product,omitempty"`
 	Dataset                                                                                         *Dataset         `json:"dataset,omitempty"`
 	Deposit                                                                                         *Deposit         `json:"deposit,omitempty"`
@@ -29,6 +30,7 @@ type Record struct {
 	Manuscript                                                                                      bool
 }
 type Page struct {
+	Omitted         int             `json:"omitted,omitempty"`
 	Locations       *LocationReview `json:"-"`
 	Translation     string          `json:"translation,omitempty"`
 	Expires         string          `json:"Expires,omitempty"`
@@ -253,8 +255,11 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		items = raw
 	case "github", "stack":
 		items = m["items"]
-		if q.Op == "releases" {
+		if q.Op == "releases" || q.Op == "since" {
 			items = raw
+		}
+		if q.Op == "tag" {
+			items = []any{raw}
 		}
 
 	case "openml":
@@ -395,19 +400,19 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Related = []string{str(a["cited"])}
 			r.Date = str(a["creation"])
 		case "github":
-			if !number.MatchString(r.ID) || a["private"] != nil && a["private"] != false || a["pull_request"] != nil || a["draft"] == true || q.Op == "repositories" && a["private"] != false || q.Op == "issues" && a["repository_url"] != "https://api.github.com/repos/"+q.ID || q.Op == "releases" && (a["draft"] != false || str(a["tag_name"]) == "") {
-				return p, library.Denied
+			if q.Op == "since" {
+				keep, e := projectDateFilter(q, a)
+				if e != nil {
+					return Page{}, e
+				}
+				if !keep {
+					p.Omitted++
+					continue
+				}
 			}
-			r.Type = q.Op
-			if r.Title == "" {
-				r.Title = str(a["name"])
-			}
-			r.Link = str(a["html_url"])
-			r.Date = str(a["created_at"])
-			r.Updated = str(a["updated_at"])
-			if q.Op == "releases" {
-				r.Date = str(a["published_at"])
-				r.Version = str(a["tag_name"])
+			var e error
+			if r, e = projectRecord(q, a); e != nil {
+				return Page{}, e
 			}
 		case "stack":
 			r.ID = str(a["question_id"])

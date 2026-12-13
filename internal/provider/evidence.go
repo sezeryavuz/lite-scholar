@@ -112,7 +112,7 @@ func review(p Profile) ReviewNotes {
 			"https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api",
 			"https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
 			"https://docs.github.com/en/rest/about-the-rest-api/api-versions", "https://docs.github.com/en/rest/issues/issues",
-			"https://docs.github.com/en/rest/releases/releases", "https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api",
+			"https://docs.github.com/en/rest/releases/releases", "https://docs.github.com/en/rest/git/refs", "https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api",
 			"https://docs.github.com/en/graphql/guides/using-the-graphql-api-for-discussions")
 	case "stack":
 		source("technical discussion", "selected site, English bias", "Stack Overflow advanced query",
