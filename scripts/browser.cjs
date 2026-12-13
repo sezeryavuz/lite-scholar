@@ -49,6 +49,12 @@ async function main(){
     await page.waitForSelector('#reader mark')
     assert.equal(await page.textContent('mark'),'[ Shade reduced noon canopy temperature by 2 C in plot A. ]')
     assert.match(await page.innerText('#coverage'),/Partial/)
+    if(process.argv.includes('--compare')){
+      await require('./compare.cjs')(page,click,shot)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(briefs){
       await require('./brief.cjs')(page,click,shot)
       assert.equal(external,0)

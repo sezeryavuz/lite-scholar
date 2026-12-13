@@ -84,6 +84,10 @@ Choose **Refresh locally**, close the comparison and select the field table. In 
 
 *3 · Compare coverage.* Open `s1` and choose **Changes** against `s0`. The December 9 journal article is a new publication in the same study. The 2025 plot B article was first seen later. The OpenAlex interval is missing, so absence from these results cannot rule out other work. The [discussion view](docs/assets/discussion.png) keeps a measurement concern with its parent story. A thread adds no independent trial.
 
+![Two versions of the Results passage with the original 3 C and revised 2 C highlighted. The first is superseded. Both show the source locator and changed byte interval.](docs/assets/comparison.png)
+
+*4 · Check what changed.* In **Changes**, select **Compare passages → Compare selected passages**. The digit in `[49, 50)` changed from 3 to 2. **Inspect baseline** opens the earlier words in `s0`. **Inspect current** opens the revision in `s1`. Each quotation stays with its original edition. [Check a different range](docs/science.md#compare-two-passages) before interpreting an update.
+
 ### Try a connected search with local fixtures
 
 1. Choose **Simulate discovery**. Review the public example terms and select sources. Adjust priority under **Source order and purpose**. For a document, confirm **one** synthetic Cloud PDF or JATS copy. Private questions stay local.

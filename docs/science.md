@@ -27,6 +27,29 @@ scripts/smoke.sh
 
 Stop on a wrong edition, missing context, altered hash, stale status used affirmatively, uncertain permission or an automatic OCR confirmation. Give the reviewer a synthetic case ID, release candidate, expected and observed range, hash comparison, rights decision and missing checks. Do not include licensed text in a public report.
 
+## Compare two passages
+
+In **Changes**, choose the baseline snapshot and **Compare passages**.
+Only editions with recorded text are selectable. Load additional baseline
+pages explicitly. A shared work key can suggest a pair. Check the titles,
+versions, status and study scope before relying on that suggestion.
+
+1. Select the section heading on each side or set separate half-open UTF-8
+   ranges of at most 2,048 bytes. Check the edition, byte count and SHA-256
+   of each returned quotation. Open both hash panels for the exact values.
+2. The browser compares words and signed measurements literally. It marks
+   changes and reports the byte offsets in each edition. It preserves Unicode
+   and whitespace. Above 262,144 alignment cells, only the equal prefix and
+   suffix are aligned and the intervening block is marked for review.
+3. Open each reader and compare the surrounding paragraphs. For a PDF,
+   visually verify the physical page and region. A highlighted change
+   cannot determine whether an effect is comparable. Save a fresh,
+   separately inspected quotation for any new edition.
+
+Run `node scripts/browser.cjs --compare` after the browser test setup.
+It checks the sample digit and hashes, exact jumps, altered response,
+missing heading, Unicode, decimal sign and 320 px inspection.
+
 ## Review a cited summary
 
 Start `bin/lite-scholar serve --briefs --example --data "$(mktemp -d)"` on loopback. Only the signed-in owner can open **Findings → Review cited summary**. In a new study, enter the scope when comparing words in context, then attach that evidence to your paraphrase or interpretation. The view lists the original statements with their exact quotations. It makes no new inference, accepts no prompt and uses no model. Nothing runs in the background.

@@ -127,7 +127,7 @@ $('library').onclick=act(async()=>{
   for(const q of qs) $('panel').append(el('p','Revision '+q.revision+' · '+q.created),button(q.original,async()=>{$('modal').close();await openQuestion(q)}))
 })
 const strategy=createStrategyEditor()
-async function openQuestion(q,id){
+async function openQuestion(q,id,target){
   const ticket=resetReading()
   $('tools').hidden=true
   $('message').textContent='Opening question…'
@@ -139,7 +139,7 @@ async function openQuestion(q,id){
   $('message').textContent=''
   $('runs').replaceChildren()
   runs.forEach((r,i)=>$('runs').add(new Option(r.length<10?r:'Run '+(runs.length-i)+' · '+r.slice(-6),r)))
-  if(runs.length) await openRun(id||runs[0])
+  if(runs.length) await openRun(id||runs[0],target)
   else{
     $('mode').textContent='Saved question / revision '+q.revision
     $('protocol').open=true
@@ -152,7 +152,7 @@ $('refresh').onclick=act(async()=>{
   await openQuestion(question,x.run)
   await changes()
 })
-async function openRun(id){
+async function openRun(id,target){
   const ticket=resetReading()
   $('message').textContent='Reading snapshot…'
   $('runs').value=id
@@ -208,7 +208,12 @@ async function openRun(id){
   if(run.schedule)$('coverage').append(el('p','Synthetic occurrence · '+run.schedule.simulated_at+' · metadata only'))
   $('reader').replaceChildren()
   filterLane('all')
-  if(hits.length) await inspect(hits[0],false)
+  if(target){
+    const h=hits.find(item=>item.edition===target.edition&&item.sha256===target.hash)
+    if(!h)throw Error('Access or contents changed. Recheck this edition.')
+    await inspect(h,true,undefined,target)
+    if(navigation===ticket)$('reader').focus()
+  }else if(hits.length)await inspect(hits[0],false)
 }
 function filterLane(lane) {
   closeQueue()
@@ -235,7 +240,7 @@ function filterLane(lane) {
 function markSelection(){
   for(const b of $('list').children) if(b.dataset.edition)b.setAttribute('aria-pressed',String(b.dataset.edition===selected))
 }
-async function inspect(h,jump,evidenceID){
+async function inspect(h,jump,evidenceID,target){
   const ticket=++inspection
   selected=h.edition
   markSelection()
@@ -246,7 +251,7 @@ async function inspect(h,jump,evidenceID){
   try{result=await request('editions/'+h.edition)}
   catch(e){
     if(ticket!==inspection)return
-    out.replaceChildren(el('p','Edition unavailable. Check access and current rights.'),button('Retry edition',()=>inspect(h,jump,evidenceID)))
+    out.replaceChildren(el('p','Edition unavailable. Check access and current rights.'),button('Retry edition',()=>inspect(h,jump,evidenceID,target)))
     throw e
   }
   if(ticket!==inspection)return
@@ -271,6 +276,7 @@ async function inspect(h,jump,evidenceID){
     const read=async params=>{
       const p=await request(path+params)
       if(ticket!==inspection)return
+      if(target&&!span.hasChildNodes()&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
       const quote=el('blockquote')
       quote.append(el('mark','[ '+p.quote+' ]'))
       const verified=related.find(v=>v.kind==='evidence'&&(!evidenceID||v.id===evidenceID)&&v.confirmed&&v.sha256===p.sha256&&v.quote_sha256===p.quote_sha256&&String(v.locator.utf8_bytes)===String(p.locator.utf8_bytes))
@@ -346,7 +352,7 @@ async function inspect(h,jump,evidenceID){
       if(z.value)params.set('end',z.value)
       return read(params)
     })))
-    try {await read(saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:m.source==='fixture'?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
+    try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:m.source==='fixture'?'section=Results':'')} catch(e){span.append(el('p','Choose a shorter byte range. '+e.message))}
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
   if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
@@ -519,17 +525,21 @@ $('review').onclick=act(()=>{
   $('queue').focus({preventScroll:true})
   $('results').scrollIntoView({block:'start'})
 })
+let changeRequest=0
 async function changes(baseline){
+  const ticket=navigation,view=++changeRequest
   const versions=[...$('runs').options].filter(o=>o.value!==run.id)
   const base=typeof baseline==='string'?baseline:run.base||versions[0]?.value
   if(!base)return
   const diff=await request('runs/'+run.id+'/diff?base='+encodeURIComponent(base))
+  if(ticket!==navigation||view!==changeRequest)return
   const selection=field('Compare with',[])
   if(run.base&&!versions.some(o=>o.value===run.base))versions.push(new Option('Previous snapshot',run.base))
   for(const o of versions)selection.input.add(new Option(o.text,o.value))
   selection.input.value=base
+  selection.label.classList.add('baseline-label')
   selection.input.onchange=act(()=>changes(selection.value))
-  panel('Change inbox',el('h2',base===run.base?'Since the previous snapshot':'Compared with the selected snapshot'),selection.label)
+  panel('Change inbox',el('h2',base===run.base?'Since the previous snapshot':'Compared with the selected snapshot'),row(selection.label,button('Compare passages',()=>comparePassages(base))))
   if(base!==run.base)$('panel').append(el('p','This compares two selected snapshots directly. Check their dates and coverage before interpreting differences.'))
   if(!diff.length)$('panel').append(el('p','No observed differences in these saved results.'))
   const priority=['coverage gap','coverage recovered','retracted','concern','corrected','withdrawn','revoked','deleted','superseded','new publication','older newly found','new edition']
