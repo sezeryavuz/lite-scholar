@@ -57,6 +57,7 @@ type Hit struct {
 	Votes       map[string]int `json:"votes,omitempty"`
 }
 type Coverage struct {
+	Preserved   bool     `json:"preserved,omitempty"`
 	Shared      bool     `json:"shared_receipt,omitempty"`
 	Route       string   `json:"route,omitempty"`
 	Clock       string   `json:"clock,omitempty"`
@@ -102,7 +103,18 @@ type ThreadState struct {
 	From    string          `json:"from,omitempty"`
 	To      string          `json:"to,omitempty"`
 }
+
+// ManualWindow records the maximum approved depth for the large search
+// fixture and whether a separate historical interval was included.
+type ManualWindow struct {
+	Depth    int    `json:"depth,omitempty"`
+	Extended bool   `json:"extended,omitempty"`
+	Older    bool   `json:"older,omitempty"`
+	Action   string `json:"action,omitempty"`
+}
+
 type Run struct {
+	Manual       *ManualWindow `json:"manual_window,omitempty"`
 	Graph        *Graph        `json:"graph,omitempty"`
 	Windows      []Progress    `json:"windows,omitempty"`
 	Tick         *Tick         `json:"schedule,omitempty"`

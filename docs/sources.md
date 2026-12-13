@@ -148,12 +148,37 @@ uses a synthetic clock to check both refusals.
 
 ## Checking a continuation
 
-A second page needs an explicit disclosure preview. The simulated study offers
-at most two pages. The adapter rejects a fifth page independently. Every page
+The initial review can approve one or two pages. The adapter rejects a fifth
+page independently. Every page
 competes for time, attempts and bytes. Read its exact request, time, count,
 warning, next token and expiry alongside the original observation. Never copy a
 continuation URL into a new request. The local adapter constructs the next
 request from the approved template and a validated index or opaque token.
+
+To exercise the depth limit, open **Simulate discovery**, keep only Crossref,
+and under **Simulation options** select **Try 201 Crossref deposits and a
+four-page limit**. Leave the second-page choice off. Review and run the
+simulation. The first 50 observations leave a coverage gap.
+
+- Choose **Continue this window**. Inspect the exact next cursor or a restart
+  from page one after expiry. Each confirmation allows one more page of the
+  same translated query. Repeat through 100, 150 and 200 observations. The
+  final record remains outside the four-page boundary. Reopening an
+  incomplete window does not move its checkpoint.
+- Choose **Include older records** to add the 2023 publication sample. It
+  applies only to selected Crossref and OpenAlex searches. The extra record
+  does not close the missing page in the original interval. The observation
+  count can now equal 201 without covering all 201 original deposits.
+- Use the snapshot picker to compare earlier counts. A retained page keeps
+  its observation IDs and original check time. The attempt and byte counters
+  refer to the new work. Each step shares current limits and the manual
+  metadata deadline. An unresolved failure must be handled before widening.
+  No file transfer, cache lookup or schedule runs as part of this action.
+
+The [browser regression](../scripts/windows.cjs) checks five linked snapshots
+and five debits. The [clock tests](../internal/provider/manual_test.go) also
+exercise expired tokens, duplicate work, two languages, coalesced study
+families, retained files, changed authority and an uncovered fifth page.
 
 | Source | Check on the authored responses |
 |---|---|

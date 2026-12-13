@@ -66,6 +66,39 @@ target. Its verification is suspended in the current findings. Reinspect the
 new quotation and explicitly revise the claim to use it. Historical readings
 of `/findings?revision=…` keep the earlier citation, subject to current access.
 
+## Expand the simulated search
+
+Use `POST /v1/simulations` with a fresh idempotency key at each step.
+Start with `{"scenario":{"sources":["crossref"],"extended":true}}`.
+After checking the preview, repeat the body with `confirm` set to the
+returned digest. Use the resulting run ID in a new request.
+
+```json
+{
+  "scenario": {
+    "base": "RUN_ID",
+    "sources": ["crossref"],
+    "extended": true,
+    "resume": true,
+    "window_action": "continue"
+  }
+}
+```
+
+The preview gives `preserved_pages`, the maximum approved depth
+`page_limit`, the first remaining request per route and its forecast.
+A fresh confirmation creates a linked snapshot. Inspect
+`manual_window`, `sources[].preserved` and `coverage_complete`. An expired
+cursor requires a new preview when its restart changes the request.
+The same interface accepts `"window_action":"older"` once to add a separate
+2023 sample for previously selected Crossref or OpenAlex queries.
+
+Retain source order, original `two_pages`, `bilingual` and `extended` choices.
+Omit download, cache, outage and page interruption fields for expansion.
+For recovery of a failed operation omit `window_action` and review the
+remaining work separately. Expanded windows cannot authorize a schedule.
+See the [five-snapshot example](sources.md#checking-a-continuation).
+
 ## Compare source mappings
 
 An owner browser can request `GET /v1/owner/route-options/{question}` with no

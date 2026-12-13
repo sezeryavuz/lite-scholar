@@ -16,6 +16,10 @@ import (
 // Scenario uses only authored public terms. No caller-supplied question,
 // URL or attachment can enter the fixture transport.
 type Scenario struct {
+	Extended     bool   `json:"extended,omitempty"`
+	Action       string `json:"window_action,omitempty"`
+	depth        int
+	older        bool
 	Cache        bool `json:"cache,omitempty"`
 	kept         map[string]library.Coverage
 	retryNotices bool
@@ -42,6 +46,9 @@ type Scenario struct {
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
+	if sc.Extended && (!slices.Contains(sc.Sources, "crossref") || sc.Scheduled) || sc.Action != "" && (!sc.Resume || sc.Scheduled || sc.depth == 0 || sc.Action != "continue" && sc.Action != "older") {
+		return nil, library.Invalid
+	}
 	if sc.Cache && (sc.Scheduled || !slices.Contains(sc.Sources, "openalex") && !slices.Contains(sc.Sources, "crossref")) {
 		return nil, library.Invalid
 	}
@@ -139,6 +146,20 @@ func (sc Scenario) Preview() ([]Template, error) {
 	}
 	if len(out) == 0 {
 		return nil, library.Invalid
+	}
+	if sc.older {
+		for _, t := range slices.Clone(out) {
+			q := t.Query
+			if q.Op != "search" || q.Provider != "openalex" && q.Provider != "crossref" {
+				continue
+			}
+			q.From, q.To, q.Clock = "2023-01-01", "2023-12-31", "older"
+			older, e := Translate(q)
+			if e != nil {
+				return nil, e
+			}
+			out = append(out, older)
+		}
 	}
 	return sc.rolling(out)
 }
@@ -273,6 +294,8 @@ func (x *simulationState) keep(t Template, reply Response) error {
 		case "10.0000/plot-a", "W100", "PMC100":
 			meta.Work = "sim-A"
 			meta.Study = "trial-A"
+		case "10.0000/orchard", "W105":
+			meta.Work = "sim-orchard"
 		case "10.0000/plot-b":
 			meta.Work = "sim-B"
 			meta.Note = "Contrary title · text unavailable"
@@ -443,7 +466,7 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		fail[p.Host] = 429
 	}
 	gap, _ := Lookup(sc.PageGap)
-	fixture := Fixture{Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.retryNotices), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
+	fixture := Fixture{Extended: sc.Extended, Failures: fail, Refresh: sc.Base != "" && (!sc.Resume || sc.retryNotices), TwoPages: sc.TwoPages, Gap: gap.Host, ChangedPDF: sc.ChangedPDF}
 	b := Broker{Ledger: l, Now: now, Wait: sleep, Transport: fixture, Authorize: func(g Grant, t Template, r *http.Request) bool {
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
@@ -464,6 +487,9 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 			return x.run, library.Invalid
 		}
 		x.restore(prev, sc.kept)
+	}
+	if sc.Extended || sc.older {
+		x.run.Manual = &library.ManualWindow{Depth: sc.Depth(), Extended: sc.Extended, Older: sc.older, Action: sc.Action}
 	}
 	x.passes(ctx, sc, &b, g, templates)
 	for _, reason := range sc.excluded {

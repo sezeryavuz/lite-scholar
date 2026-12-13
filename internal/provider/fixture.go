@@ -11,6 +11,7 @@ import (
 )
 
 type Fixture struct {
+	Extended   bool
 	Failures   map[string]int
 	Refresh    bool
 	ChangedPDF bool
@@ -24,7 +25,7 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 	h := http.Header{}
 	path := r.URL.Path
 	host := r.URL.Hostname()
-	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued" || r.URL.Query().Get("resumptionToken") == "catalogue+2/") {
+	if f.Gap != "" && f.Gap == host && (r.URL.Query().Get("page") == "1" || r.URL.Query().Get("cursor") == "continued" || r.URL.Query().Get("cursor") == "result-2" || r.URL.Query().Get("resumptionToken") == "catalogue+2/") {
 		code = 429
 		h.Set("Retry-After", "120")
 	} else if bad := f.Failures[host]; bad > 0 {
@@ -44,6 +45,8 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 				} else {
 					body = `{"meta":{"count":0},"results":[]}`
 				}
+			} else if filter == "from_publication_date:2023-01-01,to_publication_date:2023-12-31" {
+				body = `{"meta":{"count":1},"results":[{"id":"W105","display_name":"Earlier canopy observations in a shaded orchard","publication_date":"2023-06-03","language":"en","doi":"10.0000/orchard"}]}`
 			} else if path == "/works/W101" {
 				body = `{"id":"W101","display_name":"New sensor shielding methods","publication_date":"2026-11-15","language":"en","related_works":["W100"]}`
 			} else if path == "/works/W102" {
@@ -72,6 +75,10 @@ func (f Fixture) RoundTrip(r *http.Request) (*http.Response, error) {
 					items = append(items, `{"DOI":"10.0000/late","title":["Canopy measurements in the older nursery"],"published":{"date-parts":[[2025,4,10]]}`+stamp+"}")
 				}
 				body = fmt.Sprintf(`{"status":"ok","message":{"total-results":%d,"items":[%s]}}`, len(items), strings.Join(items, ","))
+			} else if filter == "from-pub-date:2023-01-01,until-pub-date:2023-12-31" {
+				body = `{"status":"ok","message":{"total-results":1,"items":[{"DOI":"10.0000/orchard","title":["Shade and canopy temperature in an orchard"],"published":{"date-parts":[[2023,6,3]]},"language":"en"}]}}`
+			} else if path == "/works" && f.Extended {
+				body = extendedDeposits(item, r.URL.Query().Get("cursor"))
 			} else if path == "/works" {
 				body = `{"status":"ok","message":{"total-results":2,"items":[` + item + `,{"DOI":"10.0000/plot-b","title":["No noon temperature difference under shade in plot B"],"language":"en","published":{"date-parts":[[2025]]},"URL":"https://example.org/article/b"}]}}`
 				if f.TwoPages {
@@ -234,4 +241,37 @@ func directoryFixture(r *http.Request, f Fixture) string {
 		entry += fmt.Sprintf(`<resumptionToken cursor="0" completeListSize="%d">catalogue+2/</resumptionToken>`, count)
 	}
 	return directoryStart + entry + directoryEnd
+}
+
+// A fifth page really exists in this series. The application must leave
+// the 201st result uncovered even when all four permitted pages succeeded.
+func extendedDeposits(first, cursor string) string {
+	page := map[string]int{"*": 1, "result-2": 2, "result-3": 3, "result-4": 4, "result-5": 5}[cursor]
+	if page == 0 {
+		return `{"status":"error"}`
+	}
+	var entries []string
+	for n := (page-1)*50 + 1; n <= min(page*50, 201); n++ {
+		switch n {
+		case 1:
+			entries = append(entries, first)
+		case 2:
+			entries = append(entries, `{"DOI":"10.0000/plot-b","title":["No noon temperature difference under shade in plot B"],"language":"en","published":{"date-parts":[[2025]]},"URL":"https://example.org/article/b"}`)
+		case 51:
+			entries = append(entries, `{"DOI":"10.0000/plot-c","title":["Canopy shading at noon, late deposit"],"published":{"date-parts":[[2025,12,1]]}}`)
+		case 101:
+			entries = append(entries, `{"DOI":"10.0000/plot-d","title":["Gölge ve yaprak sıcaklığı ölçümleri"],"language":"tr","published":{"date-parts":[[2024,3]]}}`)
+		case 151:
+			entries = append(entries, `{"DOI":"10.0000/plot-e","title":["Shade and canopy temperature under competing water stress"],"language":"en","published":{"date-parts":[[2025,8]]}}`)
+		case 201:
+			entries = append(entries, `{"DOI":"10.0000/beyond","title":["No temperature reduction in the excluded plot"],"language":"en","published":{"date-parts":[[2025,6,24]]}}`)
+		default:
+			entries = append(entries, fmt.Sprintf(`{"DOI":"10.0000/indoor-%03d","title":["Indoor simulator control %03d"],"language":"en","published":{"date-parts":[[2025]]}}`, n, n))
+		}
+	}
+	token := ""
+	if page < 5 {
+		token = fmt.Sprintf(`,"next-cursor":"result-%d"`, page+1)
+	}
+	return fmt.Sprintf(`{"status":"ok","message":{"total-results":201%s,"items":[%s]}}`, token, strings.Join(entries, ","))
 }

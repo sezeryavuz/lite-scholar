@@ -31,7 +31,10 @@ function discoveryPreview(profiles,scenario,plan,local){
   const b=plan.budget
   const picks=scenario.sources
   const excluded=profiles.sources.filter(p=>!picks.includes(p.id))
-  const maxPages=scenario.two_pages?2:1
+  const maxPages=plan.page_limit||(scenario.two_pages?2:1)
+  const windowAction=scenario.window_action
+  const heading=windowAction==='older'?'Include earlier publications':windowAction==='continue'?'Continue the selected window':'Fixture transport only'
+  const restart=windowAction==='continue'&&plan.templates.some(t=>!t.query.page)
   const reason=p=>{
     const op=profiles.operations[p.id].operations.find(o=>o.fixture)
     return op?'not selected':p.condition
@@ -44,14 +47,17 @@ function discoveryPreview(profiles,scenario,plan,local){
     try{await runDiscovery(scenario,plan,shown)}
     finally{confirm.disabled=false}
   },true)
-  panel('Disclosure preview',el('h2','Fixture transport only'),
+  panel('Disclosure preview',el('h2',heading),
+    ...(windowAction?[el('p',windowAction==='older'?'Add the 2023 publication interval for selected Crossref and OpenAlex searches. This separate bounded sample may miss late deposits.':'Read through Crossref page '+maxPages+' in the original date interval. The four-page ceiling leaves results unobserved.'),
+      el('p','This creates a linked snapshot. Other covered pages stay in place. No file transfer or schedule is allowed.')]:[]),
+    ...(restart?[el('p','The cursor expired. Restart from page one and count every page against the shared budget.','warning')]:[]),
     el('p','Authored responses only. No payment or external requests. Check the fixed search terms, identifiers and disclosure losses below.'),
     ...(scenario.resume?[el('p',quantity(plan.preserved_pages,'saved page')+' retained without another request. Check the first unread page for each remaining route. If its cursor expires, review a new preview before restarting the interval.')]:[]),
-    el('p',b.initial_metadata+' initial metadata operations · '+b.initial_units+' requested included units · '+quantity(b.confirmed_files,'confirmed file')),
-    el('p','At most '+b.run_attempts+' metadata attempts and '+b.run_bytes+' decoded bytes within '+b.metadata_seconds+' seconds. Up to '+quantity(maxPages,'page')+' per approved query, two retries for eligible transient failures and no automatic file retry.'),
+    el('p',quantity(b.initial_metadata,'initial metadata operation')+' · '+b.initial_units+' requested included units · '+quantity(b.confirmed_files,'confirmed file')),
+    el('p','At most '+b.run_attempts+' metadata attempts and '+b.run_bytes+' decoded bytes within '+b.metadata_seconds+' seconds. Up to '+quantity(maxPages,'page')+' per approved search, subject to stricter route limits. Two retries for eligible transient failures and no automatic file retry.'),
     el('p','Today · '+b.daily_attempts+' attempts, '+b.daily_bytes+' bytes, '+b.included_units+' included units and '+quantity(b.file_slots,'file slot')+' left. Reset '+b.reset+'.'),
     ...(b.confirmed_files?[el('p','Separate file · up to '+b.file_limit+' decoded bytes in '+b.confirmation_seconds+' seconds for the selected edition.')]:[]),
-    row(confirm,button('Edit sources',()=>discoveryPicker(profiles,scenario))),shown,
+    row(confirm,windowAction?button('Back to snapshot',()=>$('modal').close()):button('Edit sources',()=>discoveryPicker(profiles,scenario))),shown,
     el('h3','Approved order for this preview'),
     el('p','Current windows share the ledger. Each estimate assumes this route runs alone. A balance check, outage, competing request or cancellation can reduce it. '+(scenario.cache?'Only complete anonymous OpenAlex and Crossref fixture pages are eligible for temporary reuse. Refresh always checks again and may return a gap.':'Metadata reuse is off for this run.')),
     detail('Excluded sources · '+excluded.length,...excluded.map(p=>el('p',p.id+' · '+reason(p)))))
@@ -144,6 +150,7 @@ async function discoveryPicker(profiles,draft){
   const outage=field('Simulate an outage',['none',...ids])
   const bilingual=toggle('Review English and Turkish variants',draft?.bilingual??(resume&&question.protocol.bilingual==='true'))
   const reuse=toggle('Allow temporary reuse of complete OpenAlex and Crossref fixture metadata',draft?.cache)
+  const extended=toggle('Try 201 Crossref deposits and a four-page limit',draft?.extended??(resume&&question.protocol.extended==='true'))
   const pages=toggle('Follow a second page of results',draft?.two_pages??(resume&&question.protocol.two_pages==='true'))
   const gap=field('Interrupt page two',['none','crossref','hn_search','doaj'])
   const cloud=toggle('Confirm one CC0 synthetic Cloud PDF · PMC100.2',draft?.cloud_copy)
@@ -170,7 +177,8 @@ async function discoveryPicker(profiles,draft){
   updateOrder()
   const preview=async retry=>{
     if(reuse.input.checked&&!order.some(id=>['crossref','openalex'].includes(id)))throw Error('Temporary reuse needs OpenAlex or Crossref. Uncheck it or select a supported source.')
-    const scenario={cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
+    if(extended.input.checked&&!order.includes('crossref'))throw Error('Select Crossref for the 201-deposit example.')
+    const scenario={extended:extended.input.checked,cache:reuse.input.checked,sources:[...order],outages:outage.value==='none'?[]:[outage.value],copy:order.includes('pmc'),cloud_copy:cloud.input.checked,changed_pdf:changed.input.checked,two_pages:pages.input.checked,page_gap:gap.value==='none'?'':gap.value,bilingual:bilingual.input.checked,base:resume?run.id:'',resume:retry}
     if(!order.length)throw Error('Select at least one source.')
     if(scenario.copy&&scenario.cloud_copy)throw Error('Choose a single permitted copy per confirmation.')
     if(scenario.cloud_copy&&!order.includes('pmc_cloud'))throw Error('Select pmc_cloud to check the location before a PDF download.')
@@ -187,6 +195,50 @@ async function discoveryPicker(profiles,draft){
     detail('Additional source fixtures',...sources.filter(([id])=>id!=='pmc'&&!baseline.includes(id)).map(([,f])=>f.label)),
     ...sources.filter(([id])=>id==='pmc').map(([,f])=>f.label),cloud.label,
     detail('Source order and purpose',priorities),
-    detail('Simulation options',bilingual.label,pages.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
+    detail('Simulation options',bilingual.label,pages.label,extended.label,gap.label,changed.label,outage.label,reuse.label,el('p','Reuse is off by default. Eligible fields stay in memory for up to one hour or a shorter policy limit. Refresh and recovery require a new check. Discard temporary pages under Settings.')),buttons)
   $('modal').scrollTop=0
+}
+
+function windowActions(snapshot,q,out){
+  const opt=snapshot.manual_window||{}
+  const targets=q.sources.filter(id=>id==='crossref'||id==='openalex')
+  if(!targets.length)return
+  const bar=row()
+  const capped=c=>c.source==='crossref'&&c.status==='partial'&&c.next&&
+    ['outside approved page range','four-page limit · results remain'].includes(c.reason)
+  const gaps=snapshot.sources.filter(c=>!['ok','empty'].includes(c.status)&&!capped(c))
+  const ticket=navigation
+  let busy=false
+  async function preview(action){
+    if(busy||ticket!==navigation)return
+    busy=true
+    const scenario={sources:q.sources,base:snapshot.id,resume:true,window_action:action,
+      bilingual:q.protocol.bilingual==='true',two_pages:q.protocol.two_pages==='true',
+      extended:q.protocol.extended==='true'}
+    try{
+      const profiles=await request('providers')
+      if(ticket!==navigation)return
+      const plan=await request('simulations',{scenario})
+      const local=await request('owner/discovery')
+      if(ticket!==navigation)return
+      if(local.digest!==plan.digest||plan.budget.confirmed_files)throw Error('Scope changed. Check the saved source policies and current allowance.')
+      discoveryPreview(profiles,scenario,plan,local)
+    }finally{busy=false}
+  }
+  if(opt.older)bar.append(el('p','Includes the 2023 publication sample.'))
+  if(opt.extended){
+    const pages=snapshot.sources.filter(c=>c.source==='crossref'&&c.clock==='publication'&&c.operation==='search')
+    const count=pages.reduce((sum,c)=>sum+(c.observed||0),0)
+    const total=pages[0]?.total
+    const note=q.protocol.bilingual==='true'?count+' observations across two variants':count+' of '+(total??'unknown')+' reported deposits observed'
+    bar.append(el('p','Crossref · '+note+(opt.depth===4?' · four-page limit reached':''),'warning'))
+  }
+  if(gaps.length){
+    bar.append(el('p','Recover missing operations in Simulate discovery before expanding the date or page range.'))
+  }else{
+    if(opt.extended&&opt.depth<4&&snapshot.sources.some(capped))
+      bar.append(button('Continue this window',()=>preview('continue')))
+    if(!opt.older)bar.append(button('Include older records',()=>preview('older')))
+  }
+  out.append(bar)
 }

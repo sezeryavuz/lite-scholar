@@ -270,6 +270,9 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	var q library.Question
 	sc := in.Scenario
 	sim := library.Question{Original: "Which field reports describe shade and noon canopy temperature?", Turkish: "Gölgeleme öğle sıcaklığını düşürüyor mu?", Query: "shade canopy temperature", Language: "en", Mode: "ranked", Sources: sc.Sources, Protocol: map[string]string{"source_policy": scope, "basis": "synthetic provider simulation", "include": "outdoor observations", "exclude": "simulation-only sources", "two_pages": strconv.FormatBool(sc.TwoPages), "bilingual": strconv.FormatBool(sc.Bilingual), "cloud_copy": strconv.FormatBool(sc.CloudCopy)}}
+	if sc.Extended {
+		sim.Protocol["extended"] = "true"
+	}
 	sim.Variants = []library.Variant{{Language: "en", Query: sim.Query}}
 	if sc.Bilingual {
 		sim.Variants = append(sim.Variants, library.Variant{Language: "tr", Query: "gölgeleme yaprak sıcaklığı"})
@@ -298,7 +301,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 		if e != nil {
 			return errResult(e)
 		}
-		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] {
+		if !slices.Equal(q.Sources, sc.Sources) || q.Protocol["source_policy"] != scope || q.Protocol["extended"] != sim.Protocol["extended"] || q.Protocol["two_pages"] != sim.Protocol["two_pages"] || q.Protocol["bilingual"] != sim.Protocol["bilingual"] || q.Protocol["cloud_copy"] != sim.Protocol["cloud_copy"] {
 			if sc.Resume {
 				return errResult(library.Conflict)
 			}
@@ -317,7 +320,7 @@ func (s *Server) simulate(r *http.Request, p *Principal, b []byte) (int, M) {
 	ctx := r.Context()
 	if sc.Cache {
 		s.constrainCache()
-		partition := library.Digest([]any{scope, sc.TwoPages, sc.Bilingual})
+		partition := library.Digest([]any{scope, sc.TwoPages, sc.Bilingual, sc.Extended})
 		ctx = s.cache.Attach(ctx, p.Actor, s.Store.Library, partition, sc.Base != "" || len(sc.Offline) > 0 || sc.PageGap != "")
 	}
 	out, e := sc.OnPage(view.record).WithLimits(status.Limits).Discover(ctx, s.Store, s.Ledger, q, s.Store.Now, s.pace(r, p))

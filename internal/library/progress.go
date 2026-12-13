@@ -67,9 +67,11 @@ func (s *Store) intervals(r *Run) error {
 		if r.Tick != nil {
 			p.Checked = r.Tick.At.UTC().Format(time.RFC3339)
 		}
+		preserved := true
 		included := map[string]bool{}
 		for _, i := range list {
 			c := r.Sources[i]
+			preserved = preserved && c.Preserved
 			included[c.Fingerprint] = true
 			if c.Next != "" {
 				p.Cursor = c.Next
@@ -106,7 +108,7 @@ func (s *Store) intervals(r *Run) error {
 		}
 		slices.Sort(p.IDs)
 		slices.Sort(p.Ties)
-		if p.Gap == "" && p.Basis == "latest" && len(old.IDs) > 0 {
+		if !preserved && p.Gap == "" && p.Basis == "latest" && len(old.IDs) > 0 {
 			overlap := false
 			for _, id := range p.IDs {
 				if slices.Contains(old.IDs, id) {
@@ -120,10 +122,18 @@ func (s *Store) intervals(r *Run) error {
 				last.Status = "partial"
 			}
 		}
-		if old.Through != "" && p.Through != "" && p.Through < old.Through && p.Basis == "index" {
+		if !preserved && old.Through != "" && p.Through != "" && p.Through < old.Through && p.Basis == "index" {
 			p.Gap = "older interval · newer checkpoint retained"
 		}
-		if p.Gap != "" {
+		if preserved {
+			// Reusing an earlier result is neither a check of upstream state nor
+			// authority to roll back a more recent independent checkpoint.
+			p.Checked = last.Finished
+			if p.Gap == "" {
+				p.Cursor, p.CursorExpiry = "", ""
+			}
+			last.Checkpoint = "retained without a new check"
+		} else if p.Gap != "" {
 			last.Checkpoint = "unchanged"
 		} else {
 			p.Cursor = ""

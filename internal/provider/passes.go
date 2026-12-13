@@ -100,10 +100,12 @@ func (x *simulationState) passes(ctx context.Context, sc Scenario, b *Broker, g 
 			case "ok":
 				next, err := Follow(t, c.Next)
 				switch {
+				case q.Page >= 3:
+					c.Status, c.Reason = "partial", pageStop
 				case err != nil:
 					c.Status, c.Reason = "partial", "page cap or invalid continuation"
-				case !sc.TwoPages || q.Page >= 1:
-					c.Status, c.Reason = "partial", "outside approved page range"
+				case q.Page+1 >= sc.pageLimit(q):
+					c.Status, c.Reason = "partial", rangeStop
 				default:
 					// Replaying a chain that already closed needs no new cursor grant.
 					if _, saved := x.prior[library.Digest(next)]; saved {
@@ -146,7 +148,10 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 	key := library.Digest(t)
 	if prev, ok := x.prior[key]; ok {
 		prev.Attempts, prev.Bytes, prev.Credits = 0, 0, 0
-		prev.Reason = "preserved from " + sc.Base
+		prev.Preserved = true
+		if prev.Status != "partial" {
+			prev.Reason = "preserved from " + sc.Base
+		}
 		prev.Receipts = nil
 		if id == "pmc_id" || id == "pmc_cloud" {
 			x.checked[id] = true
@@ -162,6 +167,9 @@ func (x *simulationState) page(ctx context.Context, sc Scenario, b *Broker, g Gr
 		a.Expiry = p.validUntil
 	}
 	if t.File {
+		if sc.Action != "" {
+			return stop("manual expansion cannot transfer files")
+		}
 		if slices.Contains(sc.Sources, "pmc_id") && !x.checked["pmc_id"] {
 			return stop("unresolved version")
 		}

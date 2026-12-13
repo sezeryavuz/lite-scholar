@@ -187,7 +187,7 @@ async function openRun(id,target){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion').map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
-    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
+    ...run.sources.map(c=>el('p',[c.source,c.status,quantity(c.observed||0,'observation'),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+' pending':'',c.translation_loss,c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()
@@ -197,10 +197,11 @@ async function openRun(id,target){
     $('coverage').append(actions)
   }
   const seeds=hits.filter(h=>['openalex','crossref'].includes(h.source)&&h.lane==='research')
+  if(run.mode==='simulation'&&!run.schedule)windowActions(run,question,$('coverage'))
   if(run.mode==='simulation'&&seeds.length)$('coverage').append(button('Trace citations',()=>pickGraph(seeds)))
   if(run.graph)$('coverage').append(drawGraph(run.graph))
   if(run.windows?.length) {
-    const details=run.windows.map(p=>el('p',[p.source,p.basis,p.from,p.through,p.gap?'Gap · '+p.gap:'Checked '+p.checked,p.high?'High water '+p.high+' · '+p.ties.length+' tied identifiers':'',p.cursor_expires?'Cursor expires '+p.cursor_expires:''].filter(Boolean).join(' · ')))
+    const details=run.windows.map(p=>el('p',[p.source,p.basis,p.from,p.through,p.gap?'Gap · '+p.gap:p.checked?'Checked '+p.checked:'No recorded check time',p.high?'High water '+p.high+' · '+p.ties.length+' tied identifiers':'',p.cursor_expires?'Cursor expires '+p.cursor_expires:''].filter(Boolean).join(' · ')))
     $('coverage').firstChild.append(detail('Checkpoints and missed intervals',...details))
   }
   if(run.recipe?.includes('candidates1')&&run.observations?.length)

@@ -1,6 +1,6 @@
 {
   "name": "lite-scholar-browser-tests",
   "private": true,
-  "scripts": {"test": "node scripts/browser.cjs && node scripts/browser.cjs --catalog && node scripts/browser.cjs --cache && node scripts/browser.cjs --briefs && node scripts/browser.cjs --compare && node scripts/browser.cjs --options"},
+  "scripts": {"test": "node scripts/browser.cjs && node scripts/browser.cjs --catalog && node scripts/browser.cjs --cache && node scripts/browser.cjs --briefs && node scripts/browser.cjs --compare && node scripts/browser.cjs --options && node scripts/browser.cjs --windows"},
   "devDependencies": {"playwright": "1.66.0"}
 }

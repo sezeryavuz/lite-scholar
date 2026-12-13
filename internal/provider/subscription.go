@@ -39,7 +39,7 @@ func (req ScheduleRequest) Preview(st *library.Store, l *policy.Ledger, actor st
 		req.Days = 30
 	}
 	r, err := st.Run(req.Run)
-	if err != nil || r.Mode != "simulation" || r.Tick != nil || actor == "" {
+	if err != nil || r.Mode != "simulation" || r.Manual != nil || r.Tick != nil || actor == "" {
 		return out, library.Denied
 	}
 	q, err := st.Question(r.Question)
