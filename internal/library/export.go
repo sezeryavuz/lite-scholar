@@ -177,7 +177,15 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 	b.Payloads["csl-json"] = bib
 	b.Payloads["reviews"] = records
 	b.Payloads["warnings"] = warnings
-	b.Payloads["report"] = map[string]any{"strategy_review": "pending", "deduplication": "source + edition + material fingerprint/1", "databases": r.Sources, "observations": len(r.Observations), "editions": len(hits), "limitations": "Coverage reflects the selected routes and cutoff. No scientific verdict.", "contacts": "none", "browsing": "none", "registry_search": "none"}
+	b.Payloads["report"] = searchReport(r, q, records, x.Revision, local)
+	b.Payloads["control"] = b.control()
+	if local {
+		meta := map[string]any{}
+		for id, ed := range allowed {
+			meta[id] = map[string]any{"source": ed.Source, "native": ed.Native, "kind": ed.Kind, "original_sha256": ed.Original, "sha256": ed.Hash, "extractor": ed.Tool, "version": ed.Version, "permission": ed.Rights, "observed": ed.Retrieved, "date_basis": ed.Basis, "attached_to": ed.AttachedTo}
+		}
+		b.Payloads["provenance"] = meta
+	}
 	for k, v := range b.Payloads {
 		b.Hashes[k] = Digest(v)
 	}
@@ -185,6 +193,20 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 	return b, nil
 }
 func Verify(b Bundle, expected string) bool {
+	if b.Request.Run == "" || b.Request.Revision < 0 || !one(b.Request.Audience, "local", "share") || b.Request.Cutoff == "" || Digest(b.Payloads["control"]) != Digest(b.control()) {
+		return false
+	}
+	for _, name := range []string{"control", "report", "run", "warnings", "reviews", "csl-json"} {
+		if _, ok := b.Payloads[name]; !ok {
+			return false
+		}
+	}
+	if b.Request.Audience == "local" && (b.Payloads["strategy"] == nil || b.Payloads["provenance"] == nil) {
+		return false
+	}
+	if b.Request.Audience == "share" && (b.Payloads["strategy"] != nil || b.Payloads["provenance"] != nil) {
+		return false
+	}
 	if b.Schema != "evidence/1" || len(b.Payloads) != len(b.Hashes) || b.Manifest != expected || Digest(b.Hashes) != expected {
 		return false
 	}

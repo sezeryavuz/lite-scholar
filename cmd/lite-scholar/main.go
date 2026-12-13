@@ -35,6 +35,9 @@ func run() error {
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
 	}
+	if cmd == "verify" {
+		return verify(os.Args[2:])
+	}
 	if cmd == "openapi" {
 		_, err := os.Stdout.Write(library.Canonical(server.OpenAPI()))
 		return err
