@@ -101,3 +101,29 @@ python3 -B scripts/review.py --self-test
 Use separate copies for authorized reviewers. Only the `decision` and `reason` fields may change. Reviewers check the translations, inclusion and exclusion reasons, relevant misses, original editions, literal spans and contrary cases without viewing the automated rankings. The [worksheet generator](../scripts/review.py) omits expected answers. Source IDs are pseudonymous and the public fixtures are inspectable. This cannot guarantee blinding.
 
 Keep the two original files private. Run `python3 -B scripts/review.py --role evidence --compare "$review/a.json" "$review/b.json" --out "$review/disputes.json"` on completed, independent copies. Repeat for retrieval. Stop on substituted inputs or missing judgments. Hand the disagreements and uncertainty list to an accountable maintainer. Require independent checks of images, rights and interpretations outside these worksheets. Report every unresolved dispute, subgroup miss, adverse outcome and resource regression. Never edit the frozen input after observing an error. A fresh holdout and a separately cleared field sample are needed for any real quality comparison.
+
+## Candidate-only scoring
+
+At `365a2eb` the [frozen-page tests](../internal/validation/routes_test.go)
+also exercise the same transient candidate index and best-rank accumulator
+as the simulator. The older supplementary discussion regression derived
+each source order from local relevance. The new comparisons use dated
+orders independent of lexical score. Run the same commands above. EN and
+TR each have six queries with ten positives. The table gives the count
+over 60 judged slots or eligible roots, separately for each language.
+
+| Candidate source | EN P@10 | TR P@10 | EN R@20 | TR R@20 |
+|---|---|---|---|---|
+| Frozen research pages, origin mirrors collapsed | 60 | 60 | 60 | 60 |
+| 20 discussion roots, newest first | 45 | 45 | 60 | 60 |
+| 20 discussion roots, oldest first | 47 | 47 | 60 | 60 |
+| All 120 roots, newest first | 46 | 46 | 60 | 60 |
+
+Within each source, date ties use edition ID. Every query met its recall
+floor. In the topic-only discussion tests the cutoff includes the entire
+pool. In the 120-root test the top ten contained 8, 8, 8, 8, 7 and 7
+eligible entries respectively for both translations. This test supplies
+all roots to the scorer. It cannot measure losses at discovery time or
+prove that a recent sample replaces a topic search. These are additional
+regressions on known synthetic data. Reordering the same cases supplies
+no new independent scientific judgments.

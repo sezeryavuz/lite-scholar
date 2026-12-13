@@ -108,3 +108,16 @@ release.
 | Independent assessments | cb5d134 | blocked | Separate retrieval, bilingual, evidence, source rights, security and release decisions |
 | External providers | cb5d134 | untested | Authored responses only. No transport to a live provider |
 | Authenticated distribution | cb5d134 | blocked | Complete native inventory, protected release process, signatures, compatibility and independent review pending |
+
+## Local strategy and ranked candidates
+
+| Gate | Revision | Status | Evidence or dependency |
+|---|---|---|---|
+| Branch verification | 9943511 | passed | Four checks on [push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49126930461) and four on [pull request](https://github.com/sezeryavuz/lite-scholar/actions/runs/49126935163). Rendered README preserved all six images and both responsive pictures |
+| Strategy compilation | 0f60894 | passed | Quoted phrases, AND groups, exclusions, language, date boundaries, two bibliographic fields, revoked metadata and owner projection |
+| Browser editor | 3357910 | passed | [Three-record exercise](search.md) from the guide. Saved expression, glossary, scope, spelling, missing dates, language switch, narrow view and session rate boundary |
+| Candidate scoring | e3feaca | passed | 601 intervening records have no effect on candidate BM25. One vote per route and family, rankless lookup, repeated language variants, rights and zero-dispatch resume |
+| Ranked result inspection | 6e3d673 | passed | Browser inspected title and body match plus JATS title path, then opened the contrary result at original rank 2 |
+| Dated discussion lists | fe55f8b | passed | Two independent date orders, 20 roots per topic. Precision@10 of 45/60 newest first and 47/60 oldest first per language |
+| Cross-topic discussion | 365a2eb | passed | 120 roots per question. Production scoring and fusion yield precision@10 of 46/60 and recall@20 of 60/60 per language. Research 60/60 at both cutoffs |
+| Independent field review | 365a2eb | blocked | Human reviewers, fresh held-out judgments and separately authorized field evidence |
