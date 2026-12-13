@@ -50,6 +50,8 @@ type Run struct {
 	Start  int64
 	Used   Usage
 	Routes map[string]int
+	Closed map[string]Ticket `json:",omitempty"`
+	Viewed map[string]bool   `json:",omitempty"`
 }
 type state struct {
 	Operator    Bound
@@ -430,6 +432,19 @@ func (s *state) settle(id string, x Result) error {
 	} else if x.Remaining != nil && *x.Remaining >= 0 && (h.Remaining == nil || *x.Remaining < *h.Remaining) {
 		n := *x.Remaining
 		h.Remaining = &n
+	}
+	if r, ok := s.Runs[a.Run]; ok && a.Day == s.Day {
+		if r.Closed == nil {
+			r.Closed = map[string]Ticket{}
+		}
+		if x.Bytes >= 0 && x.Bytes <= a.Bytes {
+			a.Bytes = x.Bytes
+		}
+		if x.ExtraCredits > 0 {
+			a.Credits += x.ExtraCredits
+		}
+		r.Closed[a.ID] = a
+		s.Runs[a.Run] = r
 	}
 	h.Reset = max(h.Reset, x.Reset.UnixMilli())
 	h.Pause = max(h.Pause, x.Pause.UnixMilli())

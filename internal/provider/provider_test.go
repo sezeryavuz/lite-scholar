@@ -173,7 +173,7 @@ func TestCoalesce(t *testing.T) {
 	for range 20 {
 		<-start
 	}
-	time.Sleep(50 * time.Millisecond)
+	queued(t, &b.local, len(ids)-1)
 	close(gate)
 	wg.Wait()
 	for _, v := range ids {

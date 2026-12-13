@@ -11,11 +11,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
 type Grant struct {
+	Rights, Freshness                              string
 	Actor, Project, Library, Run, Generation, Plan string
 	Start, Expiry                                  time.Time
 	Limits                                         policy.Limits
@@ -27,18 +27,13 @@ type Response struct {
 	Coverage library.Coverage
 	Receipts []string
 }
-type flight struct {
-	done chan struct{}
-	r    Response
-}
 type Broker struct {
 	Ledger    *policy.Ledger
 	Now       func() time.Time
 	Wait      func(context.Context, time.Duration) error
 	Transport http.RoundTripper
 	Authorize func(Grant, Template, *http.Request) bool
-	mu        sync.Mutex
-	flights   map[string]*flight
+	local     Flights
 }
 
 type callerGate struct{}
@@ -88,32 +83,7 @@ func (b *Broker) Call(ctx context.Context, g Grant, t Template) Response {
 	if e != nil || library.Digest(t) != library.Digest(canonical) || g.Plan != library.Digest(t) || g.Actor == "" || g.Library == "" || g.Project == "" || g.Generation == "" || g.Start.IsZero() || g.File != t.File || g.Probe && g.File || g.ReviewedContact && t.Query.Provider != "crossref_polite" || b.Transport == nil || b.Authorize == nil || !b.Now().Before(g.Expiry) || ctx.Err() != nil {
 		return fail
 	}
-	k := library.Digest(g)
-	b.mu.Lock()
-	if b.flights == nil {
-		b.flights = map[string]*flight{}
-	}
-	if f := b.flights[k]; f != nil {
-		b.mu.Unlock()
-		select {
-		case <-ctx.Done():
-			return fail
-		case <-f.done:
-			if !b.Now().Before(g.Expiry) || !b.authorized(ctx, g, t, nil) {
-				return fail
-			}
-			return f.r
-		}
-	}
-	f := &flight{done: make(chan struct{})}
-	b.flights[k] = f
-	b.mu.Unlock()
-	f.r = b.perform(ctx, g, t)
-	b.mu.Lock()
-	delete(b.flights, k)
-	close(f.done)
-	b.mu.Unlock()
-	return f.r
+	return b.request(ctx, g, t, fail)
 }
 func wait(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)

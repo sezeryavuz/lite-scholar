@@ -57,6 +57,7 @@ type Hit struct {
 	Votes       map[string]int `json:"votes,omitempty"`
 }
 type Coverage struct {
+	Shared      bool     `json:"shared_receipt,omitempty"`
 	Route       string   `json:"route,omitempty"`
 	Clock       string   `json:"clock,omitempty"`
 	Operation   string   `json:"operation,omitempty"`

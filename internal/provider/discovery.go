@@ -560,6 +560,7 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 		}
 		v := b.Call(ctx, grant(t, g), t)
 		c.Receipts = append(c.Receipts, v.Receipts...)
+		c.Shared = c.Shared || v.Coverage.Shared
 		c.Attempts += v.Coverage.Attempts
 		c.Bytes += v.Coverage.Bytes
 		if len(v.Page.Items) != 1 {

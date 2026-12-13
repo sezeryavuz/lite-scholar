@@ -54,6 +54,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	flights    provider.Flights
 	VolumeOK   func() bool
 	generation uint64
 	pending    map[string]chan struct{}
@@ -344,7 +345,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	now = s.Store.Now()
 	if p.Role == "owner" && p.CSRF != "" {
 		generation := s.generation
-		r = r.WithContext(provider.WithCallerCheck(r.Context(), func() bool { return generation == s.generation && valid() }))
+		ctx := provider.WithCallerCheck(r.Context(), func() bool { return generation == s.generation && valid() })
+		r = r.WithContext(s.flights.Attach(ctx, actor, &s.mu))
 	}
 	if e != nil {
 		fail(w, 413, "body_limit")
