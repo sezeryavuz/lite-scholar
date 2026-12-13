@@ -24,3 +24,38 @@ conversion from an older application or reverse schema migration in this series.
 A future schema change needs a forward migration, a tested rollback from
 backup, measured downtime and explicit treatment of later writes. A migration
 failure must leave the original available for the prior software.
+
+## Fault exercises
+
+Run these from the repository root after fetching the pinned Go module.
+
+```sh
+export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off
+go test -count=1 -v -run 'TestInterruptedUpgrade|TestUntrustedInventory|TestRecovery|TestNewerSchema' ./internal/validation ./internal/library
+LITE_SHELF=1 go test -count=1 -timeout 20m -v -run '^TestShelf$' ./internal/validation
+```
+
+The short exercise uses a separate process and disposable schema-1 copies.
+A simulated table rebuild writes a rollback journal and exits with the
+transaction open. Reopening must recover the original table and remove every
+partial change. A connection-level page limit then causes SQLite to return
+`SQLITE_FULL`. Checks cover the database, foreign keys, object hashes, canonical
+example, storage profile and a previously charged request. An unsupported
+committed version and a damaged retained object must each prevent startup.
+This uses the current schema reader. An actual new release must also exercise
+the previous signed executable with a matched snapshot.
+
+The larger test creates three installations and a separate backup and restore.
+Allow 4 GiB of free scratch space. It verifies 10,000 editions, 100 snapshots,
+the last snapshot digest and a 100-result search after the restored installation
+reopens. Timing includes inventory validation, startup and a useful read. Run
+without the race detector for measurements and record CPU, OS, storage type and
+background load.
+
+Backups require a trusted offline destination. A backup digest authenticates
+bytes only if it came from an independently trusted record. Never open
+untrusted SQLite files. Keep each copy in a new directory. The restore
+path rejects links, oversized manifests, malformed ledgers and interrupted
+snapshots before publishing a directory. Preserve the original on any error.
+An inventory that passes these checks says nothing about permission to
+distribute a paper. Review rights before retaining a backup.

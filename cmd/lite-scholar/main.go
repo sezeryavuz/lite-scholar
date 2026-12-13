@@ -132,6 +132,7 @@ func run() error {
 		return operator(st, l, *confirm)
 	}
 	if cmd == "backup" {
+		l.Close()
 		id, e := st.Backup(*dest)
 		if e == nil {
 			fmt.Println(id)
