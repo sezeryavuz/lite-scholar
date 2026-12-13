@@ -227,6 +227,31 @@ three times without increasing provider counters. New investigations have
 new random IDs and timestamps, so compare a replay to its own approved
 digest. Use the fixed example in `scripts/smoke.sh` to compare installations.
 
+## Inspect what leaves a private bundle
+
+A local file includes the strategy, original citation fields, provider
+observations, search details and review notes. Store it privately. A
+redacted handoff includes only editions approved for redistribution.
+Review the title, DOI, version, dates, supplied attribution, approved
+excerpts and source labels before sharing. Even these fields can identify
+a research topic. Only synthetic example links survive. An imported URL
+stays in the private collection and its local export.
+
+The `disclosure` payload identifies the `handoff/1` projection and maps
+edition IDs to supplied public credits. Do not put a private contact in
+the attribution field. Internal work and study names become file-local
+numbers. Sources retain outcomes, numeric counts and status codes. The
+handoff omits free-form messages, selection history, ranking details,
+credentials, review identity and notes. If an edition cannot be included
+the file reports partial coverage. Quotation permission is a separate check.
+
+Use `lite-scholar verify` with a trusted digest. For files carrying this
+projection the verifier also compares the projected fields, counts,
+credits and citations with the report and included editions. Older files
+without the projection have no such check. Integrity checks do not establish
+authorship, truth, rights or confidentiality. Downloading a file never
+sends it to another reader.
+
 ## Export when space is tight
 
 Use **Export → Stream local bundle** or **Stream redacted handoff**. The same

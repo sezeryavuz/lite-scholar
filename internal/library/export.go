@@ -2,7 +2,6 @@ package library
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 )
 
@@ -63,33 +62,19 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 	if local {
 		b.Payloads["strategy"] = q
 	} else {
-		b.Omissions = []string{"private strategy, accounts, personal fields and notes", "unapproved records, text and route parameters"}
-		r.Observations = nil
-		r.Context = nil
-		r.Tick = nil
-		r.Windows = nil
-		r.Graph = nil
-		r.Question = ""
-		r.Lineage = ""
-		r.Index = ""
-		for i := range r.Sources {
-			r.Sources[i].Request = ""
-			r.Sources[i].Route = ""
-			if strings.HasPrefix(r.Sources[i].Reason, "preserved from ") || strings.HasPrefix(r.Sources[i].Reason, "carried from ") {
-				r.Sources[i].Reason = "from an earlier snapshot"
-			}
-			r.Sources[i].Receipts = nil
-			r.Sources[i].Fingerprint = ""
-			r.Sources[i].Validator = ""
-			r.Sources[i].Next = ""
-			r.Sources[i].Frontier = nil
-		}
+		b.Omissions = append(b.Omissions, handoffOmissions...)
+	}
+	original := r.Hits
+	labels := grouping{works: map[string]string{}, studies: map[string]string{}}
+	credits := map[string]string{}
+	if !local {
+		r = handoffRun(r)
 	}
 	allowed := map[string]Edition{}
 	hits := []Hit{}
 	bib := []any{}
 	warnings := map[string]string{}
-	for _, h := range r.Hits {
+	for _, h := range original {
 		m, er := s.Edition(h.Edition)
 		if er != nil {
 			return b, er
@@ -112,10 +97,10 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		warnings[m.ID] = m.Warning(at)
 		allowed[m.ID] = m
 		if !local {
-			h.Local = nil
-			h.Why = "match details omitted"
-			h.MatchedDate, h.DateReview, h.DateBasis = "", "", ""
-			h.Native = ""
+			h = labels.hit(h, m)
+			if m.Rights.Attribution != "" {
+				credits[m.ID] = m.Rights.Attribution
+			}
 		}
 		hits = append(hits, h)
 		c := map[string]any{"id": m.ID, "title": m.Title, "type": m.Kind, "version": m.Version}
@@ -125,8 +110,12 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 		if m.DOI != "" {
 			c["DOI"] = m.DOI
 		}
-		if m.Link != "" {
-			c["URL"] = m.Link
+		link := m.Link
+		if !local {
+			link = h.Link
+		}
+		if link != "" {
+			c["URL"] = link
 		}
 		if m.Date != "" {
 			c["issued"] = map[string]string{"raw": m.Date}
@@ -154,20 +143,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 					continue
 				}
 			}
-			v.Reviewer = ""
-			v.Reason = ""
-			v.Note = ""
-			v.Scope = ""
-			v.Reporter = ""
-			v.Link = ""
-			v.Rule = ""
-			v.Prior = ""
-			if v.Locator != nil {
-				ptr := *v.Locator
-				ptr.Note = ""
-				ptr.Reading = nil
-				v.Locator = &ptr
-			}
+			v = handoffEvent(v)
 		}
 		if v.Kind == "evidence" && !m.Rights.Quote {
 			v.Quote = ""
@@ -193,6 +169,8 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 			meta[id] = map[string]any{"source": ed.Source, "native": ed.Native, "kind": ed.Kind, "original_sha256": ed.Original, "sha256": ed.Hash, "extractor": ed.Tool, "version": ed.Version, "permission": ed.Rights, "observed": ed.Retrieved, "date_basis": ed.Basis, "attached_to": ed.AttachedTo}
 		}
 		b.Payloads["provenance"] = meta
+	} else {
+		b.Payloads["disclosure"] = map[string]any{"schema": "handoff/1", "credits": credits}
 	}
 	for k, v := range b.Payloads {
 		b.Hashes[k] = Digest(v)

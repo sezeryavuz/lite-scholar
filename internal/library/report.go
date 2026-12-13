@@ -143,6 +143,9 @@ func VerifyBytes(data []byte, expected string) (map[string]any, error) {
 		}
 	}
 	local := b.Request.Audience == "local"
+	if _, present := b.Payloads["disclosure"]; present && (local || !checkHandoff(b, run, events)) {
+		return nil, Damaged
+	}
 	var provenance map[string]struct {
 		Hash       string  `json:"sha256"`
 		Permission *Rights `json:"permission"`
