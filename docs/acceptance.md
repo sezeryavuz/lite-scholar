@@ -226,3 +226,8 @@ release.
 | Dataset scope | d9859cb | failed | Omitted exact selectors and accepted private, inactive, mismatched and nonnumeric listing records in five new cases |
 | Dataset scope | f92356b | passed | [OpenML selectors](../internal/provider/openml_test.go) rejected 12 request variants and 19 inconsistent listings. The 320 px reader showed two upload dates and no publication. One retained deactivation and one new version after recovery. Three race runs included the 14-day scenario |
 | OpenML live access | f92356b | blocked | Anonymous quotas, depth, actual response compatibility, distribution rights and independent attribution review |
+| Integrated checks | 8358686 | failed | Fourteen groups passed before the shared browser session exhausted its minute allowance during dataset review. HTTP 429 reproduced with the combined sequence |
+| Local package | 8358686 | untested | Browser failure stopped the remaining package check |
+| Request window | be65b35 | passed | Independent catalog and dataset studies passed in separate temporary libraries. The 241st call in one minute remains blocked |
+| API schemas | 8358686 | failed | 27 generic operation responses and a rejected null scope list on an owner session |
+| API schemas | 35a6ee4 | passed | [Handler checks](../internal/server/response_models_test.go) for 65 responses and four negative controls, three race runs, 64 paths and 150 components validated with openapi-spec-validator 0.8.5 and jsonschema 4.26.0. Draft 2020-12 validation also passed on all 65 responses |

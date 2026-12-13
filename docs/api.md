@@ -19,6 +19,7 @@ Run the handler checks after [building from source](../README.md#build-from-sour
 ```sh
 go test -tags=sqlite_fts5,sqlite_omit_load_extension ./internal/server -run '^Test(OpenAPI|StructuredResponses)$'
 ```
+
 The [response checks](../internal/server/response_models_test.go)
 cover success, denial, previews and confirmed changes. They reject unexpected
 fields in named objects. The schema itself allows additive changes. Keep
