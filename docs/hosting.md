@@ -1,0 +1,173 @@
+# Operating a single private instance
+
+**Status** — Local rehearsal only. No running service, deployment integration,
+automatic preview or public endpoint is required. The standard quickstart
+uses loopback. A network deployment needs separate decisions about privacy,
+operations, cost, build trust, authentication and rights.
+
+## Rehearse on an isolated workstation
+
+Use a native Linux amd64 machine with Go 1.27.5, a C compiler, Python 3,
+Docker with BuildKit and cgroup v2. The build fetches verified dependencies.
+Application exercises run without a route to the internet.
+
+```sh
+go mod download
+go mod verify
+scripts/container.sh
+```
+
+The [root Dockerfile](../Dockerfile) uses the [context allowlist](../.dockerignore).
+The smoke test runs the exact image as UID and GID 10001 with a read-only
+root, dropped capabilities, no new privileges and temporary application
+storage. The only writable application mount is `/data`. The test driver
+and its generated PDF are read-only mounts outside the image. An ordinary
+rehearsal and a heavy one start from separate, empty synthetic volumes. See
+[measurements](measurements.md#isolated-linux-container) for the local
+substitute and what each counter means. No runtime compiler or OCR module
+is installed. Do not mount a container socket, repository or real library.
+
+## Gate a future rollout
+
+1. **Establish authority.** Obtain the security, rights, cost and operations
+   reviews for this environment. A researcher may have permission to read a
+   PDF locally without permission to upload it. Start with synthetic material
+   only. A separate review is required before accepting real records.
+2. **Freeze the input.** Require an independently verified protected release,
+   commit, inventory, SBOM, signatures and provenance. Inspect the actual
+   `required` check and every mandatory job for that commit on GitHub.
+   Verify the immutable source, build instructions and image digest before
+   and after any rollout. If a platform rebuild differs, resolve the
+   discrepancy before it can serve traffic. See [automation](maintenance.md).
+3. **Leave triggers off.** A future connection may use only this repository
+   and an approved frozen release branch. Keep PR environments and
+   [GitHub autodeploys](https://docs.railway.com/deployments/github-autodeploys)
+   disabled. Verify the trigger branch and its commit before a manual action.
+   Use a reviewed image by digest when available. Railway discovers a
+   [root Dockerfile](https://docs.railway.com/builds/dockerfiles). Its
+   optional Wait for CI considers workflow conclusions, can accept skipped
+   or neutral runs and can ignore a cancellation if another workflow
+   succeeded. Check the exact mandatory outcomes independently.
+4. **Check isolation.** Use one coordinator, a private authenticated TLS
+   gateway, no public service port, a fixed external HTTPS origin and a
+   default-deny egress boundary. Preserve the configured Host and Origin.
+   Reject spoofed forwarding headers. Disable request and response body
+   capture, query logging, caching, telemetry and crash dumps at the gateway.
+   Prove the host can enforce non-root operation, the memory ceiling, a
+   read-only root, the helper sandbox and a runtime-only bootstrap. Otherwise
+   hold deployment. For a separately reviewed metadata-only build, remove
+   the reader and disallow document uploads. Do not weaken containment.
+5. **Account for disk.** Provide at least 3 GiB *usable after overhead*
+   before initialization. Use a volume dedicated to this installation at
+   `/data` with a private root, mode 0700, writable by UID 10001. Verify the
+   non-secret mount marker `.volume-id` against an independently recorded
+   value. Exclude all credentials. [Volumes](https://docs.railway.com/volumes)
+   appear at runtime and may be root-owned. A separately reviewed ownership
+   initializer must exit or drop privileges before the service runs. Reject
+   a setup that requires a privileged application. Test locking, atomic
+   rename and durability locally on the actual filesystem before admitting
+   data. No shared network SQLite store.
+6. **Plan interruption.** A [volume-backed service](https://docs.railway.com/volumes/reference)
+   has one volume and no replicas. Expect an outage during replacement even
+   with readiness checks. Do not rely on shrinking a volume. Budget for
+   filesystem metadata, journals, scratch, migration and recovery separately.
+   Keep a previous binary and matching backup elsewhere.
+
+## Start and verify
+
+Mount identity and origin are deployment-specific public configuration.
+The example below uses a reserved domain. An approved runtime supervisor
+must supply the one-time owner code **on standard input** and close the
+pipe. Generate a new high-entropy value for each start, 32–128 characters,
+without spaces or newlines. Deliver it only over an authenticated private
+channel. Keep secrets out of flags, environment, build inputs, histories and
+platform logs. [Sealed variables](https://docs.railway.com/variables) are
+available to builds. They cannot provide this isolation by themselves.
+There is no verified Railway bootstrap integration in this version.
+
+```sh
+/opt/lite/lite-scholar serve --hosted --data /data \
+  --origin https://library.example.org --volume-id fixture-volume-1
+```
+
+Use `--init-hosted` **once** on an explicitly authorized empty mount. The
+initial profile has a 1 GiB saved quota, 512 MiB disk floor, 16 MiB or
+six-hour eligible cache, and 10 MiB or 72-hour application diagnostics.
+Read the [storage controls](storage.md). Opening an existing local library
+as a hosted one fails. The coordinator takes its writer lock and checks
+schema, ledger, retained bytes and interrupted work on startup. Never run
+a volume migration in a build or pre-deploy step.
+
+Set the runtime port through the injected `PORT`. Only hosted mode binds
+`0.0.0.0`. Keep the container ceiling at 1 GiB without swap and the Go
+memory target at 384 MiB. Only one reader can start, with up to 512 MiB
+and 64 MiB of additional headroom. The Go memory target alone cannot
+limit native code. Disable idle suspension if it invalidates your session
+or backup guarantees.
+
+- Use `/healthz` for liveness and `/readyz` for readiness after a database
+  read. Only readiness accepts the special Host `healthcheck.railway.app`.
+  Railway [rollout checks](https://docs.railway.com/deployments/healthchecks)
+  accept 2xx, normally wait up to 300 seconds and stop after activation.
+  Continuous checks would need their own authorization.
+- Verify a wrong Host, a wrong Origin, an unauthenticated read, a reused
+  bootstrap and a prior session are denied. Inspect secure cookies, CSRF,
+  expiry and operator-only settings. Confirm zero real provider bindings,
+  no ambient client egress and no scheduled work. Run the synthetic passage
+  and export checks, then verify a restart on the same volume.
+- At 80% review the breakdown and reservations. At 95% inspect the cleanup
+  preview, preserve research and recheck capacity on every job. At an
+  unsafe boundary stop imports, stream an authorized export and consider
+  only deliberate withdrawals. Investigate repeated 429s, overdue copies,
+  stale sources, a growing backlog, low free disk and integrity failures.
+
+## Backup, recovery and shutdown
+
+Stop admissions, revoke outstanding grants and drain the coordinator before
+the offline copy. Provide two independent private locations, one for the
+installation and a fresh directory name on separately encrypted media.
+Keep the encryption key and digest outside both locations. Only include
+bytes authorized for backup. If encryption or data rights are uncertain,
+stop. No automatic upload is performed.
+
+```sh
+bin/lite-scholar check --data "$library"
+digest=$(bin/lite-scholar backup --data "$library" --destination "$snapshot")
+bin/lite-scholar restore --data "$restored" --source "$snapshot" --digest "$digest"
+bin/lite-scholar check --data "$restored"
+```
+
+Use the trusted digest from the backup record for a later restore. Include
+`--revoked` with the comma-separated edition IDs of later withdrawals.
+Restore only to a new directory. Reconcile later changes explicitly.
+Reissue mount identity using the new authorized mount. Do not revive
+previous sessions or provider grants. Validate row counts, object hashes,
+foreign keys, warnings, applicable limits, 48-hour provider hold, ledger
+balances and the export digest. Review [migration and rollback](migrations.md).
+
+Arrange a daily copy when active and a copy before each change. Keep seven
+daily and four weekly copies where rights allow. Record missed and expired
+copies, protect keys separately and verify a restore. The local age reminder
+cannot guarantee a recovery point. Target ≤24 hours of potential loss with
+daily backups and ≤30 minutes to recover the reference library.
+
+[Railway volume backups](https://docs.railway.com/volumes/backups) have
+separate scheduling and retention rules. Enable and test them explicitly
+only after review. They charge incremental storage. Manual snapshots are
+limited to half the volume's capacity. Restoration stages another volume
+in the same project and environment. Keep the prior volume isolated.
+Whole-volume images can capture transient bytes. Keep non-retainable
+materials outside their scope and purge expired content before serving.
+A volume wipe also removes its backups.
+
+If verification fails, block access and preserve both copies. Roll back
+the executable **and** restore its matching data to new storage. A platform
+[rollback](https://docs.railway.com/deployments/deployment-actions) can also
+restore old variables within the image retention period. Recheck them,
+reject obsolete values and rotate anything exposed. Record possible lost
+changes. Open traffic only after an authorized verification.
+
+For shutdown close ingress, stop new requests, drain, revoke grants and
+bootstrap material, verify the required final copy and stop the process.
+Have an authorized operator reconcile storage, backup retention and
+remaining charges. Disposal of saved research needs a separate decision.

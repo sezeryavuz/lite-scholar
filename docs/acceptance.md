@@ -66,3 +66,13 @@ release.
 | Session revocation | 30fc24b | passed | No later route after logout, slow upload, cross-library handle denial, 20 identical probe submissions and one debit |
 | Preference reset | ca8ac7e | passed | Stale preview rejection, grant invalidation, preserved allowance history and explicit separate disconnect |
 | Browser privacy | ca8ac7e | passed | Two synthetic canaries, no observed browser persistence or URL disclosure in the local workflow |
+| Diagnostic boundaries | 512b402 | passed | Secret and request-field canaries, rotation with live reservations, time expiry, zero cap |
+| Owner status | a8693c1 | passed | Gap closure, repeated 429s, omission counts, overdue copy, bounded window and browser |
+| Combined PDF memory | 1c44c22 | passed | Admission at 448 MiB, rejection one byte above, one active reader and 60 renders |
+| Local Linux arm64 | 4e8914f | passed | [Disposable container](measurements.md#isolated-linux-container), denied egress, ordinary and busy, five startup refusals, two restart paths |
+| Local amd64 emulation | 1c44c22 | failed | Containment refused. No local emulated support |
+| Local full image rebuild | 4e8914f | blocked | Insufficient Docker overlay capacity. Used fresh GitHub runners for the exact Dockerfile |
+| Native Linux packaging | 4e8914f | passed | [PR image exercise](https://github.com/sezeryavuz/lite-scholar/actions/runs/49120828709) reached both daily limits and recovered the digest after two replacements |
+| GitHub verification | 4e8914f | passed | Four jobs on [push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49120825107) and four on [pull request](https://github.com/sezeryavuz/lite-scholar/actions/runs/49120828709) |
+| Pre-release rollback | 4e8914f | passed | Earlier development executable 9238203 and paired backup, first-reader schema, corruption rejected |
+| Hosted launch | 4e8914f | blocked | [Operational review](hosting.md), private runtime bootstrap, actual volume and isolation, independent security, content rights and billing decisions |

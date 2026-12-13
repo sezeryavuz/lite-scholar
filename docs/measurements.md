@@ -57,3 +57,138 @@ exceeded the p95 threshold. Report both the tail and the maximum when
 comparing builds. The tests keep source bytes, counterexamples and deletion
 records intact. A timing improvement that removes integrity checks or
 changes the returned results does not count.
+
+## Digital document reader
+
+Revision `1c44c22`, same native Mac. Run
+`REQUIRE_PDF=1 GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -count=1 -v ./internal/document`
+after building the helper. Thirty ten-page documents vary the physical
+position of one results passage and a table entry. Both page and region
+checks matched 60/60. These fixtures share a layout. This is a regression
+test with known positions, without independent visual adjudication.
+
+| Operation | Count | p50 | p95 | Max | Target |
+|---|---:|---:|---:|---:|---|
+| Document parse | 30 | 13.39 ms | 15.13 ms | 19.75 ms | Each ≤30 s |
+| Fresh reader and page render | 60 | 20.96 ms | 24.40 ms | 27.86 ms | p95 ≤5 s |
+
+## Isolated Linux container
+
+Revision `4e8914f`, 2026-12-13. Local Linux arm64 Docker VM on the same Mac,
+four vCPUs, 1 GiB cgroup memory including the driver, swap unavailable,
+one coordinator, a read-only application directory, a private bind mount,
+network disabled and no capabilities. These measurements used the pinned
+Debian base with cross-built arm64 executables mounted read-only. There
+was insufficient Docker overlay storage for a local full image rebuild.
+The [Linux CI recipe](../scripts/container.sh) builds the image on a native
+amd64 runner. The local numbers below do not represent that runner or any
+cloud platform. Local amd64 emulation rejected helper containment and is
+unsupported.
+
+The [driver](../scripts/rehearsal.go) samples every 10 ms, weights by actual
+sample intervals and reports allocated blocks. Service RSS sums the child
+and any running reader. The kernel cgroup peak also includes the harness,
+filesystem cache and startup. CPU is the change in cgroup usage over the
+phase. The busy admission phase starts from an empty volume and runs before
+the server. It uses a synthetic clock, then closes the installation so the
+coordinator can open the same ledger. Active web intervals include a final
+one-second pause and shutdown. Idle service RSS after one second was
+19,456,000 bytes for ordinary and 19,464,192 bytes for busy. All figures
+below are bytes except elapsed time, CPU and counts.
+
+| Phase | Seconds | Samples | CPU seconds | Mean vCPU | Mean service RSS | Peak sampled RSS | Kernel group peak |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ordinary web | 1.1040 | 110 | 0.21132 | 0.19142 | 19,304,701 | 19,800,064 | 51,527,680 |
+| Busy admission | 1.1279 | 113 | 0.62628 | 0.55528 | 20,121,019 | 26,816,512 | 46,112,768 |
+| Busy web | 1.6147 | 161 | 0.65549 | 0.40596 | 33,425,427 | 50,176,000 | 82,870,272 |
+
+| Phase | Mean allocated | End saved | Peak temporary | Peak diagnostics |
+|---|---:|---:|---:|---:|
+| Ordinary web | 8,576,409 | 8,568,832 | 0 | 8,192 |
+| Busy admission | 8,408,973 | 8,630,272 | 6,029,312 | 0 |
+| Busy web | 8,650,678 | 8,642,560 | 40,960 | 12,288 |
+
+The file sampler can miss short journals and reads files in sequence. A
+zero means no observed allocation during a sample. The reader alone peaked
+at 12,398,592 sampled bytes during the busy web phase.
+
+- **Ordinary.** Ten repetitions each of hits, the Results passage and its
+  evidence, then a confirmed export. The client counted 36 requests including
+  authentication and a denied read, 167 request-body bytes and 151,353
+  response-body bytes.
+- **Busy.** The ledger recorded 144 metadata starts and 37,748,736 decoded
+  bytes, including 96 automated starts and 25,165,824 automated bytes.
+  Two approved synthetic files totaled 3,022 bytes. The next metadata unit
+  and third file were denied. Three locator or identity calls and 141
+  padded JSON responses exercised real parsing. The padded route's host
+  and request-target lengths totaled 5,217 bytes. The web workload also
+  downloaded the approved export 30 more times, uploaded a test PDF and
+  rendered five pages. Its 72 calls used 6,675 request-body bytes and
+  1,298,986 response-body bytes.
+- **Network interpretation.** No provider sockets were opened. These body
+  counts exclude HTTP headers, TLS, readiness polling and replacement
+  verification. Inbound file and metadata bytes are separate from candidate
+  client egress. No billing units can be inferred directly from this trace.
+- **Replacement.** Startup to authentication took 47.31 ms ordinary and
+  37.22 ms busy. Shutdown request through a newly authenticated, digest-
+  verified read took 55.83/51.39 ms on graceful replacement and 46.33/46.08
+  ms after forced interruption, ordinary/busy. The prior session failed.
+  The single-writer lock, absent or wrong mount, insecure origin, undersized
+  filesystem, invalid port and healthcheck Host restrictions were exercised.
+- **Offline recovery.** A stopped busy-volume copy took 63.11 ms. Restore to
+  a fresh directory, integrity check and verified example took 157.05 ms.
+  The original counters, 48-hour hold and zero active leases were verified.
+  Each of two local snapshots occupied 253,952 bytes. A check and the
+  coordinator's own bookkeeping changed six of 62 matched 4 KiB blocks,
+  an estimated 24,576 bytes of exclusive prior content. This comparison
+  excludes filesystem metadata and platform snapshot behavior.
+- **Prior executable.** The earlier development binary `9238203` created a
+  matching snapshot. The candidate opened a new restore and then rejected
+  deliberate object damage. Recovery through the earlier executable and
+  its intact backup reproduced the canonical example in 60.84 ms on Linux
+  arm64 and about 60 ms on native macOS. Both builds read schema 1. There
+  is no previously released binary. Repeat with
+  `python3 -B scripts/recovery.py --previous "$verified_binary"` and a
+  separately verified binary. Omitting that flag exercises one build twice.
+
+## Resource cost sensitivity
+
+Railway's [container rates](https://docs.railway.com/pricing/plans), checked
+2026-12-13, give this 30-day approximation in USD. Use the platform's GB
+units for billing. GiB and MiB above are admission limits.
+
+```text
+10 × average RAM GB + 20 × average vCPU
++ 0.15 × (average live GB + average incremental backup GB)
++ 0.05 × total outbound GB
+```
+
+[Volumes](https://docs.railway.com/volumes/reference) include filesystem
+overhead. [Backups](https://docs.railway.com/volumes/backups) charge for
+exclusive incremental storage. Use actual retained bytes over time when
+available. The following are **assumptions** for an always-on service.
+The short, accelerated tests above cannot establish month-long averages.
+
+| Scenario | RAM GB | vCPU | Live GB | Backup GB | Egress GB | USD |
+|---|---:|---:|---:|---:|---:|---:|
+| 30 ordinary days | 0.25 | 0.02 | 1.00 | 1.00 | 3.00 | 3.35 |
+| One busy day | 0.75 | 0.12 | 1.25 | 1.75 | 0.70 | 0.38 |
+| 29 ordinary days plus one busy day | 0.2667 | 0.0233 | 1.0083 | 1.0250 | 3.60 | 3.62 |
+| 30 busy days | 0.75 | 0.12 | 1.25 | 1.75 | 21.00 | 11.40 |
+
+Run `python3 -B scripts/cost.py` or select a number of busy days with
+`--busy-days 7`. The calculator uses unrounded daily weights. The Pro
+subscription and its included resource usage are shared at workspace
+level. No credit is deducted here. A resource estimate does not determine
+an invoice or authorize a purchase. Check service meters, retention,
+other workspace usage and current rates separately before any rollout.
+
+## GitHub native image cross-check
+
+The [PR image job](https://github.com/sezeryavuz/lite-scholar/actions/runs/49120828709)
+at `4e8914f` independently exercised the Dockerfile on Linux amd64. Its
+1.2751 s busy web interval reported 128 samples, 18,870,272 idle bytes,
+50,380,800 peak sampled service bytes and 51,052,544 kernel cgroup peak
+bytes. The graceful and forced replacements restored the digest in 19.87
+and 16.51 ms respectively. This test uses ephemeral memory-backed storage
+and cannot establish persistent volume durability.
