@@ -82,16 +82,30 @@ def build(folder, observe=False):
         if sys.platform == "darwin":
             # Do not silently raise the runtime minimum to the builder's OS.
             env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
+            # Prefer the same compiler and SDK on a multi-Xcode build host.
+            # Limit the selection to this process and its subprocesses.
+            toolchain = Path("/Applications/Xcode_26.0.1.app/Contents/Developer")
+            if "DEVELOPER_DIR" not in env and toolchain.is_dir():
+                env["DEVELOPER_DIR"] = str(toolchain)
+            print("Native toolchain", subprocess.check_output(
+                ["xcodebuild", "-version"], text=True, env=env).replace("\n", " ").strip())
         if env.get("PDFIUM_ARCHIVE"):
             env["PDFIUM_ARCHIVE"] = str(Path(env["PDFIUM_ARCHIVE"]).resolve())
         before = Path.cwd()
+        previous = os.environ.get("DEVELOPER_DIR")
         try:
             os.chdir(source)
             subprocess.run(["make", "build"], check=True, env=env)
             subprocess.run(["helpers/pdf/build.sh"], check=True, env=env)
+            if "DEVELOPER_DIR" in env:
+                os.environ["DEVELOPER_DIR"] = env["DEVELOPER_DIR"]
             artifact, digest = package(folder, sha, epoch)
         finally:
             os.chdir(before)
+            if previous is None:
+                os.environ.pop("DEVELOPER_DIR", None)
+            else:
+                os.environ["DEVELOPER_DIR"] = previous
     if observe:
         subprocess.run([sys.executable, "-B", "scripts/observe.py", artifact, digest], check=True)
 
