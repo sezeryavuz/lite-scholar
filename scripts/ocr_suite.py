@@ -7,6 +7,8 @@ import resource
 import subprocess
 import time
 import tempfile
+import struct
+from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -14,6 +16,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--font", required=True)
 parser.add_argument("--exe", default="bin/lite-scholar")
 args = parser.parse_args()
+if not __debug__:
+    raise RuntimeError("Run with assertions enabled")
 
 
 def distance(a, b):
@@ -25,6 +29,22 @@ def distance(a, b):
             row.append(min(row[-1]+1, last[j+1]+1, last[j]+(x != y)))
     return row[-1]
 
+
+def check_reader(executable):
+    """Use the same synthetic bytes. Never print the helper's diagnostics."""
+    root = Path(executable).resolve().parent
+    pack = (root / "tessdata/tur.traineddata").read_bytes()
+    helper = root / "lite-ocr"
+    pixels = bytes([255]) * 64
+    head = pack + struct.pack("<II", 8, 8)
+    for raw in (pack[:-1], head + pixels[:-1], head + pixels + b"x",
+                pack + struct.pack("<II", 4097, 1)):
+        result = subprocess.run([helper, "tur", "page"], input=raw, capture_output=True, timeout=30)
+        assert result.returncode and not result.stdout and not result.stderr
+    print("Rejected a short pack, truncation, extra bytes and excessive width without output.")
+
+
+check_reader(args.exe)
 
 times = []
 ambiguous = 0
@@ -62,6 +82,10 @@ for language, texts in [
         result = json.loads(proc.stdout)
         assert result["page"] == i+1 and result["language"] == lang
         assert result["source_sha256"] == hashlib.sha256(raw).hexdigest()
+        assert result["schema"] == "ocr/2" and len(result["reading_sha256"]) == 64
+        assert result["engine"] == "Tesseract 5.5.5" and len(result["model_sha256"]) == 64
+        assert result["crop"] == [0, 0, image.width, image.height]
+        assert result["dpi"] == 300 and result["orientation"] == 0
         assert "verified" not in result and result["review"] == "visual review required"
         if i == 0 and not bad:
             with tempfile.NamedTemporaryFile() as file:
@@ -70,9 +94,41 @@ for language, texts in [
                 command = proc.args + ["--reviewer", "fixture", "--transcript", file.name, "--compared"]
                 negative = subprocess.run(command + ["0"*64], input=raw, capture_output=True)
                 assert negative.returncode and not negative.stdout
-                checked = subprocess.run(command + [result["source_sha256"]], input=raw, capture_output=True, check=True)
+                for option in ("--check", "--transcript", "--reading", "--compared", "--reviewer"):
+                    negative = subprocess.run(proc.args + [option, ""], input=raw, capture_output=True, timeout=32)
+                    assert negative.returncode and not negative.stdout
+                pixel_only = command + [result["source_sha256"]]
+                negative = subprocess.run(pixel_only, input=raw, capture_output=True)
+                assert negative.returncode and not negative.stdout
+                comparison = pixel_only + ["--reading", result["reading_sha256"]]
+                for flag, value in [("--page", "2"), ("--language", "tur" if lang == "eng" else "eng"),
+                                    ("--width", "825")]:
+                    changed = comparison.copy()
+                    changed[changed.index(flag)+1] = value
+                    if flag == "--width":
+                        changed[changed.index("--height")+1] = "360"
+                    negative = subprocess.run(changed, input=raw, capture_output=True, timeout=32)
+                    assert negative.returncode and not negative.stdout
+                checked = subprocess.run(comparison, input=raw, capture_output=True, timeout=32, check=True)
                 review = json.loads(checked.stdout)
                 assert review["corrected"] == reference
+                assert review["words"] == result["words"] and review["reading_sha256"] == result["reading_sha256"]
+                assert len(review["review_sha256"]) == 64
+                with tempfile.NamedTemporaryFile() as sidecar:
+                    replay = proc.args + ["--check", sidecar.name]
+                    for content in (proc.stdout, checked.stdout):
+                        sidecar.seek(0)
+                        sidecar.truncate()
+                        sidecar.write(content)
+                        sidecar.flush()
+                        receipt = subprocess.run(replay, input=raw, capture_output=True, check=True, timeout=32)
+                        fields = json.loads(receipt.stdout)
+                        assert fields["reading_sha256"] == result["reading_sha256"]
+                        assert not {"words", "reviewer", "corrected", "source_sha256"}.intersection(fields)
+                    sidecar.write(b" ")
+                    sidecar.flush()
+                    negative = subprocess.run(replay, input=raw, capture_output=True, timeout=32)
+                    assert negative.returncode and not negative.stdout
                 assert review["review"] == "visually checked transcription" and "verified" not in review
         if bad:
             ambiguous += int("suspect" in result["quality"])
@@ -81,6 +137,7 @@ for language, texts in [
             edits += distance(reference, text)
             chars += len(reference)
             for w in result["words"]:
+                assert 0 <= w["confidence"] <= 100
                 l, t, r, b = w["box"]
                 assert 0 <= l < r <= image.width and 0 <= t < b <= image.height
     if chars:

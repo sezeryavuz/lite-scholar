@@ -4,7 +4,7 @@
 set -eu
 : "${TESS_ARCHIVE:?}" "${TESS_DATA:?}" "${LEPT_PREFIX:?}"
 [ "$(uname -sm)" = "Darwin arm64" ] || { echo "Untested OCR platform" >&2; exit 1; }
-echo "39c4bf5a786227d60177b5d347621ca8ba9939adcfa748346bbcc87239fbb22a  $TESS_ARCHIVE" | shasum -a 256 -c -
+echo "39c4bf5a786227d60177b5d347621ca8ba9939adcfa748346bbcc87239fbb22a  $TESS_ARCHIVE" | shasum -a 256 -c -s -
 grep -qx 'Version: 1.85.0' "$LEPT_PREFIX/lib/pkgconfig/lept.pc"
 work=$(mktemp -d "${TMPDIR:-/tmp}/lite-scholar-ocr-build.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT

@@ -18,11 +18,12 @@ import (
 type Word struct {
 	Text       string    `json:"text,omitempty"`
 	Box        [4]uint32 `json:"box,omitempty"`
-	Confidence uint32    `json:"confidence,omitempty"`
+	Confidence uint32    `json:"confidence"`
 }
 type Transcription struct {
 	Page        int    `json:"page,omitempty"`
 	Engine      string `json:"engine,omitempty"`
+	Model       string `json:"model_sha256"`
 	Language    string `json:"language,omitempty"`
 	DPI         int    `json:"dpi,omitempty"`
 	Orientation int    `json:"orientation"`
@@ -66,15 +67,18 @@ func OCR(parent context.Context, language string, n, w, h int, gray []byte) (Tra
 	if e != nil || fmt.Sprintf("%x", sha256.Sum256(model)) != expected {
 		return v, invalid
 	}
+	v.Model = expected
+	v.Source = fmt.Sprintf("%x", sha256.Sum256(gray))
 	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(dir, "lite-ocr"), data, language, "page")
+	cmd := exec.CommandContext(ctx, filepath.Join(dir, "lite-ocr"), language, "page")
 	cmd.Dir = "/"
 	cmd.Env = []string{"LANG=C", "OMP_THREAD_LIMIT=1"}
 	header := make([]byte, 8)
 	binary.LittleEndian.PutUint32(header, uint32(w))
 	binary.LittleEndian.PutUint32(header[4:], uint32(h))
-	cmd.Stdin = io.MultiReader(bytes.NewReader(header), bytes.NewReader(gray))
+	// Send only the bytes checked above. The helper never reopens a model path.
+	cmd.Stdin = io.MultiReader(bytes.NewReader(model), bytes.NewReader(header), bytes.NewReader(gray))
 	out, e := cmd.StdoutPipe()
 	if e != nil {
 		return v, invalid
@@ -101,7 +105,7 @@ func OCR(parent context.Context, language string, n, w, h int, gray []byte) (Tra
 	if err != nil || len(b) > 2*MiB {
 		cancel()
 	}
-	if cmd.Wait() != nil || err != nil || len(b) > 2*MiB || !bytes.HasPrefix(b, []byte("LSO1")) {
+	if cmd.Wait() != nil || err != nil || len(b) > 2*MiB || !bytes.HasPrefix(b, []byte("LSO2")) {
 		return v, invalid
 	}
 	b = b[4:]
@@ -116,7 +120,9 @@ func OCR(parent context.Context, language string, n, w, h int, gray []byte) (Tra
 		}
 		word := Word{Text: string(b[:size])}
 		b = b[size:]
-		if !utf8.ValidString(word.Text) || strings.ContainsAny(word.Text, "\r\n\x00") {
+		if !utf8.ValidString(word.Text) || strings.IndexFunc(word.Text, func(r rune) bool {
+			return r < 32 || r == 127 || r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
+		}) >= 0 {
 			return v, invalid
 		}
 		for i := range word.Box {
