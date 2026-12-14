@@ -59,26 +59,40 @@ module.exports=async function comparePage(page,click,box){
     assert.ok(!await marked())
     await key('Show highlight')
     assert.ok(await marked())
-    for(const dimensions of [{width:1390,height:1050},{width:320,height:760}]){
-      await page.setViewportSize(dimensions)
+    for(const [width,height,smooth] of [[1390,1050,false],[320,760,false],[320,760,true]]){
+      await page.setViewportSize({width,height})
+      // Exercise the default and smooth scrolling preferences. Neither may
+      // split the two axes or leave movement pending after the zoom.
+      await view.evaluate((v,smooth)=>{
+        v.style.scrollBehavior=smooth?'smooth':''
+        return new Promise(resolve=>requestAnimationFrame(()=>resolve()))
+      },smooth)
       await key('Enlarge region')
-      const [dx,dy,scale,overflow]=await canvas.evaluate((c,[x,y,r,b])=>{
+      const offsets=await canvas.evaluate(async(c,[x,y,r,b])=>{
         const v=c.parentElement
-        return [(x+r)*c.clientWidth/2-v.scrollLeft-v.clientWidth/2,
+        const measure=()=>[(x+r)*c.clientWidth/2-v.scrollLeft-v.clientWidth/2,
           (y+b)*c.clientHeight/2-v.scrollTop-v.clientHeight/2,
           c.clientWidth/v.clientWidth,document.documentElement.scrollWidth>innerWidth]
+        const first=measure()
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        return [first,measure()]
       },box)
-      assert.ok(Math.abs(dx)<2&&Math.abs(dy)<2&&scale>=1.79&&!overflow,'Center the sign inside the magnified page')
+      for(const [dx,dy,scale,overflow] of offsets){
+        assert.ok(Math.abs(dx)<2&&Math.abs(dy)<2&&scale>=1.79&&!overflow,
+          `Center the sign inside the magnified page (${width}px, smooth=${smooth}, dx=${dx}, dy=${dy}, scale=${scale}, overflow=${overflow})`)
+      }
       await page.keyboard.press('Tab')
       await page.keyboard.press('Tab')
       assert.ok(await view.evaluate(node=>node===document.activeElement))
-      const before=await view.evaluate(node=>node.scrollLeft)
+      const before=await view.evaluate(v=>[v.scrollLeft,v.scrollTop])
       await page.keyboard.press('ArrowLeft')
-      await page.waitForFunction(x=>document.querySelector('.page-view').scrollLeft<x,before)
+      await page.keyboard.press('ArrowDown')
+      assert.ok(await view.evaluate((v,[x,y])=>v.scrollLeft<x&&v.scrollTop>y,before))
       await key('Fit page width')
       assert.ok(await view.evaluate(node=>node.scrollWidth<=node.clientWidth))
       assert.ok(await marked())
     }
+    await view.evaluate(v=>v.style.scrollBehavior='')
     assert.equal(requests,3,'Only two selections and the explicit retry may request a page')
     console.log('Digital page · inverted region refused, retry before confirmation, signed cell, original pixels, keyboard pan and fit at two widths')
   }finally{

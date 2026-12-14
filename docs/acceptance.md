@@ -80,6 +80,9 @@ check the behavior in a later build.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
+| Private directory on CI | 3de6bcb | passed | Native tests and [both](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211979246/job/151393564412) [container jobs](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211984767/job/151393581637) passed the backup regression. The runtime file digests matched |
+| PDF zoom | 3de6bcb | failed | The [Linux PR browser](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211984767/job/151393581987) missed the selected sign. Locally reproduced with smooth scrolling. An intermediate fix still left 24 pixels of keyboard movement |
+| PDF zoom and pan | tree a7576e532388 | passed | [The browser study](../scripts/page_view.cjs) checked centering within two pixels immediately and after repaint at 1390 and 320 px, including a smooth scrolling case. Verified pan in both axes, fit, request count and identical offline export on macOS |
 | Clean clone | 6e6da92 | passed | macOS arm64, private process mask. Both libraries started, 397 top-level tests passed with 12 opt-in skips, client and study passed, rollback to bd61924 verified in 0.168 s |
 | Backup test setup | 6e6da92 | failed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211459145) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211462781) checks failed before the damaged receipt assertion. Reproduced locally with umask 022 |
 | Private backup fixture | tree 942e411bd28e | passed | [The test](../internal/policy/continuity_test.go) lets the library create its own 0700 subdirectory. Both 022 and 077 masks reached the rejection and absence checks. The policy race suite passed under 022. Runtime unchanged |

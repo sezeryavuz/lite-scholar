@@ -29,9 +29,24 @@ function drawPassage(span,m,p,current,onReady){
   let image,marked=true
   function center(){
     const [x,y,r,b]=boxes[0]
-    view.scrollLeft=(x+r)*canvas.clientWidth/2-view.clientWidth/2
-    view.scrollTop=(y+b)*canvas.clientHeight/2-view.clientHeight/2
+    // Apply both coordinates together, even during an earlier keyboard pan.
+    view.scrollTo({
+      left:(x+r)*canvas.clientWidth/2-view.clientWidth/2,
+      top:(y+b)*canvas.clientHeight/2-view.clientHeight/2,
+      behavior:'instant'
+    })
   }
+  // A native key scroll may finish after the user fits and enlarges the
+  // page again. Pan in discrete steps and let the document take over at edges.
+  view.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return
+    const left=event.key==='ArrowLeft'?-40:event.key==='ArrowRight'?40:0
+    const top=event.key==='ArrowUp'?-40:event.key==='ArrowDown'?40:0
+    if(!left&&!top)return
+    const x=view.scrollLeft,y=view.scrollTop
+    view.scrollBy({left,top,behavior:'instant'})
+    if(view.scrollLeft!==x||view.scrollTop!==y)event.preventDefault()
+  })
   function paint(){
     const c=canvas.getContext('2d')
     c.clearRect(0,0,canvas.width,canvas.height)
