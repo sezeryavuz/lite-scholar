@@ -120,6 +120,7 @@ func (p Plan) Templates(c *Connections, now time.Time) ([]Template, error) {
 }
 
 type Execution struct {
+	Automatic   bool
 	Connections *Connections
 	Store       *library.Store
 	Ledger      *policy.Ledger
@@ -219,7 +220,7 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 			addGap("confirm an anonymous OpenAlex identifier lookup first to verify included balance")
 			continue
 		}
-		g := Grant{Actor: e.Actor, Library: st.Library, Project: st.Library, Run: x.run.ID, Generation: "anonymous", Plan: key, Start: start, Expiry: start.Add(time.Minute), Limits: policy.Default(), Manual: true, File: t.File, Probe: p.Probe, Rights: "personal metadata/1"}
+		g := Grant{Actor: e.Actor, Library: st.Library, Project: st.Library, Run: x.run.ID, Generation: "anonymous", Plan: key, Start: start, Expiry: start.Add(time.Minute), Limits: policy.Default(), Manual: !e.Automatic, File: t.File, Probe: p.Probe, Rights: "personal metadata/1"}
 		if p.Mode == "practice" && a.Provider == "datacite" {
 			addGap("practice · simulated source outage")
 			continue

@@ -37,6 +37,26 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		return
 	}
 	switch k {
+	case "watches":
+		if !p.allows("monitor:read") {
+			fail(w, 403, "scope")
+			return
+		}
+		all, err := s.watches()
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		if p.watch != "" {
+			filtered := []Watch{}
+			for _, item := range all {
+				if item.ID == p.watch {
+					filtered = append(filtered, item)
+				}
+			}
+			all = filtered
+		}
+		v = M{"enabled": s.Watches, "watches": all}
 	case "capabilities":
 		v = s.capabilities(p)
 	case "usage":
@@ -487,6 +507,9 @@ func errResult(e error) (int, M) {
 func (s *Server) post(r *http.Request, p *Principal, b, file []byte, first *firstReply) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
+	if k == "watches" {
+		return s.watchAction(p, id, op, b)
+	}
 	if k == "discoveries" {
 		return s.discover(p, b)
 	}

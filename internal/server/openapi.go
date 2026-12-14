@@ -125,7 +125,7 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
@@ -141,7 +141,12 @@ func models() M {
 		"job":               "job?=string state=string run?=string status_url?=string pages_processed?=integer",
 		"sessionInput":      "operation=string provider=string value?=string remove?=boolean",
 		"capabilities":      "sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
-		"delegation":        "operation=string library=string minutes=integer scopes=string[] plan?=Plan confirm?=string",
+		"watchList":         "enabled=boolean watches=Watch[]",
+		"watchApproval":     "request=WatchRequest confirm?=string",
+		"watchControl":      "action=string",
+		"watchState":        "id=string state=string",
+		"watchPreview":      "digest=string expires=string request=WatchRequest policy=string destinations=string[] retention=string[] forecast=Forecast[] remaining=Limits payable_usd=integer notice=string",
+		"delegation":        "operation=string library=string minutes=integer scopes=string[] watch?=string plan?=Plan confirm?=string",
 		"operationalClient": "token=string actor=string expires=string scopes=string[] role=string library=string",
 		"discovery":         "plan=Plan confirm?=string",
 		"disclosure":        "digest=string expires=string plan=Plan destinations=string[] session_inputs=string[] forecast=Forecast[] remaining=Limits deadline_seconds=integer payable_usd=integer notice=string",

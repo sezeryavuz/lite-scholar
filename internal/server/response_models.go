@@ -23,6 +23,8 @@ func outputFor(op operation, code string) string {
 			return "imported"
 		case "simulate":
 			return "simulationResult"
+		case "watch":
+			return "watchState"
 		case "subscribe":
 			return "registeredSchedule"
 		}

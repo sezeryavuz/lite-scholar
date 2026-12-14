@@ -26,6 +26,15 @@ func main() {
 	if e := syscall.Setrlimit(syscall.RLIMIT_CORE, &syscall.Rlimit{}); e != nil {
 		log.Fatal("could not disable core files")
 	}
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "client", "mcp":
+			os.Exit(clientMain(os.Args[1], os.Args[2:]))
+		case "--help", "help", "-h":
+			fmt.Println("lite-scholar serve | client | mcp | profiles | openapi | owner-new | owner-code | example | verify | check | convert | ocr | policy | storage | backup | restore\nUse client --help or mcp --help for scoped application access.")
+			return
+		}
+	}
 	if e := run(); e != nil {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
@@ -67,6 +76,7 @@ func run() error {
 	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
+	watches := flags.Bool("watches", false, "enable previously approved recurring metadata watches")
 	connections := flags.String("connect", "", "comma-separated public source IDs reviewed for this installation, off by default")
 	owner := flags.String("owner-key", "", "Ed25519 owner public key for unattended startup")
 	host := flags.Bool("hosted", false, "require verified volume and runtime authentication")
@@ -205,6 +215,7 @@ func run() error {
 		return fmt.Errorf("unknown, unsupported or expired connection profile")
 	}
 	defer app.StopJobs()
+	app.Watches = *watches
 	app.Announcements = *announcements && !*host && st.Profile.Version == "local/1"
 	app.Lab = *lab && !*host
 	app.Briefs = *briefs && !*host && st.Profile.Version == "local/1"

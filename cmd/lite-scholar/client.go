@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: Apache-2.0
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+)
+
+// These are fixed REST operations, not an HTTP proxy. Even in a fully
+// automated session no tool takes a URL, path, shell command or credential.
+type fields = map[string]any
+type action struct {
+	name, description, schema string
+	level                     int
+}
+
+var actions = []action{
+	{"profile", "Inspect the authenticated library, revision, scopes and snapshot restriction.", "", 0},
+	{"sources", "Inspect available sources, review dates, exclusions and scopes. No provider calls.", "", 0},
+	{"usage", "Read remaining requests, bytes, credits and reset windows.", "", 0},
+	{"results", "Read one ranked page with provenance. Follow next_cursor with the same run and lane.", "run limit? cursor? lane?", 0},
+	{"coverage", "Check attempted sources and gaps before interpreting a result count.", "run", 0},
+	{"edition", "Inspect a specific edition, its rights, metadata and notices.", "edition", 0},
+	{"passage", "Read an allowed passage and locator. Offsets are half-open UTF-8 bytes. Human review is required.", "edition section? start? end?", 0},
+	{"findings", "Inspect human judgments and contrary evidence for a run.", "run", 0},
+	{"export", "Preview a local reproducible snapshot. Repeat with the reviewed digest and revision for the exact bytes as base64.", "run revision digest?", 0},
+	{"job", "Read job state, progress and completed run ID.", "job", 0},
+	{"history", "List saved runs for a question, newest first.", "question", 0},
+	{"schedules", "Inspect authorized recurring plans and their activity history. No dispatch.", "", 0},
+	{"question", "Save a private research question and local search terms. No disclosure.", "original query turkish? from? to? key", 1},
+	{"search", "Preview a local search. Supply its plan digest to execute. Use a new key per write.", "question plan? key", 1},
+	{"discovery", "Preview practice or the exact owner-authorized public route. Repeat with confirm digest and fresh key only after review. No provider credentials.", "question mode provider? operation? terms? identifier? tag? confirm? key", 2},
+	{"run_watch", "Start one due slot of the exact watch granted by the owner. May disclose reviewed public terms.", "watch key", 2},
+	{"cancel", "Request cancellation of your active job. Prior usage remains charged.", "job key", 2},
+}
+var safeComponent = regexp.MustCompile("^[A-Za-z0-9_-]{1,120}$")
+var safeProblem = regexp.MustCompile("^[a-z][a-z_0-9]{0,79}$")
+
+func (a action) input() (fields, []string) {
+	props, required := fields{}, []string{}
+	for _, name := range strings.Fields(a.schema) {
+		k := strings.TrimSuffix(name, "?")
+		if k == name {
+			required = append(required, k)
+		}
+		rule := fields{"type": "string", "minLength": 1, "maxLength": 2048}
+		switch k {
+		case "limit":
+			rule = fields{"type": "integer", "minimum": 1, "maximum": 10}
+		case "revision", "start", "end":
+			rule = fields{"type": "integer", "minimum": 0, "maximum": 2147483647}
+		case "mode":
+			rule["enum"] = []string{"practice", "connected"}
+		case "key":
+			rule["description"] = "A unique request ID, 8–120 ASCII letters, digits, underscores or hyphens. Reuse only for an identical retry."
+			rule["minLength"] = 8
+			rule["maxLength"] = 120
+		}
+		props[k] = rule
+	}
+	return props, required
+}
+
+func (a action) accepts(in fields) bool {
+	props, req := a.input()
+	for _, k := range req {
+		if in[k] == nil {
+			return false
+		}
+	}
+	for k, x := range in {
+		r, ok := props[k].(fields)
+		if !ok {
+			return false
+		}
+		if r["type"] == "integer" {
+			i, e := strconv.Atoi(fmt.Sprint(x))
+			_, num := x.(json.Number)
+			if !num || e != nil || i < r["minimum"].(int) || i > r["maximum"].(int) {
+				return false
+			}
+		} else {
+			v, ok := x.(string)
+			if !ok || len(v) < r["minLength"].(int) || len(v) > r["maxLength"].(int) {
+				return false
+			}
+			switch k {
+			case "run", "question", "job", "edition", "watch", "key":
+				if !safeComponent.MatchString(v) {
+					return false
+				}
+			case "mode":
+				if v != "practice" && v != "connected" {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+type apiClient struct {
+	origin, token string
+	level         int
+	transport     *http.Transport
+}
+
+const maxToolBytes = 48 << 10
+
+func problem(code string, status int) fields {
+	return fields{"version": "1", "error": code, "status": status}
+}
+func (c *apiClient) fetch(path string, body any, key, match string) (any, fields) {
+	method := "GET"
+	var data []byte
+	if body != nil {
+		method = "POST"
+		data = library.JSON(body)
+	}
+	r, e := http.NewRequest(method, c.origin+"/v1/"+path, bytes.NewReader(data))
+	if e != nil {
+		return nil, problem("invalid_request", 0)
+	}
+	if path != "info" {
+		r.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	r.Header.Set("Accept", "application/json, application/problem+json")
+	if body != nil {
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Idempotency-Key", key)
+	}
+	if match != "" {
+		r.Header.Set("If-Match", strconv.Quote(match))
+	}
+	client := http.Client{Transport: c.transport, Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(r)
+	if err != nil {
+		return nil, problem("connection_unavailable", 0)
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, (4<<20)+1))
+	if err != nil || len(b) > 4<<20 {
+		return nil, problem("use_paged_rest", res.StatusCode)
+	}
+	if res.StatusCode < 200 || res.StatusCode >= 300 || res.Header.Get("Location") != "" {
+		var report struct{ Error struct{ Code string } }
+		code := "request_denied"
+		if json.Unmarshal(b, &report) == nil && safeProblem.MatchString(report.Error.Code) {
+			code = report.Error.Code
+		}
+		return nil, problem(code, res.StatusCode)
+	}
+	if match != "" {
+		if library.Hash(b) != match {
+			return nil, problem("digest_mismatch", 0)
+		}
+		return fields{"digest": match, "bytes": len(b), "base64": b}, nil
+	}
+	var value any
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	if d.Decode(&value) != nil || d.Decode(new(any)) != io.EOF {
+		return nil, problem("invalid_response", 0)
+	}
+	return value, nil
+}
+
+func (c *apiClient) call(name string, in fields) (fields, int) {
+	var a action
+	for _, x := range actions {
+		if x.name == name && x.level <= c.level {
+			a = x
+		}
+	}
+	if a.name == "" || !a.accepts(in) {
+		return problem("invalid_tool_or_input", 0), 2
+	}
+	info, issue := c.fetch("info", nil, "", "")
+	if issue != nil {
+		return issue, 4
+	}
+	i, _ := info.(fields)
+	v, _ := i["version"].(string)
+	if i["service"] != "LiteScholar" || i["origin"] != c.origin || !strings.HasPrefix(v, "1.") || i["contract"] != "/v1/openapi.json" {
+		return problem("incompatible_service", 0), 4
+	}
+	get := func(k string) string {
+		if in[k] == nil {
+			return ""
+		}
+		return fmt.Sprint(in[k])
+	}
+	path, match := "", ""
+	var body any
+	q := url.Values{}
+	switch name {
+	case "profile":
+		path = "session"
+	case "sources":
+		path = "capabilities"
+	case "usage":
+		path = "usage"
+	case "run_watch":
+		path = "watches/" + get("watch") + "/run"
+		body = fields{}
+	case "schedules":
+		path = "watches"
+	case "history":
+		path = "searches/" + get("question") + "/runs"
+	case "job", "cancel":
+		path = "jobs/" + get("job")
+		if name == "cancel" {
+			path += "/cancel"
+			body = fields{}
+		}
+	case "edition", "passage":
+		path = "editions/" + get("edition")
+		if name == "passage" {
+			path += "/passages"
+			for _, k := range []string{"section", "start", "end"} {
+				if in[k] != nil {
+					q.Set(k, get(k))
+				}
+			}
+		}
+	case "findings", "coverage", "results", "export":
+		path = "runs/" + get("run") + "/"
+		switch name {
+		case "results":
+			path += "hits"
+			q.Set("limit", "5")
+			for _, k := range []string{"limit", "cursor", "lane"} {
+				if in[k] != nil {
+					q.Set(k, get(k))
+				}
+			}
+		case "export":
+			path += "stream"
+			match = get("digest")
+			if match == "" {
+				path += "-preview"
+			}
+			q.Set("audience", "local")
+			q.Set("revision", get("revision"))
+		default:
+			path += name
+		}
+	case "question":
+		path = "searches"
+		b := fields{}
+		for k, v := range in {
+			if k != "key" {
+				b[k] = v
+			}
+		}
+		body = b
+	case "search":
+		path = "searches/" + get("question")
+		if in["plan"] == nil {
+			path += "/preview"
+			body = fields{}
+		} else {
+			path += "/runs"
+			body = fields{"mode": "local", "plan": in["plan"]}
+		}
+	case "discovery":
+		path = "discoveries"
+		p := fields{"mode": in["mode"], "question": in["question"], "pages": 1}
+		route := fields{}
+		for _, k := range []string{"provider", "operation", "terms", "identifier", "tag"} {
+			if in[k] != nil {
+				dest := k
+				if k == "identifier" {
+					dest = "id"
+				}
+				route[dest] = in[k]
+			}
+		}
+		if len(route) > 0 {
+			p["routes"] = []fields{route}
+		}
+		b := fields{"plan": p}
+		if in["confirm"] != nil {
+			b["confirm"] = in["confirm"]
+		}
+		body = b
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	value, issue := c.fetch(path, body, get("key"), match)
+	if issue != nil {
+		status := issue["status"].(int)
+		if status == 401 || status == 403 {
+			return issue, 3
+		}
+		return issue, 4
+	}
+	if m, ok := value.(fields); ok {
+		if name == "profile" {
+			delete(m, "csrf")
+			m["api_version"] = v
+		}
+		if name == "results" {
+			visible := map[any]bool{}
+			rows, _ := m["hits"].([]any)
+			for _, x := range rows {
+				if h, ok := x.(fields); ok {
+					if id, ok := h["edition"].(string); ok {
+						visible[id] = true
+					}
+				}
+			}
+			var selected []any
+			obs, _ := m["observations"].([]any)
+			for _, x := range obs {
+				if o, ok := x.(fields); ok {
+					if id, ok := o["edition"].(string); ok && visible[id] {
+						selected = append(selected, o)
+					}
+				}
+			}
+			for _, k := range []string{"observations", "discovery_plan", "sources", "context"} {
+				delete(m, k)
+			}
+			m["page_observations"] = selected
+			m["coverage_tool"] = "coverage"
+		}
+	}
+	out := fields{"version": "1", "data": value}
+	if len(library.JSON(out)) > maxToolBytes {
+		return problem("reduce_page_or_use_rest", 0), 4
+	}
+	return out, 0
+}
+
+func clientMain(mode string, args []string) int {
+	fs := flag.NewFlagSet(mode, flag.ContinueOnError)
+	origin := fs.String("origin", "http://127.0.0.1:8762", "trusted LiteScholar origin, no trailing slash")
+	profile := fs.String("profile", "read", "read, research (local writes) or discovery (including authorized public operations)")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "lite-scholar "+mode+" [flags]"+map[bool]string{true: " TOOL < arguments.json"}[mode == "client"]+" 3<private-pipe\nProvide the scoped token on anonymous pipe FD 3. Never use an owner cookie. client tools lists the input schemas.")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	level, ok := map[string]int{"read": 0, "research": 1, "discovery": 2}[*profile]
+	if !ok {
+		return 2
+	}
+	c := apiClient{origin: *origin, level: level, transport: &http.Transport{Proxy: nil, DisableKeepAlives: true, MaxResponseHeaderBytes: 16384}}
+	if mode == "client" && fs.Arg(0) == "tools" {
+		json.NewEncoder(os.Stdout).Encode(c.tools())
+		return 0
+	}
+	if (mode == "client" && fs.NArg() != 1) || (mode == "mcp" && fs.NArg() != 0) {
+		fs.Usage()
+		return 2
+	}
+	u, e := url.Parse(*origin)
+	if e != nil || u.User != nil || u.Hostname() == "" || *origin != u.Scheme+"://"+u.Host || u.Scheme != "https" && (u.Scheme != "http" || u.Hostname() != "127.0.0.1") {
+		fmt.Fprintln(os.Stderr, "Invalid trusted origin")
+		return 2
+	}
+	f := os.NewFile(3, "grant")
+	if f == nil {
+		return 3
+	}
+	defer f.Close()
+	st, e := f.Stat()
+	if e != nil || st.Mode()&os.ModeNamedPipe == 0 {
+		fmt.Fprintln(os.Stderr, "Expected a private token pipe on FD 3")
+		return 3
+	}
+	c.token, e = readCode(f)
+	if e != nil || !strings.HasPrefix(c.token, "access_") || !safeComponent.MatchString(c.token) {
+		return 3
+	}
+	if mode == "mcp" {
+		return c.stdio(os.Stdin, os.Stdout)
+	}
+	b, e := io.ReadAll(io.LimitReader(os.Stdin, 65537))
+	var input fields
+	if e != nil || len(b) > 65536 || library.Decode(b, &input) != nil || input == nil {
+		fmt.Fprintln(os.Stderr, "Expected a JSON object on stdin")
+		return 2
+	}
+	value, status := c.call(fs.Arg(0), input)
+	json.NewEncoder(os.Stdout).Encode(value)
+	return status
+}

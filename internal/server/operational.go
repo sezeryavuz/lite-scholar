@@ -99,16 +99,16 @@ func (s *Server) connectionInput(w http.ResponseWriter, p *Principal, b []byte) 
 	send(w, 200, s.capabilities(p))
 }
 
-var operationalScopes = []string{"records:read", "search:local", "passages:read", "import:write", "review:read", "export:create", "capacity:read", "monitor:read", "discovery:run", "search:public"}
+var operationalScopes = []string{"records:read", "search:local", "passages:read", "import:write", "review:read", "export:create", "capacity:read", "monitor:read", "monitor:run", "discovery:run", "search:public"}
 
 // An operational client is a short-lived delegate of this researcher in a
 // dedicated library. It never inherits provider credentials or owner controls.
 func (s *Server) issueOperator(w http.ResponseWriter, owner *Principal, b []byte) {
 	var in struct {
-		Operation, Library, Confirm string
-		Minutes                     int
-		Scopes                      []string
-		Plan                        *provider.Plan
+		Operation, Library, Confirm, Watch string
+		Minutes                            int
+		Scopes                             []string
+		Plan                               *provider.Plan
 	}
 	if library.Decode(b, &in) != nil || in.Library != owner.Library || in.Minutes < 1 || in.Minutes > 60 || len(s.sessions) >= 32 || !owner.consume(in.Operation) {
 		fail(w, 422, "invalid_grant_or_repeated_operation")
@@ -127,6 +127,18 @@ func (s *Server) issueOperator(w http.ResponseWriter, owner *Principal, b []byte
 	if !p.satisfies("records:read and search:local") || p.allows("export:create") && !p.satisfies(exportPermission) || p.allows("search:public") != (in.Plan != nil) || in.Plan == nil && in.Confirm != "" {
 		fail(w, 422, "scope_dependencies")
 		return
+	}
+	if p.allows("monitor:run") != (in.Watch != "") {
+		fail(w, 422, "watch_required")
+		return
+	}
+	if in.Watch != "" {
+		watch, err := s.watchByID(in.Watch)
+		if err != nil || watch.State != "active" || !now.Before(watch.Request.Expires) || !p.satisfies("monitor:read and discovery:run") {
+			fail(w, 403, "review_watch_first")
+			return
+		}
+		p.watch = in.Watch
 	}
 	if in.Plan != nil {
 		plan := *in.Plan

@@ -160,6 +160,12 @@ func (s *Store) Authorized(v Subscription, tick Tick) bool {
 	return err == nil && current.State == "active" && v.Grant != "" && current.Grant == v.Grant && current.Lineage == v.Lineage && current.Flight == tick.Flight && s.Now().Before(current.ValidUntil)
 }
 func (s *Store) interruptSchedules(restore bool) error {
+	if restore {
+		// Keep the audit trail, but restored watch IDs can never dispatch.
+		if _, err := s.DB.Exec("update checkpoint set k='restored_'||k where substr(k,1,6)='watch_'"); err != nil {
+			return err
+		}
+	}
 	schedules, e := s.Subscriptions("")
 	if e != nil {
 		return e

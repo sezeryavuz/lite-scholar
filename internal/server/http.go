@@ -30,6 +30,8 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	watchPreview                         disclosure
+	watch                                string
 	abort                                context.CancelFunc
 	disclosure                           disclosure
 	inputs                               map[string]sessionInput
@@ -61,6 +63,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	Watches        bool
 	Connections    *provider.Connections
 	running        *runningJob
 	stopping       bool
@@ -716,6 +719,7 @@ func (s *Server) Maintain() {
 		_, _ = s.Store.Clean(p.Digest)
 	}
 	_ = s.Store.Expire()
+	s.dueWatches()
 	s.constrainCache()
 	_, _ = s.Store.DB.Exec("delete from receipt where expires<=?", s.Store.Now().Unix())
 }
