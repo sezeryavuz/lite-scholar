@@ -10,6 +10,10 @@
 
 Discover relevant reports in a local research library, track what changed between searches and check a claim against the exact passage in a particular edition.
 
+For AI-assisted research, a scoped stdio client can inspect a study and run a permitted search using the same API.
+
+[Try a study](#try-a-study) · [Connect an AI assistant](docs/assistants.md) · [Developer API](docs/integration.md)
+
 **Development build.** Search, screening, document inspection and replay work offline. Manual HTTPS connections are optional and off by default. Tests use authored responses. [Live samples](docs/connections.md#one-request-samples) cover two useful operations. Signed distribution remains unverified.
 
 ## Try a study
@@ -186,7 +190,7 @@ Keep the executable, helper, adjacent library and notices together. Do not bypas
 
 ![Local files, practice data or explicitly approved provider records enter a private SQLite library. The browser and scoped API inspect saved editions, decisions and gaps, then verify the offline export.](docs/assets/flow.svg)
 
-One Go coordinator embeds the browser UI and serves [versioned REST](docs/api.md) with an [OpenAPI contract](api/openapi.json). SQLite FTS5 supports literal and ranked retrieval. A restricted PDFium child maps physical pages. The [Docker rehearsal](docs/hosting.md) uses a non-root service, a single `/data` mount and denied egress. Hosting remains unverified.
+One Go coordinator embeds the browser UI and serves [versioned REST](docs/api.md) with an [OpenAPI contract](api/openapi.json). SQLite FTS5 supports literal and ranked retrieval. A restricted PDFium child maps physical pages. The [Docker rehearsal](docs/hosting.md) uses a non-root service, a single `/data` mount and denied egress. The optional [private service](docs/private-service.md) uses a mutually authenticated entry and disables document processing and provider traffic.
 
 | Question | Where to look |
 |---|---|
@@ -205,7 +209,7 @@ at least 3 GiB of usable disk at initialization and a 512 MiB reserve.
 cover disposable local data. Railway needs separate access, volume, rights,
 recovery and budget checks. See the [private Docker setup](docs/hosting.md#private-docker-service) and [sign-in without a terminal](docs/hosting.md#unattended-restarts) before configuring a service.
 
-See [development scope](docs/acceptance.md#standalone-integration)
+See [reviewed recurring searches](docs/watches.md), [development scope](docs/acceptance.md#standalone-integration)
 for the tested boundaries and [future work](docs/future-work.md) for
 interface, evaluation and platform follow-up.
 

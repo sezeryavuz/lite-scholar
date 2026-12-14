@@ -97,7 +97,7 @@ requires its own authorization. Nothing silently changes provider.
   requests. A public registration address is visible to the named provider.
 - Keep provider secrets in a separate user-controlled credential manager.
   Supply a value only for a reviewed session. Never use the owner signing key,
-  application bearer or other service's token. Persistence is disabled.
+  application bearer or other service's token. Persistent secrets are never stored in the library. See the [optional runtime input](#protected-runtime-input).
   The self-hosted operator controls process memory, TLS termination and
   logging. Use trusted infrastructure and disable request recording.
 - New installations allow 48 metadata starts and 12 MiB decoded per run,
@@ -125,6 +125,30 @@ requires its own authorization. Nothing silently changes provider.
   dispatch. Links identify the review sources or the unresolved source to
   revisit. Numbers labeled local are product limits. Individual accounts
   and other users on the same IP may reduce usable capacity.
+
+## Protected runtime input
+
+Session entry, replacement and removal remain the default. On Linux an
+operator with a protected [systemd credential service](https://systemd.io/CREDENTIALS/)
+can opt into `serve --system-credentials`. Use a dedicated non-root unit and
+`LoadCredentialEncrypted=` with an encrypted credential named
+`LIBRARY_ID.opencitations`, substituting the exact library ID and approved
+provider. Create it through a private pipe into
+[systemd-creds](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html)
+using authenticated TPM-backed encryption. Keep encrypted source and
+keys outside the volume and backups. Verify with `systemd-creds list`
+that the credential is secure. Keep unverified installations session-only.
+
+Only a service-owned mode 0400 single file on the dedicated read-only
+ramfs mount with noexec, nosuid and nodev is accepted. No secret is taken
+from an environment variable. The owner must deliberately choose **Load
+protected input** or send `load:true` instead of a value. This creates a
+15-minute session, never a recurring grant. Replace the protected source
+under the same name, restart the unit and load again to rotate. To delete,
+remove the session, withdraw the encrypted source and unit mapping, restart,
+and revoke at the issuer. Neither the browser nor an application client can
+delete the operator's external credential. Synthetic checks cover the mount
+policy and session. A real TPM deployment needs separate verification.
 
 ## Source matrix
 

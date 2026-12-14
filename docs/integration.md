@@ -4,6 +4,8 @@ Start from a [built checkout](../README.md#build-from-source). Python 3.11+
 needs only its standard library. The browser, a notebook and a separate
 application use the same REST API. No agent runtime or database driver is required.
 
+See also [CLI and assistant access](assistants.md) and [reviewed recurring tasks](watches.md).
+
 ## Run a complete offline study
 
 ```sh
@@ -47,7 +49,8 @@ is removed on exit. No provider, paid account or external license is required.
 | `review:read` | With passages, read reviews, findings and study relationships. |
 | `export:create` | Also needs review and passage read. Pin the revision before confirming. |
 | `capacity:read` | Read storage and installation usage. |
-| `monitor:read` | Read saved simulated calendars. No schedule creation or worker authority. |
+| `monitor:read` | Read saved calendars and approved watches. No schedule creation. |
+| `monitor:run` | With monitor read, discovery and one approved `watch` ID, start a due slot. |
 | `discovery:run` | Preview and run the fixed offline exercise, inspect progress and cancel own job. |
 | `search:public` | Also needs discovery and the owner's exact reviewed plan. Single use, no provider secrets, probes or downloads. |
 

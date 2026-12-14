@@ -1,6 +1,6 @@
 # Operating a single private instance
 
-**Status** — Local rehearsal only. No running service, deployment integration,
+**Scope** — This guide covers the full image. A separate [private metadata profile](private-service.md) supports a smaller service with no reader or outbound dialer. No running service, deployment integration,
 automatic preview or public endpoint is required. The standard quickstart
 uses loopback. A network deployment needs separate decisions about privacy,
 operations, cost, build trust, authentication and rights.

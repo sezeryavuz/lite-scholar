@@ -5,6 +5,22 @@ after changes. Provider tests and assessment data are synthetic. The public
 checks do not establish independent judgments, grant data rights or authorize a
 release.
 
+## Connected clients and private service
+
+2026-12-14 UTC. This section supersedes the earlier deferred client and
+simulated-only scheduling rows. Historical failures below remain open
+where a new check does not resolve their cause.
+
+| Classification | Evidence | Boundary |
+|---|---|---|
+| Verified locally | `1313482` clean checkout, Go 1.27.5, macOS arm64, all ten packages passed normal and race suites. [Independent MCP client](../scripts/bridge.py), CLI and REST compare two editions and a canonical snapshot. | [Client coverage](assistants.md#compatibility-boundary) distinguishes registration, handshake and tool calls. |
+| Verified locally | `5f0c60f` protected transport checks, 186 top-level provider passes with network denial before widening a diagnostic. [Bounded samples](connections.md#one-request-samples) replayed offline. | One dataset DOI and one partial story page, no general language or quality claim. |
+| Implemented, selective verification | `224726b` durable watch reservations, pause, resume, expiry checks and automatic accounting. `d09b212` protected input gate and removal. | Practice and simulated time only. No live monitoring. Hardware-backed secret loading still requires an equipped host. |
+| Implemented, platform verification | `1313482` [private Docker smoke](../scripts/private_smoke.py) with a static arm64 binary mounted read-only on a Linux VM, real TLS client denial and authenticated synthetic study. | Docker VM storage was full. Native amd64 image evidence belongs to the corresponding CI run. No PDF intake in this profile. |
+| External service dependency | Crossref consistency conflict, OpenAlex rejected data and arXiv unavailable. Other profiles retain their [specific decisions](connections.md#source-matrix). | No retries. Direct remote MCP is off pending verified OAuth. |
+| Independent decisions | Real multilingual relevance, OCR visual review, claims, release, licensing and independent native rebuild. | Candidate comparison now prefers Xcode 26.0.1 when installed. Compare exact file hashes, not target version alone. |
+| Optional | [Follow-up](future-work.md) including additional client platforms, localization and model evaluation. | No mandatory external model, orchestrator, cloud or account. |
+
 ## Standalone integration
 
 Current status on 2026-12-14 UTC. This table supersedes older scope
