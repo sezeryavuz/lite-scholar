@@ -47,6 +47,13 @@ async function main(){
       finally{release()}
     }
     await page.locator('#workspace').waitFor()
+    if(process.argv.includes('--rights-tabs')){
+      await require('./rights-tabs.cjs')(page,click,origin)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--finding-links')){
       await require('./finding-links.cjs')(page,click)
       await require('./finding-notes.cjs')(page,click)

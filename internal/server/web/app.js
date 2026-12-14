@@ -56,6 +56,12 @@ async function request(path,body,method,signal,expected) {
   if(!r.ok) {
     const v=await r.json()
     const retry=r.headers.get('Retry-After')
+    if(r.status===401&&csrf){
+      resetVisibleResearch()
+      $('workspace').hidden=true
+      location.reload()
+      throw Error('The session expired. Please sign in again.')
+    }
     if(r.status===429&&v.error?.code==='rate'&&retry)throw Error('Local session limit reached. Retry in '+retry+' seconds.')
     if(path.endsWith('/locate')&&r.status===409)throw Error('Several matches. Clear the literal and enter the original byte range.')
     if(path.endsWith('/locate')&&r.status===404)throw Error('No unique match. Check the exact spelling, line breaks and edition.')
@@ -127,7 +133,7 @@ $('login').onsubmit=act(async()=>{
   if(!r.ok) throw Error('Sign-in failed. Check the one-time code or restart the local service.')
   await start()
 })
-$('logout').onclick=act(async()=>{await request('session',{},'DELETE');location.reload()})
+$('logout').onclick=act(async()=>{await request('session',{},'DELETE');accessUpdates?.postMessage('logout');location.reload()})
 $('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
 $('new').onclick=()=>{
   resetReading()
@@ -1046,6 +1052,56 @@ function manageReaders(lab) {
     }))
 }
 let access=''
+
+// A same-origin tab can clear its view immediately. Do not put IDs,
+// account state, queries or document data in a notification or storage.
+let accessUpdates
+try{accessUpdates=new BroadcastChannel('lite-scholar-view')}catch{}
+function resetVisibleResearch(){
+  eraseInputs(document)
+  if($('modal').open)$('modal').close()
+  $('panel').replaceChildren()
+  $('panelTitle').textContent=$('error').textContent=''
+  resetReading()
+  $('tools').hidden=true
+  $('mode').textContent='Access changed'
+}
+if(accessUpdates)accessUpdates.onmessage=({data})=>{
+  if(data!=='rights'&&data!=='logout')return
+  if(data==='logout'){
+    if(csrf){
+      resetVisibleResearch()
+      $('workspace').hidden=true
+      location.reload()
+    }
+    return
+  }
+  if(access){
+    access=''
+    $('limited').replaceChildren()
+    $('limited').hidden=true
+    $('welcome').hidden=false
+    $('message').textContent='Source rights changed. Check current access before reopening.'
+    return
+  }
+  if(!csrf)return
+  const id=run?.id||$('runs').value
+  resetVisibleResearch()
+  const notice=el('p','Source rights changed in another tab. This view and its unsaved drafts were cleared.','warning')
+  $('message').replaceChildren(notice)
+  if(id){
+    const reopen=button('Reopen snapshot',()=>openRun(id))
+    $('message').append(reopen)
+    reopen.focus()
+  }
+}
+window.addEventListener('pageshow',event=>{
+  if(event.persisted){
+    resetVisibleResearch()
+    $('workspace').hidden=$('limited').hidden=true
+    location.reload()
+  }
+})
 async function scoped(path,body,revision,method) {
   const headers={'Authorization':'Bearer '+access}
   if(body) {
@@ -1162,8 +1218,10 @@ async function withdraw(m) {
   const {digest}=await request('owner/withdraw',{edition:m.id})
   panel('Rights withdrawal',el('h2',m.title),el('code',m.id),
     el('p','This permanently removes access, search terms, linked review content and unshared source files. Earlier snapshots will show a rights gap. Previously distributed copies and external backups need separate action.'),
+    el('p','Close other views first. Connected tabs in this browser clear open records and unsaved review drafts. Other devices and browser profiles may keep displayed copies until closed.','warning'),
     row(button('Cancel',()=>$('modal').close()),button('Withdraw this edition permanently',async()=>{
       await request('owner/withdraw',{edition:m.id,confirm:digest})
+      accessUpdates?.postMessage('rights')
       $('modal').close()
       await openRun(run.id)
       $('message').textContent='Rights withdrawn. Record the edition ID for any future restore.'
@@ -1451,19 +1509,19 @@ async function findings(){
   const token=navigation
   const report=await request('runs/'+run.id+'/findings')
   if(token!==navigation)return
-  if(JSON.stringify(events.issues)!==JSON.stringify(report.issues||[])){
+  // Withdrawal and expiry can change access without changing the event
+  // sequence. Compare the visible edition set before reusing any UI state.
+  const visible=new Set((report.families||[]).flatMap(g=>g.editions||[]))
+  const current=()=>visible.size===hits.length&&hits.every(h=>visible.has(h.edition))&&
+    events.revision===report.revision&&JSON.stringify(events.issues)===JSON.stringify(report.issues||[])
+  if(!current()){
     const id=run.id
     await openRun(id)
-    if(!run||run.id!==id||JSON.stringify(events.issues)!==JSON.stringify(report.issues||[]))throw Error('The citation checks changed. Reopen Findings.')
-  }
-  if(events.revision!==report.revision){
-    const current=await request('runs/'+run.id+'/review-state')
-    if(token!==navigation)return
-    if(current.revision!==report.revision)throw Error('Review changed. Please reopen Findings.')
-    setReviewState(current)
+    if(navigation!==token+1||run?.id!==id)return
+    if(!current())throw Error('Access or review changed. Reopen Findings.')
   }
   const replication=report.reviewed_replication_pairs?
-    quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' across '+quantity(report.units_in_reviewed_pairs,'unit'):'No reviewed replication pairs'
+    quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' across '+quantity(report.units_in_reviewed_pairs,'unit'):'0 reviewed replication pairs'
   panel('Findings',el('h2','What does the evidence say?'),
     el('p',quantity(report.linked_study_units,'linked study unit')+' · '+replication+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
     el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
