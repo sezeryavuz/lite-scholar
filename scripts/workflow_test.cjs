@@ -76,6 +76,7 @@ assert.equal(tag.match(/needs: gate/g).length,2)
 for(const workflow of [verify,tag]){
   const native=workflow.split('  native:\n')[1].split(/\n  \w+:\n/)[0]
   const installed=native.indexOf('npm ci --ignore-scripts --no-audit --no-fund')
+  assert.match(native,/^      - run: python3 -B scripts\/candidate\.py --observe$/m)
   const inventory=native.indexOf('- run: python3 -B scripts/tool_inventory.py')
   assert.ok(installed>native.indexOf('go -C tools/checks mod download')&&native.includes('go -C tools/checks mod download'))
   assert.ok(inventory>installed&&inventory<native.indexOf('npm test'),'verify installed tools before browser execution')

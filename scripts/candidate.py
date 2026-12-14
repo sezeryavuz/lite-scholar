@@ -63,7 +63,7 @@ def archive(folder, dest, epoch):
             verify_input(folder.parent / member.name, digest)
 
 
-def build(folder):
+def build(folder, observe=False):
     # Package only fresh outputs from tracked files in the reviewed tree.
     verify()
     self_test()
@@ -85,9 +85,11 @@ def build(folder):
             os.chdir(source)
             subprocess.run(["make", "build"], check=True, env=env)
             subprocess.run(["helpers/pdf/build.sh"], check=True, env=env)
-            package(folder, sha, epoch)
+            artifact, digest = package(folder, sha, epoch)
         finally:
             os.chdir(before)
+    if observe:
+        subprocess.run([sys.executable, "-B", "scripts/observe.py", artifact, digest], check=True)
 
 
 def package(folder, sha, epoch):
@@ -150,6 +152,7 @@ def package(folder, sha, epoch):
         verify_input(folder / rel, digest)
     print("Unsigned native candidate", target, sha)
     print(checksum.read_text(), end="")
+    return output, file_digest(output)
 
 
 def failure_code(error):
@@ -170,15 +173,16 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--observe", action="store_true", help="check the unpacked example in a clean browser")
     args = parser.parse_args()
     if args.out:
         path = args.out.resolve()
         require(not path.is_relative_to(Path(__file__).resolve().parents[1]), "repository output")
         path.mkdir(mode=0o700, parents=True, exist_ok=False)
-        build(path)
+        build(path, args.observe)
     else:
         with tempfile.TemporaryDirectory(prefix="lite-scholar-candidate-") as tmp:
-            build(Path(tmp))
+            build(Path(tmp).resolve(), args.observe)
 
 
 if __name__ == "__main__":
