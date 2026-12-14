@@ -263,7 +263,7 @@ func TestLegacyAdmission(t *testing.T) {
 }
 
 func TestBackupRejectsInconsistentUsage(t *testing.T) {
-	root := t.TempDir()
+	root := filepath.Join(t.TempDir(), "library")
 	st, e := library.Open(root, false)
 	if e != nil {
 		t.Fatal(e)

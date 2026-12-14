@@ -80,6 +80,9 @@ check the behavior in a later build.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
+| Clean clone | 6e6da92 | passed | macOS arm64, private process mask. Both libraries started, 397 top-level tests passed with 12 opt-in skips, client and study passed, rollback to bd61924 verified in 0.168 s |
+| Backup test setup | 6e6da92 | failed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211459145) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49211462781) checks failed before the damaged receipt assertion. Reproduced locally with umask 022 |
+| Private backup fixture | tree 942e411bd28e | passed | [The test](../internal/policy/continuity_test.go) lets the library create its own 0700 subdirectory. Both 022 and 077 masks reached the rejection and absence checks. The policy race suite passed under 022. Runtime unchanged |
 | Local example | b8acbb6 | passed | 40 anchors, 20 negatives, contrary and unsupported cases. Browser and CLI file equality |
 | Installation policy | 636cc9e | passed | UTC day, shared manual reserve, operator ceilings, 429, restart and credit tests |
 | Discovery | 0db1279 | passed | Controlled transport, empty library, route receipts and isolated missing-page retry |
