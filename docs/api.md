@@ -86,6 +86,48 @@ target. Its verification is suspended in the current findings. Reinspect the
 new quotation and explicitly revise the claim to use it. Historical readings
 of `/findings?revision=…` keep the earlier citation, subject to current access.
 
+### Save an interpretation
+
+`POST /v1/claims` uses the `claimRequest` schema with `review:write`. On the
+synthetic study at revision 15, an example body is
+
+```json
+{
+  "run": "s1",
+  "edition": "e2",
+  "form": "interpretation",
+  "claim": "The revised account reports cooling in plot A.",
+  "conditions": "Noon measurement under shade at one plot.",
+  "stance": "supports",
+  "evidence": ["ev1"],
+  "reason": "The reported comparison is local to this plot.",
+  "methods": "Sensor calibration needs separate review.",
+  "note": "Check the field notebook."
+}
+```
+
+Use a fresh idempotency key and the current quoted revision. Save the returned
+ID for `prior`. The reviewer comes from the authenticated principal. Keep
+each rationale and statement nonblank. Conditions are optional up to 512
+UTF-8 bytes and method notes up to 2,048. Method notes are human comments.
+The optional `note` stays visible to authorized private review readers and
+in local exports. The cited summary omits it. Shareable bundles omit claims.
+
+Use distinct active evidence IDs from that run and edition, in inspection
+order. Paraphrases and stances `supports`, `challenges` and `mixed` need
+passages. The three stances require a research or data record. Use
+`abstract only` for an available abstract with no body links and `discussion`
+for discussion or news. A source-free entry may be `unresolved` or
+`unsupported` without evidence.
+
+Read `/v1/runs/{id}/findings` for the current projection. Inspect
+`binding_issue`, `verified`, `warning`, the original claim run, and the
+coverage of that run. Each ID in `verified` checks the quotation only.
+`units_in_reviewed_pairs` counts distinct units across the reviewed
+replication pairs. `citation_counts` contains individual dated observations
+for this snapshot. Never sum repeated observations or substitute the current
+snapshot for an older claim. Read [the worked comparison](science.md#compare-findings-and-corrections).
+
 ## Expand the simulated search
 
 Use `POST /v1/simulations` with a fresh idempotency key at each step.

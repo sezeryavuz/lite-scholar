@@ -114,3 +114,24 @@ synthetic upload and the change list. A file requires affirmative local
 permission. Other grants start unchecked. The UI sends a generic name.
 The browser, local account and operator can still see user-selected data.
 A manual choice in any lane must never announce new external activity.
+
+## Clear open views after withdrawal
+
+A successful withdrawal removes the edition from future reads. A browser tab
+can still hold a response it received earlier. Close other views and finish
+unrelated drafts first. In the current browser profile, tabs that receive
+the same-origin notification hide the open report, reader, list and unsaved
+drafts. The notification contains only the constant `rights`. Reopening
+the snapshot requires a new user action and checks the server again.
+
+Other devices, private browsing contexts and browsers without a working
+tab channel may retain the old display until closed. An API withdrawal
+has no browser broadcast. **Findings** compares the current visible editions
+before reusing the reader, even if the review revision is unchanged. Never
+use the event counter alone to authorize a cached response. Previously
+downloaded bundles and screenshots require separate handling.
+
+Use `node scripts/browser.cjs --rights-tabs` with a disposable synthetic
+library. Check the original response, two withdrawals at the same revision,
+the rights omissions, an empty open view and cross-tab sign-out. The test
+uses no persistence or polling for the notification.

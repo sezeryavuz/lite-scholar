@@ -16,6 +16,8 @@ approve a release.
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
 | Local study and replay | 92c8e5e | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Findings and corrections | 5f9a6fd | passed | [Byte ranges, source context, review notes and revisions](science.md#compare-findings-and-corrections). Independent assessment open |
+| Withdrawal in the browser | 5f9a6fd | passed | [Connected tabs and direct API](security-review.md#clear-open-views-after-withdrawal). External copies require separate handling |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
 | Manual announcement links | ac442bb | passed | [Owner annotations](sources.md#record-a-manual-announcement), interval search and separate permission cutoffs. No remote operation |
 | Local file comparison | ebb16c1 | passed | [Manual selection and review](api.md#compare-a-local-file-with-a-source) through the browser, distinct edition, no automatic index or study assignment |
@@ -27,7 +29,7 @@ approve a release.
 | OCR exercise | 30272ed | passed | [Local language checks](ocr.md), visual confirmation still required |
 | Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
 | Small host exercise | 82962d3 | passed | [Isolated Linux rehearsal](measurements.md#matched-reader-and-coordinator-at-82962d3) and [cost assumptions](hosting.md) |
-| Native CI and local candidate | 5549e3c | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49174383163) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49174386626). Unsigned archives only |
+| Native CI and local candidate | 92c8e5e | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180396266) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180399332). Unsigned archives only |
 | Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
 | Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
 | Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
@@ -363,3 +365,13 @@ check the behavior in a later build.
 | Manual announcement API | ac4bc9c | passed | Two source profiles, 43 invalid inputs, immutable annotations, separate report DOI, permission and policy cutoffs, overlapping event dates, independent retention and share omissions. 77 validated responses, 66 paths, 160 schemas |
 | Announcement controls | ac442bb | passed | Three 320 px browser passes. Default intake absent, hosted CLI refused before initialization. Real provider terms, feeds and post contents remain untested |
 | Multi-passage navigation | ac442bb | failed | A finding citing the three bytes for the measured value opened the first stored sentence in that edition. Event, quote and digest were intact |
+| GitHub verification | 92c8e5e | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180396266) and [draft PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180399332). Each completed native Ubuntu and macOS, container and required checks |
+| Exact finding links | 2223f5d | passed | [Browser regression](../scripts/finding-links.cjs) for two quotes from one edition, an in-flight review edit, unavailable review and four changed response fields |
+| Finding validation | 2223f5d | failed | Nine of 13 extra cases accepted invalid input, including unbound citations, missing summaries, incorrect discussion labels and blank text |
+| Source and review binding | 067affb | passed | [Thirteen invalid cases, five historical patterns](../internal/library/claim_binding_test.go) and eight valid examples. Earlier history remains intact. Five synthetic abstention cases now include the stated abstract, with unchanged body text and judgments |
+| Reviewer notes and counts | 4a63645 | passed | [Two citations, conditions, note privacy, old and new revisions](../internal/library/claim_notes_test.go). Recorded zero and two citations in different snapshots. 80 actual responses, four negative controls, 66 OpenAPI paths and 162 schemas |
+| Finding editor | e1302bc | passed | [Controlled correction](../scripts/finding-notes.cjs), separate unlinked finding, original coverage and keyboard links at 320 px. A mixed old executable and new expectation failed locally. Three matching runs passed the targeted browser scenarios |
+| Cross-tab withdrawal | e1302bc | failed | A second tab could withdraw a visible source. After closing Findings the old reader, list and coverage remained visible even though the API no longer returned the record |
+| Study count in the walkthrough | e1302bc | failed | A follow-up browser check expected a numeric zero for reviewed replication pairs. The header used a word for zero |
+| Cross-tab and API checks | 5f9a6fd | passed | Three [browser passes](../scripts/rights-tabs.cjs), including two withdrawals at the same revision, open modal, no background reads on a rights signal and sign-out |
+| Reading and review | 5f9a6fd | passed | Default browser walkthrough, numeric study counts, claims and correction history, two independent reader decisions, cited summaries and identical canonical export |

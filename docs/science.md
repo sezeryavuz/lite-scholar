@@ -77,6 +77,44 @@ Run `node scripts/browser.cjs --compare` after the browser test setup.
 It checks the sample digit and hashes, exact jumps, altered response,
 missing heading, Unicode, decimal sign and 320 px inspection.
 
+## Compare findings and corrections
+
+In the synthetic study, download the untouched revision first so you can
+check its [published digest](../README.md#replay-the-saved-finding). Work
+in a disposable copy for the following exercise.
+
+1. Open the revised plot A report. In **Locate another passage**, enter
+   `Results` and the unique literal `2 C`. Compare its surroundings. The
+   three UTF-8 bytes in `[49, 52)` sit inside the sentence in `[8, 63)`.
+   Confirm the shorter passage only after the comparison.
+2. Choose **Add interpretation** and select the three-byte passage under
+   **Verified evidence**. Under **Cite additional passages** select the full
+   sentence. Record exactly what was measured and the plot, time and
+   treatment in **Conditions**. Explain why this comparison does or does
+   not support the narrow statement. Add a method note on missing controls
+   or sample size. Keep personal reminders in **Private reviewer note**.
+3. In **Findings**, inspect both links with the keyboard. They must select
+   different ranges on the same edition. Check **Partial coverage** for the
+   throttled route. Use the contrary plot B abstract, the practitioner
+   concern and the unsupported yield claim to test the limits of the
+   statement. A dataset can document an input. It adds no trial.
+4. Choose **Revise interpretation** on your own card. Save a correction and
+   inspect **Earlier wording**. A replaced passage must be chosen again even
+   when its text is identical. On a stale view, reopen the original snapshot.
+   Rights and integrity are checked at read time. A link may become unavailable.
+
+Use **Add unlinked finding** to retain an unresolved question or unsupported
+claim. It cannot acquire a verification mark from another result. A citation
+count, if present, belongs to the provider observation at its capture time.
+Zero means the provider reported zero. Missing counts remain unknown.
+Study numbers are local to the displayed report. Compare the named units,
+related editions and reviewed replication pairs before counting observations.
+Several pair judgments can involve the same unit.
+
+Run `node scripts/browser.cjs --finding-links` after the browser setup to
+exercise this path with authored inputs. No browser test can determine whether
+a source supports an interpretation.
+
 ## Review a cited summary
 
 Start `bin/lite-scholar serve --briefs --example --data "$(mktemp -d)"` on loopback. Only the signed-in owner can open **Findings → Review cited summary**. In a new study, enter the scope when comparing words in context, then attach that evidence to your paraphrase or interpretation. The view lists the original statements with their exact quotations. It makes no new inference, accepts no prompt and uses no model. Nothing runs in the background.
