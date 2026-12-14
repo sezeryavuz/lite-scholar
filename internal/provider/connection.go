@@ -114,13 +114,15 @@ func Connect(names string, now time.Time) (*Connections, error) {
 			// Dial a checked literal. TLS still verifies the original DNS name.
 			// The transport has no connection reuse or implicit redirect handler.
 			dial := net.Dialer{Timeout: 4 * time.Second}
+			// Do not silently attempt a second address after a failed dial.
+			selected := addresses[0]
 			for _, ip := range addresses {
-				conn, err := dial.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))
-				if err == nil {
-					return conn, nil
+				if ip.Is4() {
+					selected = ip
+					break
 				}
 			}
-			return nil, errors.New("connection unavailable")
+			return dial.DialContext(ctx, "tcp", net.JoinHostPort(selected.String(), port))
 		},
 	}
 	return c, nil

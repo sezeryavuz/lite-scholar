@@ -351,6 +351,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				if err != nil {
 					x.Status = "invalid"
 					c.Reason = "schema or rights"
+					if parseTemplate.connected && (t.Query.Provider == "crossref" || t.Query.Provider == "crossref_polite") {
+						c.Reason = depositFailure(parseTemplate, data, err)
+					}
 				}
 				if err == nil {
 					x.Status = p.Status

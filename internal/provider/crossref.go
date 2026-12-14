@@ -417,3 +417,27 @@ func crossrefRecord(q Query, a obj) (Record, error) {
 	}
 	return r, nil
 }
+
+// Only fixed categories leave the broker. Never retain upstream error text,
+// rejected titles, URLs or the body itself.
+func depositFailure(t Template, data []byte, err error) string {
+	if err == library.Denied {
+		return "response rejected by disclosure or rights check"
+	}
+	if err == library.Conflict {
+		return "conflicting deposit identity, date, reference count or query constraint"
+	}
+	var raw any
+	if !library.ValidJSONEscapes(data) || !library.JSONWithin(data, 2_000_000) || library.Decode(data, &raw) != nil {
+		return "invalid or oversized JSON structure"
+	}
+	var p Page
+	rows, e := crossrefPage(&p, t.Query, dict(raw))
+	if e != nil {
+		return "unrecognized deposit envelope or cursor"
+	}
+	if p.Total != nil && len(arr(rows)) > 0 && *p.Total < t.Query.Page*pageSize(t.Query)+len(arr(rows)) {
+		return "deposit count conflicts with page"
+	}
+	return "deposit fields or identity rejected"
+}

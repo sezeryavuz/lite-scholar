@@ -255,3 +255,23 @@ func TestConnectedMixedDeposits(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectedDepositDiagnostics(t *testing.T) {
+	tm := mustTemplate(Query{Provider: "crossref", Op: "search", Terms: "shade"})
+	tm.connected = true
+	for body, want := range map[string]string{
+		"private-trace": "invalid or oversized JSON structure",
+		`{"status":"error","message":"private-trace"}`:                                           "unrecognized deposit envelope or cursor",
+		`{"status":"ok","message":{"items":[{},{}],"total-results":1}}`:                          "deposit count conflicts with page",
+		`{"status":"ok","message":{"items":[{"title":["private-trace"]},{}],"total-results":2}}`: "deposit fields or identity rejected",
+	} {
+		_, err := Parse(tm, []byte(body))
+		if err == nil || depositFailure(tm, []byte(body), err) != want {
+			t.Error(want)
+		}
+	}
+	p, err := Parse(tm, []byte(`{"status":"ok","message":{"items":[],"total-results":1}}`))
+	if err != nil || p.Status != "partial" || p.Warning != "reported total exceeds visible page" {
+		t.Fatal("incomplete response")
+	}
+}
