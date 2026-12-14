@@ -3,15 +3,17 @@ Audit a local, single-platform image save without running or extracting layers.
 Only the exact pinned base and the specified runtime projection are accepted.
 """
 import gzip
-import hashlib
 import io
 import json
+import os
 from pathlib import PurePosixPath
 import re
 import sys
 import tarfile
 
 from audit import PRIVATE, check_content, require
+from inventory import (NOTICE_GROUPS, base_evidence, digest as sha, image_report,
+                       save_report, test_notices, test_packages)
 
 MIB = 1 << 20
 # Uncompressed layer IDs from the pinned trixie-slim index.
@@ -25,21 +27,12 @@ NATIVE = {
     "linux-amd64": "155894819b97509b65f52d3577e6bd765dd3126b40540243e8ae2c3c5555f08d",
     "linux-arm64": "6399757af9b335e39d5b8ca366535b99313916af12ef86dc0a376ad5536916d8",
 }
-NOTICES = {
-    "abseil.txt", "agg23.txt", "dragonbox-Apache2-LLVM.txt", "dragonbox-Boost.txt",
-    "fast_float.txt", "freetype.txt", "harfbuzz.txt", "highway.txt", "icu.txt",
-    "lcms.txt", "libjpeg_turbo.ijg", "libjpeg_turbo.md", "libopenjpeg.txt",
-    "libpng.txt", "llvm-libc.txt", "pdfium.txt", "simdutf.txt", "zlib.txt",
-}
+NOTICES = set(NOTICE_GROUPS)
 EXPECTED = {"opt/lite/licenses/" + name for name in NOTICES} | {
     "opt/lite/" + name for name in ("lite-scholar", "lite-pdf", "libpdfium.so",
                                     "LICENSE", "NOTICE", "Go-BSD-3-Clause.txt", "PDFIUM-LICENSE")
 }
 LOCAL = re.compile(rb"/(?:ho[m]e|private/t[m]p)/[a-zA-Z0-9_.-]+/|/tmp/lite-scholar-[a-z0-9_.-]+/")
-
-
-def sha(b):
-    return hashlib.sha256(b).hexdigest()
 
 
 def scan(name, data, target):
@@ -62,7 +55,7 @@ def safe_name(raw):
     return str(p)
 
 
-def layer(data, directories=None):
+def layer(data, directories=None, evidence=None):
     if data.startswith(b"\x1f\x8b"):
         with gzip.GzipFile(fileobj=io.BytesIO(data)) as src:
             data = src.read(192*MIB+1)
@@ -70,6 +63,10 @@ def layer(data, directories=None):
     digest = sha(data)
     files = {}
     if digest in BASE.values():
+        if evidence is not None:
+            require(not evidence, "duplicate base layer")
+            target = next(k for k in BASE if BASE[k] == digest)
+            evidence.append(base_evidence(data, target))
         return digest, files
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as tf:
         for index, f in enumerate(tf):
@@ -110,7 +107,8 @@ def policy(config):
     return target
 
 
-def inspect(stream):
+def inspect(stream, output=None):
+    evidence = []
     layers, metadata, directories = {}, {}, set()
     total = 0
     with tarfile.open(fileobj=stream, mode="r|") as tf:
@@ -129,7 +127,7 @@ def inspect(stream):
                 check_content(data)
                 metadata[name] = data
             else:
-                layers[name] = layer(data, directories)
+                layers[name] = layer(data, directories, evidence)
     manifest, = json.loads(metadata["manifest.json"])
     config = json.loads(metadata[manifest["Config"]])
     target = policy(config)
@@ -146,6 +144,13 @@ def inspect(stream):
             scan(PurePosixPath(name).name, data, target)
             found.add(name)
     require(found == EXPECTED, "incomplete runtime")
+    report = image_report(target, sha(metadata[manifest["Config"]]), config["rootfs"]["diff_ids"],
+                          evidence[0], layers[order[1]][1])
+    runtime = layers[order[1]][1]
+    test_notices(target, runtime["opt/lite/PDFIUM-LICENSE"],
+                 {name: runtime["opt/lite/licenses/" + name] for name in NOTICES})
+    report_hash = save_report(report, output)
+    print(f"Debian packages with copyright references: {len(evidence[0][1])}. CycloneDX SHA-256 {report_hash}")
     print(f"Verified {target} configuration, {len(order)} layers, {len(found)} runtime files and notice inventory.")
 
 
@@ -180,6 +185,8 @@ def failure_code(error):
 
 
 def self_test():
+    test_packages()
+
     def rejected(fn, *args, expected=ValueError):
         try:
             fn(*args)
@@ -239,7 +246,9 @@ def self_test():
 
 if __name__ == "__main__":
     try:
+        os.umask(0o077)
+        require(len(sys.argv) == 1 or len(sys.argv) == 3 and sys.argv[1] == "--sbom", "usage")
         self_test()
-        inspect(sys.stdin.buffer)
+        inspect(sys.stdin.buffer, sys.argv[2] if len(sys.argv) == 3 else None)
     except Exception as error:
         sys.exit(f"Image inspection failed at {failure_code(error)}. Review the local check at this revision.")

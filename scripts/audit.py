@@ -15,6 +15,7 @@ LOCKED = {
     "go.mod": "babaddd2de2e82f88d6df769d0c55febc34b0c645bb7485f1c696518d76c0e49",
     "go.sum": "f9104d3c09f3280538cb6160fd1d7b3d0037eaddb1d5bb4a21195fa57c7e1666",
     "package-lock.json": "fe24dfc1eb19ceda9d569231aed9b621e98bc7506bb7f0110c6e3ce7c6fdc1ca",
+    "NOTICE": "172f3dc600f797c66c7ee6700e4ba298adc1ba721e172be0ed6cec22d6c033db",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "LICENSES/CC-BY-4.0.txt": "9e5f1b3c610b9c2da5c313bf81d577a7d1acec686bdb0384edefa6df0f90cd94",
     "LICENSES/CC0-1.0.txt": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
