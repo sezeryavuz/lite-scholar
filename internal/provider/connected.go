@@ -45,7 +45,7 @@ func edgeDOI(raw string) string {
 	return key
 }
 
-func (p Plan) identity() string {
+func (p Plan) Identity() string {
 	p.Base, p.Resume = "", false
 	return library.Digest(p)
 }
@@ -135,12 +135,12 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 		return library.Run{}, library.Denied
 	}
 	start := now()
-	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, originals: map[string]library.Edition{}, run: library.Run{ID: library.ID("run"), Mode: p.Mode, Base: p.Base, Created: st.Time(), DiscoveryDigest: p.identity()}}
+	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, originals: map[string]library.Edition{}, run: library.Run{ID: library.ID("run"), Mode: p.Mode, Base: p.Base, Created: st.Time(), DiscoveryDigest: p.Identity()}}
 	prior := map[string]library.Coverage{}
 	if p.Base != "" {
 		err = e.Guard(func() error {
 			old, err := st.Run(p.Base)
-			if err != nil || old.DiscoveryDigest != p.identity() || old.Question != q.ID || old.Mode != p.Mode || old.Lineage != library.Digest(q) {
+			if err != nil || old.DiscoveryDigest != p.Identity() || old.Question != q.ID || old.Mode != p.Mode || old.Lineage != library.Digest(q) {
 				return library.Conflict
 			}
 			if p.Resume {

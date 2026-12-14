@@ -142,7 +142,7 @@ func TestStructuredResponses(t *testing.T) {
 	}
 
 	for _, v := range [][2]string{
-		{"questions", "searches"}, {"question", "searches/q1"}, {"listRuns", "searches/q1/runs"},
+		{"capabilities", "capabilities"}, {"usage", "usage"}, {"questions", "searches"}, {"question", "searches/q1"}, {"listRuns", "searches/q1/runs"},
 		{"subscriptions", "subscriptions"}, {"alerts", "alerts"}, {"alertHistory", "alerts/stream"},
 		{"snapshot", "runs/s1"}, {"hits", "runs/s1/hits?limit=1"}, {"compare", "runs/s1/diff?base=s0"}, {"events", "runs/s1/reviews"},
 		{"integrity", "editions/e2/integrity"}, {"passage", "editions/e2/passages?section=Results"},
@@ -268,6 +268,16 @@ func TestStructuredResponses(t *testing.T) {
 	post("pause", path+"/pause", M{})
 	post("resume", path+"/resume", M{})
 	request("DELETE", "unsubscribe", path, "200", M{})
+	request("POST", "delegate", "owner/operational-clients", "201", M{"library": s.Store.Library, "scopes": []string{"records:read", "search:local"}, "operation": library.ID("grant"), "minutes": 5})
+	plan := M{"plan": M{"mode": "practice", "question": "q1", "pages": 1}}
+	plan["confirm"] = post("discover", "discoveries", plan)["digest"]
+	request("POST", "discover", "discoveries", "202", plan)
+	s.mu.Lock()
+	active := s.running
+	s.mu.Unlock()
+	if active != nil {
+		<-active.done
+	}
 	incorrect := M{"library": "example", "profile": false}
 	if c.validate(incorrect, schemaAt("collection", "200"), "collection") == nil {
 		t.Fatal("wrong type accepted")

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
+	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"github.com/sezeryavuz/lite-scholar/internal/server"
 	"io"
 	"log"
@@ -66,6 +67,7 @@ func run() error {
 	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
+	connections := flags.String("connect", "", "comma-separated public source IDs reviewed for this installation, off by default")
 	owner := flags.String("owner-key", "", "Ed25519 owner public key for unattended startup")
 	host := flags.Bool("hosted", false, "require verified volume and runtime authentication")
 	fresh := flags.Bool("init-hosted", false, "initialize a new hosted volume once")
@@ -80,6 +82,9 @@ func run() error {
 		if e = flags.Parse(os.Args[2:]); e != nil {
 			return e
 		}
+	}
+	if *connections != "" && cmd != "serve" {
+		return fmt.Errorf("connections require serve")
 	}
 	if *announcements && (*host || cmd != "serve") {
 		return fmt.Errorf("manual announcements require a local server")
@@ -196,6 +201,10 @@ func run() error {
 		origin = *site
 	}
 	app := server.New(st, l, origin)
+	if app.Connections, e = provider.Connect(*connections, st.Now()); e != nil {
+		return fmt.Errorf("unknown, unsupported or expired connection profile")
+	}
+	defer app.StopJobs()
 	app.Announcements = *announcements && !*host && st.Profile.Version == "local/1"
 	app.Lab = *lab && !*host
 	app.Briefs = *briefs && !*host && st.Profile.Version == "local/1"

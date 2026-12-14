@@ -9,7 +9,23 @@ import (
 	"time"
 )
 
-func (s *Server) providers() any { return Catalog(s.Store.Now()) }
+func (s *Server) invalidateConnections() {
+	s.generation++
+	for _, session := range s.sessions {
+		session.disconnect()
+	}
+}
+func (s *Server) network() string {
+	if s.Connections.Enabled() {
+		return "opt-in"
+	}
+	return "off"
+}
+func (s *Server) providers() any {
+	v := Catalog(s.Store.Now()).(M)
+	v["network"] = s.network()
+	return v
+}
 
 // Catalog is identical in the CLI and HTTP views. Reading it needs no provider access.
 func Catalog(at time.Time) any {
@@ -42,6 +58,10 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		return
 	}
 	switch r.URL.Path {
+	case "/v1/owner/connection-input":
+		s.connectionInput(w, p, b)
+	case "/v1/owner/operational-clients":
+		s.issueOperator(w, p, b)
 	case "/v1/owner/withdraw":
 		var x struct{ Edition, Confirm string }
 		if library.Decode(b, &x) != nil {
@@ -106,6 +126,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 		}
 		for k, v := range s.sessions {
 			if v.Role != "owner" && v.Actor == x.Actor {
+				v.erase()
 				delete(s.sessions, k)
 			}
 		}
@@ -180,6 +201,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			failure(w, library.Conflict)
 			return
 		}
+		s.invalidateConnections()
 		if x.Disabled {
 			s.cache.RemoveOwner(p.Actor)
 		}
@@ -225,7 +247,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 			effective = effective.Clamp(*v.Operator.Limits)
 		}
 		if x.Confirm == "" {
-			send(w, 200, M{"digest": preview, "requested": x.Limits, "effective": effective, "reset_preferences": x.Reset, "revoke_schedules": count, "current": v.Limits, "existing_preferences": v.Preferences, "network": "off", "reason": "Product, operator and provider ceilings remain. Current usage, credentials, storage policy and research are preserved."})
+			send(w, 200, M{"digest": preview, "requested": x.Limits, "effective": effective, "reset_preferences": x.Reset, "revoke_schedules": count, "current": v.Limits, "existing_preferences": v.Preferences, "network": s.network(), "reason": "Product, operator and provider ceilings remain. Current usage, credentials, storage policy and research are preserved."})
 			return
 		}
 		if preview == x.Confirm {
@@ -239,6 +261,7 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 				s.generation++
 				s.cache.Clear()
 				for _, session := range s.sessions {
+					session.disconnect()
 					session.plan = ""
 					session.stopProbes()
 					session.thread = provider.ThreadPreview{}
@@ -249,6 +272,9 @@ func (s *Server) owner(w http.ResponseWriter, r *http.Request, p *Principal, key
 				}
 			} else {
 				e = s.Ledger.Set(x.Limits)
+				if e == nil {
+					s.invalidateConnections()
+				}
 			}
 		}
 		p.plan = ""

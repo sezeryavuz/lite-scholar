@@ -29,6 +29,11 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	abort                                context.CancelFunc
+	disclosure                           disclosure
+	inputs                               map[string]sessionInput
+	issued                               map[string]bool
+	allowedPlan, boundPolicy             string
 	discovery                            *discoveryView
 	reviewed                             time.Time
 	thread                               provider.ThreadPreview
@@ -55,6 +60,10 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	Connections    *provider.Connections
+	running        *runningJob
+	stopping       bool
+	jobError       string
 	ownerKey       ed25519.PublicKey
 	challenge      string
 	challengeUntil time.Time
@@ -134,6 +143,7 @@ func (s *Server) auth(r *http.Request) (*Principal, string) {
 			}
 			delete(s.sessions, k)
 		} else {
+			v.expireInputs(s.Store.Now())
 			v.bound(s.Store.Now())
 		}
 	}
@@ -587,7 +597,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Store.Profile.Saved > 0 {
 		growth := int64((len(b)+len(file))*3 + 65536)
-		if path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
+		if path == "/v1/discoveries" || path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
 		if strings.HasSuffix(path, "/runs") || strings.HasSuffix(path, "/attachments") {

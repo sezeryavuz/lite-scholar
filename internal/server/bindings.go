@@ -42,6 +42,8 @@ func (p *Principal) stopProbes() {
 	p.preview = ""
 }
 func (p *Principal) erase() {
+	p.expireInputs(time.Time{})
+	p.disconnect()
 	p.stopProbes()
 	if p.binding != nil {
 		clear(p.binding.value)

@@ -125,7 +125,7 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
@@ -137,9 +137,15 @@ func models() M {
 		"binding":     "provider=string operation=string value?=string handle?=string confirm?=string",
 		"revocation":  "actor=string", "sourceLimits": "provider=string disabled?=boolean rate?=number confirm?=string",
 		"limits": "limits=Limits reset?=boolean confirm?=string", "confirmation": "confirm?=string", "withdrawal": "edition=string confirm?=string",
-		"local": "mode?=string revision?=integer plan?=string base?=string",
-		"job":   "job?=string state=string run?=string status_url?=string",
-		"empty": "", "literal": "literal=string fold_layout?=boolean", "bounds": "start=integer end=integer",
+		"local":             "mode?=string revision?=integer plan?=string base?=string",
+		"job":               "job?=string state=string run?=string status_url?=string pages_processed?=integer",
+		"sessionInput":      "operation=string provider=string value?=string remove?=boolean",
+		"capabilities":      "sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
+		"delegation":        "operation=string library=string minutes=integer scopes=string[] plan?=Plan confirm?=string",
+		"operationalClient": "token=string actor=string expires=string scopes=string[] role=string library=string",
+		"discovery":         "plan=Plan confirm?=string",
+		"disclosure":        "digest=string expires=string plan=Plan destinations=string[] session_inputs=string[] forecast=Forecast[] remaining=Limits deadline_seconds=integer payable_usd=integer notice=string",
+		"empty":             "", "literal": "literal=string fold_layout?=boolean", "bounds": "start=integer end=integer",
 		"expiredArtifact": "id=string state=string",
 		"alertPage":       "items=Alert[] next_cursor?=string",
 		"notices":         "csv=string confirm?=string", "simulation": "scenario=Scenario confirm?=string",
@@ -167,6 +173,11 @@ func models() M {
 	definitions["exportChoice"].(M)["properties"].(M)["audience"] = M{"type": "string", "enum": []string{"local", "share"}}
 	responseModels(definitions)
 	describeClaim(definitions["claimRequest"].(M))
+	definitions["sessionInput"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true}
+	plan := definitions["Plan"].(M)
+	plan["required"] = []string{"mode", "pages", "question"}
+	plan["properties"].(M)["mode"] = M{"type": "string", "enum": []string{"practice", "connected"}}
+	plan["properties"].(M)["pages"] = M{"type": "integer", "minimum": 1, "maximum": 4}
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
 	definitions["upload"].(M)["properties"] = M{
 		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},
@@ -288,7 +299,7 @@ func OpenAPI() M {
 	}
 	return M{
 		"openapi":    "3.1.0",
-		"info":       M{"title": "LiteScholar local research API", "version": apiVersion, "description": "Local snapshots and controlled simulations only. Browser writes need the exact Origin and X-CSRF. Owner controls require a browser. Bearer clients have a single library, snapshot, expiry and limited scopes. Ordinary writes require an 8–128 byte Idempotency-Key for 24 hours. Use a fresh operation ID for each secret-management action."},
+		"info":       M{"title": "LiteScholar local research API", "version": apiVersion, "description": "Local snapshots, synthetic exercises and separately enabled public discovery. Browser writes need the exact Origin and X-CSRF. Owner controls require a browser. Bearer clients have one library, expiry and limited scopes. Snapshot readers are pinned to a single run. Operational grants cover the dedicated library. Ordinary writes require an 8–128 byte Idempotency-Key for 24 hours. Use a fresh operation ID for each secret-management action."},
 		"servers":    []M{{"url": "/v1"}},
 		"security":   []M{{"browser": []string{}}, {"client": []string{}}},
 		"components": M{"securitySchemes": M{"browser": M{"type": "apiKey", "in": "cookie", "name": "lite"}, "client": M{"type": "http", "scheme": "bearer"}}, "schemas": models()},

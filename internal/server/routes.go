@@ -37,13 +37,21 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		return
 	}
 	switch k {
+	case "capabilities":
+		v = s.capabilities(p)
+	case "usage":
+		if !p.allows("capacity:read") {
+			fail(w, 403, "scope")
+			return
+		}
+		v, e = s.Ledger.Status()
 	case "subscriptions":
-		if p.Role != "owner" || p.CSRF == "" || id != "" {
+		if !p.allows("monitor:read") || id != "" {
 			fail(w, 403, "owner_only")
 			return
 		}
 		var items []library.Subscription
-		items, e = st.Subscriptions(p.Actor)
+		items, e = st.Subscriptions("owner")
 		for i := range items {
 			items[i].Grant = ""
 			items[i].Flight = ""
@@ -108,6 +116,18 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			v, e = st.Question(id)
 		}
 	case "jobs":
+		if !p.allows("search:local") {
+			fail(w, 403, "scope")
+			return
+		}
+		if s.jobError == id {
+			fail(w, 503, "job_state_unavailable")
+			return
+		}
+		if a := s.running; a != nil && a.id == id {
+			v = M{"job": id, "state": "running", "pages_processed": a.pages}
+			break
+		}
 		var state, run string
 		e = st.DB.QueryRow("select state,run from jobs where id=?", id).Scan(&state, &run)
 		v = M{"state": state, "run": run}
@@ -467,6 +487,12 @@ func errResult(e error) (int, M) {
 func (s *Server) post(r *http.Request, p *Principal, b, file []byte, first *firstReply) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
+	if k == "discoveries" {
+		return s.discover(p, b)
+	}
+	if k == "jobs" && op == "cancel" {
+		return s.cancelJob(p, id, b)
+	}
 	if k == "expansions" && id == "" {
 		return s.expand(r, p, b)
 	}

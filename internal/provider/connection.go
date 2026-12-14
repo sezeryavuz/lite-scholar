@@ -155,6 +155,15 @@ func routable(ip netip.Addr) bool {
 var contactPattern = regexp.MustCompile(`^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]{1,125}\.[A-Za-z]{2,32}$`)
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_./+=-]{12,192}$`)
 
+func (c *Connections) Enabled() bool { return c != nil && len(c.enabled) > 0 }
+func NeedsInput(id string) bool {
+	switch id {
+	case "pubmed", "pmc_id", "crossref_polite", "opencitations":
+		return true
+	}
+	return false
+}
+
 func ValidInput(id string, value []byte) bool {
 	switch id {
 	case "pubmed", "pmc_id", "crossref_polite":
