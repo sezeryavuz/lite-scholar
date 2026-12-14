@@ -180,4 +180,17 @@ One Go coordinator embeds the browser UI and serves [versioned REST](docs/api.md
 | How much does it need? | [Measured workloads](docs/measurements.md) and [storage limits](docs/storage.md) distinguish local benchmarks, simulated hosting and cost projections. |
 | Can I reproduce or audit it? | See [test evidence and open gates](docs/acceptance.md), [security review](docs/security-review.md), [asset sources](docs/assets/README.md) and [rollback](docs/migrations.md). |
 
+## Operating limits
+
+Keep the default service on loopback. The [small hosted rehearsal](docs/hosting.md)
+uses a 1 GiB memory ceiling including helpers, a 1 GiB saved-data quota,
+at least 3 GiB of usable disk at initialization and a 512 MiB reserve.
+[Docker measurements](docs/measurements.md#usage-continuity-after-recovery)
+cover disposable local data. Railway needs separate access, volume, rights,
+recovery and budget checks. No live connector or hosted release is available.
+
+See [development scope](docs/acceptance.md#development-scope-at-d366b0a)
+for the tested boundaries and [future work](docs/future-work.md) for
+interface, evaluation and platform follow-up.
+
 Use [confidential reporting guidance](SECURITY.md) before disclosing a security problem. [Contribute](CONTRIBUTING.md), [cite the software](CITATION.cff) or review the [changelog](CHANGELOG.md). [Licenses](docs/licensing.md) cover original software under Apache-2.0, documentation and artwork under CC BY 4.0 and dedicated synthetic fixtures under CC0-1.0.

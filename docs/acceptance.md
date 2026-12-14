@@ -5,6 +5,17 @@ after changes. Source behavior and assessment data are simulated. The public
 checks do not establish independent judgments, grant data rights or authorize a
 release.
 
+## Development scope at d366b0a
+
+| Classification | Scope and boundary |
+|---|---|
+| Verified locally | R0 library, bilingual questions, retrieval, evidence, decisions and replay. R1 simulator, scoped client, source gaps, refresh and contained reading. R2a simulated schedules and graph. R2b tables, review conflicts, optional macOS OCR and interchange. R3 local roles and selected specialist fixtures. See the [individual gates](#latest-evidence-by-capability) for tested revisions. |
+| Implemented with verification open | D unsigned packages and inventories, H0 synthetic hosting, source templates, file permissions and review tools. Native CI must match the proposed commit. Reference hardware, independent builds, real access and external recovery media remain unverified. |
+| Locally actionable findings | The [usage repair](migrations.md#preserve-provider-usage), first-search guidance, late acknowledgments and [response-rate handling](sources.md#documentation-check-for-the-simulator) have regression coverage below. See [future work](future-work.md) for lower-priority improvements. |
+| Separate authorization | Live provider transport and acceptance, actual schedules, account access, repository controls, signing, publication and hosted operations. The [registry](sources.md) describes fixtures and disabled operations. No live credential or generic fetch path is present. |
+| Independent review | Scientific labels, translations, evidence judgments, OCR pixels, security, rights, source eligibility and the release decision are open. The [measurements](measurements.md) are synthetic. |
+| Deferred or conditional | R4 model ranking, reranking, generative synthesis and MCP. Local cited summaries use stored evidence. Persistent secrets lack an independent key store. Unreviewed specialist hosts, authenticated routes and reports remain unavailable. |
+
 ## Latest evidence by capability
 
 A pass covers the named local exercise only. Earlier failures, fixes and
@@ -45,6 +56,12 @@ approve a release.
 | Ranking reproduction | d2aeda8 | passed | [360 lists in three time zones](science.md#find-the-first-changed-rank). 12 required combinations met both language floors. 14 comparison methods below floor. Ten altered reports rejected |
 | Filtered build inputs | 0b2819b | passed | 343 inputs including all 12 browser assets, [response bytes and policy](../internal/server/assets_test.go), omitted and overbroad exceptions rejected. Local projection only |
 | Repeat native packaging | 785ca28 | passed | [Two clean builds on one Mac](maintenance.md#compare-a-second-build), identical archive, checksums, inventory and unsigned statement. Independent build review open |
+| Provider usage continuity | 9dc5f27 | passed | [Focused cases](../internal/policy/continuity_test.go) cover damaged records, restart, exhausted and renewed days, old ledgers, failed migration and refusal of an inconsistent backup. Full-file rollback still requires trusted external evidence |
+| First local study | 7f6dca3 | passed | Clean macOS arm64 clone, offline smoke, client, study and [first search](../scripts/notices.cjs). Cross-version recovery from bd61924 replayed three time zones. Verified rollback in 0.209 s |
+| Simulated response timing | 7f6dca3 | passed | 30 virtual-clock runs with 600 starts and 30 confirmed files in separate libraries. First page p95 200 ms, snapshot p95 19.4 s, local elapsed p95 243.4 ms |
+| Acknowledgment and navigation | 2c608f4 | passed | [Delayed acknowledgment](../scripts/calendar.cjs), two explicit inbox reads and citation tracing. Main browser study, comparison, attachments and route options passed on macOS |
+| Crossref response interval | d366b0a | passed | [Contact-mode fixture](../internal/provider/quota_test.go) checks one, two and three starts per second, zero allowance and invalid rate. No provider contact |
+| Charged recovery | d366b0a | passed | [Two arm64 container traces](measurements.md#usage-continuity-after-recovery), same-window counters, pause, mount change and matching digest. Same-volume simulation |
 | Independent scientific review | 4bb27da | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
 | Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
 | Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
@@ -429,3 +446,7 @@ check the behavior in a later build.
 | Image comparison | 505a57a | untested | The two native Linux jobs recorded distinct image inventory hashes. Per-file build equivalence was not established |
 | Filtered build inputs | d2aeda8 | failed | An offline context projection with the new [asset test](../internal/server/assets_test.go) had 11 of 12 browser files. The page reader was omitted |
 | Image comparison controls | 785ca28 | passed | Two synthetic arm64 layers differed in file times. The 25-file hash agreed, layer and report hashes differed. Both inventories validated. 27 unsafe variants rejected |
+| Inconsistent provider history | bd61924 | failed | A missing UTC day restored capacity after one allowed attempt. Readiness accepted an earlier snapshot with a later receipt and a lost ledger path |
+| Provider checks | 7f6dca3 | passed | All ten packages passed normally and under the race detector. Each run recorded 396 top-level passes and 12 opt-in skips. Seven separate PDF exercises and the virtual-clock timing suite passed. Long load, disk and paced exercises retain their earlier results |
+| Updates during navigation | 7f6dca3 | failed | A delayed acknowledgment reopened the dialog over Trace citations. The earlier browser assertion could match the explanatory text before the actual item changed |
+| Stricter contact window | 2c608f4 | failed | A 334 ms contact preference allowed early starts under simulated one- and two-per-second headers. An invalid count did not stop the route |

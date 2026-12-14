@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Validate [provider usage](docs/migrations.md#preserve-provider-usage) and
+  retained receipts together before restart, rollover and new reservations.
+  The first validated open adds a checksum. Back up before upgrading.
+- Honor a stricter simulated Crossref rate even with a faster contact
+  preference. All live access remains disabled.
+- Explain the first local search after import and keep a delayed
+  acknowledgment from reopening the Updates dialog.
+
 - Added the loopback Go application, SQLite FTS5 library and embedded UI
   with saved questions, immutable snapshots and literal or ranked search.
 - Added edition-bound passage verification, original and extracted hashes,

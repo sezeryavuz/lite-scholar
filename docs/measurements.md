@@ -649,3 +649,47 @@ A separate rollback exercise on the first busy copy checked three time
 zones, a corrupted object and the earlier `92c8e5e` binary with its own
 snapshot. It reached the expected digest in 117.63 ms after the rollback
 request. This was a development build pair. Release recovery remains open.
+
+## Usage continuity after recovery
+
+On 2026-12-14 UTC at `d366b0a`, the [offline driver](../scripts/rehearsal.go)
+and [stopped-copy checks](../scripts/closed.go) ran once per mode in the
+Linux arm64 Docker VM. Go 1.27.5 and Zig 0.17.1 cross-built the service,
+driver and native helper on macOS arm64. Read-only executables ran on
+the pinned Debian base with UID 10001, network disabled, four vCPUs,
+1 GiB group memory, no swap and a 4 GiB temporary data mount. The
+[measurement method](#inputs-and-sampling) includes the driver and cache
+in the cgroup. This is a short local simulation with synthetic data.
+The native amd64 Dockerfile has a separate CI check.
+
+| Phase | Duration | Mean vCPU | Peak sampled service or driver RSS | Group high water | Max saved bytes |
+|---|---:|---:|---:|---:|---:|
+| Ordinary web | 1.0471 s | 0.18002 | 41,140,224 | 92,381,184 | 8,568,832 |
+| Busy intake | 0.8945 s | 1.12204 | 40,804,352 | 76,120,064 | 8,712,192 |
+| Busy web | 1.4912 s | 0.46873 | 90,038,272 | 139,546,624 | 8,724,480 |
+| Stopped recovery after busy web | 0.2711 s | 1.06616 | 71,311,360 | 139,546,624 | 26,841,088 |
+
+Idle service RSS was 38,354,944–40,419,328 bytes. The helper reached
+12,394,496 bytes. Busy intake sampled up to 3,018,752 temporary bytes.
+Web responses totaled 198,414 and 1,346,050 bytes across 36 and 72 loopback
+calls. Startup through authenticated access took 43.2 and 47.2 ms.
+Replacement through the expected digest took 42.3–49.7 ms across both
+restart modes. Restore through verified replay took 92.5 and 88.8 ms.
+A wrong inventory digest was rejected. The busy copy retained all 144
+attempts, 37,748,736 metadata bytes and two file charges, including the
+96 automatic attempts and 25,165,824 automatic bytes within the metadata
+total. A new reservation during the hold was refused without a debit.
+The volume change blocked readiness and reads. The temporary volume
+cannot demonstrate external backup durability.
+
+| Cross-built input | SHA-256 |
+|---|---|
+| Coordinator | `1438117ba258b1e97fd97478ae83a5d5ba77f44279e77847ae52a188691e6c4a` |
+| Reader | `29f699cbe3d76efcefbe73a248f03fe37312a6f50928427cbb1f019084a3308d` |
+| Driver | `d28716240a6a6a61667328d7132711b842e6d756e232c906535948294f30169f` |
+
+The [Railway rates](https://docs.railway.com/pricing/plans) checked again
+on 2026-12-14 UTC match the [monthly scenarios](#resource-cost-sensitivity).
+A sustained busy month would exceed a provisional USD 6 share by USD 5.40.
+Measure combined workspace use and backup retention before making a budget
+decision. No service or included credits were used for this estimate.
