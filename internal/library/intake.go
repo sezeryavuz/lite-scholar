@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"syscall"
 )
@@ -16,8 +15,11 @@ func (s *Store) marker(h string) []byte {
 // Write intent before installing any new bytes. Reopening compares the
 // durable database state with these narrow records after SQLite recovery.
 func (s *Store) markIntake(h string) error {
-	path := filepath.Join(s.Root, "staging", "pending-"+h)
-	f, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0600)
+	if len(h) != 64 || !inventoryName("objects/sha256/"+h[:2]+"/"+h) || !s.plainDir("staging") {
+		return Damaged
+	}
+	path := "staging/pending-" + h
+	f, e := s.files.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0600)
 	if e != nil {
 		return e
 	}
@@ -26,18 +28,21 @@ func (s *Store) markIntake(h string) error {
 	}
 	closeErr := f.Close()
 	if e != nil || closeErr != nil {
-		_ = os.Remove(path)
+		_ = s.files.Remove(path)
 		return Damaged
 	}
-	return flushDir(filepath.Dir(path))
+	return s.syncDir("staging")
 }
 
 func (s *Store) resolveIntake(h string) error {
 	if len(h) != 64 || !inventoryName("objects/sha256/"+h[:2]+"/"+h) {
 		return Damaged
 	}
-	path := filepath.Join(s.Root, "staging", "pending-"+h)
-	f, e := openSingle(path)
+	if !s.plainDir("staging") {
+		return Damaged
+	}
+	path := "staging/pending-" + h
+	f, e := s.localFile(path)
 	if e != nil {
 		return Damaged
 	}
@@ -52,27 +57,23 @@ func (s *Store) resolveIntake(h string) error {
 		return err
 	}
 	if refs == 0 {
-		object := filepath.Join(s.Root, "objects/sha256", h[:2], h)
-		if _, err := os.Lstat(object); err == nil {
-			if _, e = s.object(h); e != nil {
-				return e
-			}
-			if e = os.Remove(object); e != nil {
-				return e
-			}
-			if e = flushDir(filepath.Dir(object)); e != nil {
-				return e
-			}
-		} else if !os.IsNotExist(err) {
+		if err := s.discardObject(h, true); err != nil {
 			return err
 		}
 	}
-	return os.Remove(path)
+	return s.files.Remove(path)
 }
 
 func (s *Store) recoverIntake() error {
-	stage := filepath.Join(s.Root, "staging")
-	list, err := os.ReadDir(stage)
+	if !s.plainDir("staging") {
+		return Damaged
+	}
+	dir, err := s.files.Open("staging")
+	if err != nil {
+		return Damaged
+	}
+	defer dir.Close()
+	list, err := dir.ReadDir(-1)
 	if err != nil {
 		return err
 	}
@@ -87,7 +88,7 @@ func (s *Store) recoverIntake() error {
 		}
 	}
 	if len(list) > 0 {
-		return flushDir(stage)
+		return dir.Sync()
 	}
 	return nil
 }

@@ -153,3 +153,112 @@ func TestOpenedFileIdentity(t *testing.T) {
 		t.Fatal("link accepted")
 	}
 }
+
+func TestDirectoryChangesDuringUse(t *testing.T) {
+	h := Hash([]byte(Text))
+	for _, dir := range []string{"objects", "objects/sha256", "objects/sha256/" + h[:2], "staging"} {
+		t.Run(dir, func(t *testing.T) {
+			s := setup(t)
+			if _, err := s.Example(); err != nil {
+				t.Fatal(err)
+			}
+			source := filepath.Join(s.Root, dir)
+			moved := filepath.Join(t.TempDir(), "moved")
+			if err := os.Rename(source, moved); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(moved, source); err != nil {
+				t.Fatal(err)
+			}
+			var pending []string
+			if _, err := s.put([]byte(Text), &pending); err != Damaged {
+				t.Fatal("wrote through changed directory", err)
+			}
+			if len(pending) != 0 {
+				t.Fatal("unexpected pending object")
+			}
+			if dir == "staging" {
+				if err := s.markIntake(h); err != Damaged {
+					t.Fatal("intent", err)
+				}
+				if err := s.recoverIntake(); err != Damaged {
+					t.Fatal("recovery", err)
+				}
+				if files, err := os.ReadDir(moved); err != nil || len(files) > 0 {
+					t.Fatal("wrote outside staging")
+				}
+			} else {
+				if _, err := s.Read("e2", false); err != Damaged {
+					t.Fatal("linked read", err)
+				}
+				if err := s.Check(); err != Damaged {
+					t.Fatal("linked citation", err)
+				}
+				if err := s.discardObject(h, false); err != Damaged {
+					t.Fatal("deleted outside library", err)
+				}
+			}
+			if err := os.Remove(source); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(moved, source); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := s.Read("e2", false); err != nil || string(got) != Text {
+				t.Fatal("original object changed", err)
+			}
+			if err := s.Check(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestLocalAliasAndOrphan(t *testing.T) {
+	s := setup(t)
+	var pending []string
+	text := []byte("Synthetic uncommitted transfer")
+	h, err := s.put(text, &pending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := s.objectPath(h, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disk := filepath.Join(s.Root, name)
+	if err = os.Rename(disk, disk+"-other"); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(h+"-other", disk); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.resolveIntake(h); err != Damaged {
+		t.Fatal("internal link accepted", err)
+	}
+	if _, err = s.object(h); err != Damaged {
+		t.Fatal("internal link read", err)
+	}
+	if err = os.Remove(disk); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(disk+"-other", disk); err != nil {
+		t.Fatal(err)
+	}
+	if err = s.resolveIntake(h); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{disk, filepath.Join(s.Root, "staging", "pending-"+h)} {
+		if _, err = os.Lstat(path); !os.IsNotExist(err) {
+			t.Fatal("uncommitted files")
+		}
+	}
+	for _, id := range []string{"", "a", "../", "A" + h[1:], h + "/"} {
+		if _, e := s.objectPath(id, true); e != Damaged {
+			t.Fatal("invalid key")
+		}
+		if e := s.markIntake(id); e != Damaged {
+			t.Fatal("invalid intent")
+		}
+	}
+}

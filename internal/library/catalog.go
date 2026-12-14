@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -168,7 +166,7 @@ func (s *Store) Import(inputs []Input) (result []Edition, err error) {
 		for _, h := range pending {
 			var e error
 			if committed {
-				e = os.Remove(filepath.Join(s.Root, "staging", "pending-"+h))
+				e = s.files.Remove("staging/pending-" + h)
 			} else {
 				e = s.resolveIntake(h)
 			}
@@ -177,7 +175,7 @@ func (s *Store) Import(inputs []Input) (result []Edition, err error) {
 				err = Damaged
 			}
 		}
-		if len(pending) > 0 && flushDir(filepath.Join(s.Root, "staging")) != nil {
+		if len(pending) > 0 && s.syncDir("staging") != nil {
 			result = nil
 			err = Damaged
 		}

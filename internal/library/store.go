@@ -141,6 +141,7 @@ type Store struct {
 	Profile       Profile
 	Now           func() time.Time
 	lock          *os.File
+	files         *os.Root
 }
 
 func (s *Store) Time() string { return s.Now().UTC().Format(time.RFC3339) }
@@ -279,6 +280,10 @@ func Open(root string, host bool) (s *Store, err error) {
 			return nil, err
 		}
 	}
+	st.files, e = os.OpenRoot(root)
+	if e != nil {
+		return nil, Damaged
+	}
 	if e = st.recoverIntake(); e != nil {
 		return nil, e
 	}
@@ -302,6 +307,9 @@ func Open(root string, host bool) (s *Store, err error) {
 func (s *Store) Close() {
 	if s.DB != nil {
 		s.DB.Close()
+	}
+	if s.files != nil {
+		s.files.Close()
 	}
 	if s.lock != nil {
 		s.lock.Close()
@@ -335,7 +343,7 @@ func (s *Store) Check() error {
 			if !inventoryName("objects/sha256/" + h[:min(2, len(h))] + "/" + h) {
 				return Damaged
 			}
-			f, e := openSingle(filepath.Join(s.Root, "objects/sha256", h[:2], h))
+			f, e := s.openObject(h)
 			if e != nil {
 				return Damaged
 			}
@@ -357,7 +365,7 @@ func (s *Store) object(h string) ([]byte, error) {
 	if _, err := hex.DecodeString(h); err != nil {
 		return nil, Damaged
 	}
-	f, err := openSingle(filepath.Join(s.Root, "objects/sha256", h[:2], h))
+	f, err := s.openObject(h)
 	if err != nil {
 		return nil, Damaged
 	}
@@ -370,42 +378,39 @@ func (s *Store) object(h string) ([]byte, error) {
 }
 func (s *Store) put(b []byte, pending *[]string) (string, error) {
 	h := Hash(b)
-	dir := filepath.Join(s.Root, "objects/sha256", h[:2])
-	dest := filepath.Join(dir, h)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return "", err
+	dest, err := s.objectPath(h, true)
+	if err != nil || !s.plainDir("staging") {
+		return "", Damaged
 	}
-	if _, err := os.Lstat(dest); err == nil {
+	if _, err = s.files.Lstat(dest); err == nil {
 		_, err = s.object(h)
 		return h, err
+	} else if !os.IsNotExist(err) {
+		return "", Damaged
 	}
-	f, e := os.CreateTemp(filepath.Join(s.Root, "staging"), "intake-")
-	if e != nil {
-		return "", e
+	stage := "staging/intake-" + ID("file")
+	f, err := s.files.OpenFile(stage, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	if err != nil {
+		return "", err
 	}
-	defer os.Remove(f.Name())
-	if e = writeBounded(f, s.Root, b); e == nil {
-		e = f.Sync()
+	defer s.files.Remove(stage)
+	if err = writeBounded(f, s.Root, b); err == nil {
+		err = f.Sync()
 	}
-	if err := f.Close(); e == nil {
-		e = err
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
 	}
-	if e != nil {
-		return "", e
+	if err != nil {
+		return "", err
 	}
-	if e = s.markIntake(h); e != nil {
-		return "", e
+	if err = s.markIntake(h); err != nil {
+		return "", err
 	}
 	*pending = append(*pending, h)
-	if e = os.Rename(f.Name(), dest); e != nil {
-		return "", e
+	if err = s.files.Rename(stage, dest); err != nil {
+		return "", err
 	}
-	d, e := os.Open(dir)
-	if e != nil {
-		return "", e
-	}
-	defer d.Close()
-	return h, d.Sync()
+	return h, s.syncDir(filepath.Dir(dest))
 }
 func Free(path string) int64 {
 	var fs syscall.Statfs_t

@@ -3,8 +3,6 @@ package library
 import (
 	"database/sql"
 	"encoding/json"
-	"os"
-	"path/filepath"
 )
 
 // Revoke is called only for a rights withdrawal or expiry. Access denial,
@@ -190,14 +188,8 @@ func (s *Store) retryPurge() error {
 			return err
 		}
 		if refs == 0 {
-			path := filepath.Join(s.Root, "objects", "sha256", h[:2], h)
-			parent, e := filepath.EvalSymlinks(filepath.Dir(path))
-			base, bErr := filepath.EvalSymlinks(s.Root)
-			if e != nil || bErr != nil || parent != filepath.Join(base, "objects", "sha256", h[:2]) {
-				return Damaged
-			}
-			if e = os.Remove(path); e != nil && !os.IsNotExist(e) {
-				return Damaged
+			if err = s.discardObject(h, false); err != nil {
+				return err
 			}
 		}
 		res, e := s.DB.Exec("delete from config where k=?", "purge/"+h)
