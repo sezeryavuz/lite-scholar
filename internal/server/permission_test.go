@@ -14,9 +14,12 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 )
 
-func (a manager) request(method, route, key string, body io.Reader) *httptest.ResponseRecorder {
+func (a manager) request(method, route, key string, body io.Reader, media ...string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, origin+"/v1/"+route, body)
 	req.AddCookie(a.cookie)
+	if len(media) == 1 {
+		req.Header.Set("Content-Type", media[0])
+	}
 	req.Header.Set("Origin", origin)
 	req.Header.Set("X-CSRF", a.csrf)
 	req.Header.Set("Idempotency-Key", key)
@@ -74,11 +77,12 @@ func TestSlowBodyDoesNotBlockRevocation(t *testing.T) {
 	r, w := io.Pipe()
 	defer w.Close()
 	finished := make(chan int, 1)
-	go func() { finished <- a.request("POST", "imports", "slow-attachment", r).Code }()
-	if _, e := w.Write([]byte("{")); e != nil {
+	const media = "multipart/form-data; boundary=synthetic-upload"
+	go func() { defer r.Close(); finished <- a.request("POST", "imports", "slow-attachment", r, media).Code }()
+	if _, e := w.Write([]byte("--synthetic-upload\r\n")); e != nil {
 		t.Fatal(e)
 	}
-	if v := a.request("POST", "imports", "second-upload", nil); v.Code != 429 {
+	if v := a.request("POST", "imports", "second-upload", nil, media); v.Code != 429 {
 		t.Fatal("missing admission limit", v.Code)
 	}
 	if v := a.request("DELETE", "session", "logout-test", nil); v.Code != 200 {

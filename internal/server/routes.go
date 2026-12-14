@@ -7,9 +7,6 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/exchange"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"github.com/sezeryavuz/lite-scholar/internal/provider"
-	"io"
-	"mime"
-	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -467,7 +464,7 @@ func errResult(e error) (int, M) {
 	}
 	return status, M{"error": M{"code": code, "retryable": false}, "request_id": library.ID("req")}
 }
-func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply) (int, M) {
+func (s *Server) post(r *http.Request, p *Principal, b, file []byte, first *firstReply) (int, M) {
 	st := s.Store
 	k, id, op := parts(r.URL.Path)
 	if k == "expansions" && id == "" {
@@ -535,7 +532,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 		}
 		return 201, M{"run": run.ID, "question": run.Question}
 	case "imports":
-		return s.importFile(r, p, b)
+		return s.importFile(r, p, b, file)
 	case "editions":
 		if op == "locate" {
 			var x struct {
@@ -579,7 +576,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 			return 200, M{"edition": id, "available": m.Hash != "", "lookup": "local only"}
 		}
 		if op == "artifacts" {
-			return s.importFile(r, p, b)
+			return s.importFile(r, p, b, file)
 		}
 	case "searches":
 		if id == "" {
@@ -744,38 +741,12 @@ func (s *Server) exportReply(w http.ResponseWriter, r *http.Request, p *Principa
 	w.Header().Set("Content-Disposition", `attachment; filename="evidence.json"`)
 	send(w, 200, out)
 }
-func (s *Server) importFile(r *http.Request, p *Principal, b []byte) (int, M) {
-	_, params, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if e != nil || params["boundary"] == "" {
-		return errResult(library.Invalid)
-	}
-	reader := multipart.NewReader(bytes.NewReader(b), params["boundary"])
-	var body []byte
+func (s *Server) importFile(r *http.Request, p *Principal, metadata, body []byte) (int, M) {
 	var info struct {
 		Title, Format, Version, Language, Identifier, Parent string
 		Rights                                               library.Rights
 	}
-	for i := 0; i < 2; i++ {
-		part, e := reader.NextRawPart()
-		if e != nil {
-			return errResult(library.Invalid)
-		}
-		switch part.FormName() {
-		case "file":
-			body, e = io.ReadAll(io.LimitReader(part, 64<<20+1))
-			if e != nil || len(body) > 64<<20 {
-				return errResult(library.Invalid)
-			}
-		case "metadata":
-			v, e := io.ReadAll(io.LimitReader(part, 8192))
-			if e != nil || library.Decode(v, &info) != nil {
-				return errResult(library.Invalid)
-			}
-		default:
-			return errResult(library.Invalid)
-		}
-	}
-	if len(body) == 0 {
+	if len(body) == 0 || library.Decode(metadata, &info) != nil {
 		return errResult(library.Invalid)
 	}
 	_, parent, action := parts(r.URL.Path)
@@ -812,6 +783,7 @@ func (s *Server) importFile(r *http.Request, p *Principal, b []byte) (int, M) {
 		m.Native = library.Hash(body)
 	}
 	var out []library.Edition
+	var e error
 	switch info.Format {
 	case "pdf":
 		if !document.Available() || !m.Rights.Allows(s.Store.Now()) {

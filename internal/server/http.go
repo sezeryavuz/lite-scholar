@@ -355,8 +355,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	limit := int64(128 << 10)
-	if path == "/v1/imports" || strings.HasSuffix(path, "/artifacts") {
-		limit = 65 << 20
+	boundary := ""
+	var file []byte
+	if op := routeName(r.Method, path); op == "import" || op == "attach" {
+		boundary = uploadBoundary(r)
+		if boundary == "" {
+			fail(w, 415, "multipart_required")
+			return
+		}
+		limit = uploadLimit
+		if r.ContentLength > limit {
+			fail(w, 413, "body_limit")
+			return
+		}
 		select {
 		case s.uploads <- struct{}{}:
 			defer func() { <-s.uploads }()
@@ -371,9 +382,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, e := func() ([]byte, error) {
 		s.mu.Unlock()
 		defer s.mu.Lock()
-		return io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+		reader := http.MaxBytesReader(w, r.Body, limit)
+		if boundary != "" {
+			var data []byte
+			var err error
+			data, file, err = readUpload(reader, boundary, r.ContentLength)
+			return data, err
+		}
+		return io.ReadAll(reader)
 	}()
 	defer clear(b)
+	defer clear(file)
 	valid := func() bool {
 		current, _ := s.auth(r)
 		return s.mounted() && current == p && p.Actor == actor && p.Role == role && p.Library == lib && p.CSRF == csrf && permittedWrite(p, r.Method, path)
@@ -387,6 +406,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		generation := s.generation
 		ctx := provider.WithCallerCheck(r.Context(), func() bool { return generation == s.generation && valid() })
 		r = r.WithContext(s.flights.Attach(ctx, actor, &s.mu))
+	}
+	if errors.Is(e, library.Invalid) {
+		failure(w, e)
+		return
 	}
 	if e != nil {
 		fail(w, 413, "body_limit")
@@ -405,8 +428,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var digest string
-	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
-		digest, e = formDigest(r.Header.Get("Content-Type"), b)
+	if boundary != "" {
+		digest, e = formDigest(b, file)
 		if e != nil {
 			failure(w, e)
 			return
@@ -504,7 +527,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if path == "/v1/imports" || path == "/v1/announcements" || strings.HasSuffix(path, "/artifacts") {
+		if boundary != "" || path == "/v1/announcements" {
 			if id, ok := v["edition"].(string); ok {
 				if _, err := s.Store.Edition(id); err != nil {
 					failure(w, err)
@@ -527,7 +550,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.Store.Profile.Saved > 0 {
-		growth := int64(len(b)*3 + 65536)
+		growth := int64((len(b)+len(file))*3 + 65536)
 		if path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
@@ -557,7 +580,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.pending[pendingKey] = make(chan struct{})
 	defer func() { close(s.pending[pendingKey]); delete(s.pending, pendingKey) }()
 	var first firstReply
-	status, res := s.post(r, p, b, &first)
+	status, res := s.post(r, p, b, file, &first)
 	if !s.mounted() {
 		fail(w, 503, "unready")
 		return
