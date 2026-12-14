@@ -11,5 +11,9 @@ GOFLAGS= go -C tools/checks build -mod=readonly -trimpath -o "$tmp/" tool
 "$tmp/actionlint" -shellcheck='' -pyflakes='' .github/workflows/*.yml
 # Only the public vulnerability database is consulted. An offline copy is supported.
 export GOFLAGS='-tags=sqlite_fts5,sqlite_omit_load_extension'
-"$tmp/govulncheck" -db "${VULN_DB:-https://vuln.go.dev}" -show verbose ./...
+db=${VULN_DB:-https://vuln.go.dev}
+for tool in actionlint govulncheck; do
+    "$tmp/govulncheck" -db "$db" -mode=binary "$tmp/$tool"
+done
+"$tmp/govulncheck" -db "$db" -show verbose ./...
 git diff --exit-code -- go.mod go.sum tools/checks/go.mod tools/checks/go.sum
