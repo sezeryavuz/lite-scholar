@@ -24,11 +24,14 @@ type Brief struct {
 }
 
 type Statement struct {
-	Claim     string    `json:"claim_id,omitempty"`
-	Form      string    `json:"form,omitempty"`
-	Text      string    `json:"text,omitempty"`
-	Stance    string    `json:"stance,omitempty"`
-	Citations []Binding `json:"citations,omitempty"`
+	Conditions string    `json:"conditions,omitempty"`
+	Rationale  string    `json:"rationale,omitempty"`
+	Methods    string    `json:"methods,omitempty"`
+	Claim      string    `json:"claim_id,omitempty"`
+	Form       string    `json:"form,omitempty"`
+	Text       string    `json:"text,omitempty"`
+	Stance     string    `json:"stance,omitempty"`
+	Citations  []Binding `json:"citations,omitempty"`
 }
 type Binding struct {
 	Evidence  string  `json:"evidence_id,omitempty"`
@@ -210,7 +213,8 @@ func (s *Store) CompileBrief(ctx context.Context, id string, revision int) (Brie
 		if !one(claim.Form, "", "paraphrase", "interpretation") || claim.Reviewer == "" || len(claim.Evidence) == 0 || len(claim.Claim) > 1024 || strings.TrimSpace(claim.Claim) == "" {
 			return v.finish("missing or oversized claim"), nil
 		}
-		line := Statement{Claim: claim.ID, Text: claim.Claim, Form: claim.Form, Stance: claim.Stance}
+		line := Statement{Claim: claim.ID, Text: claim.Claim, Form: claim.Form, Stance: claim.Stance,
+			Conditions: claim.Conditions, Rationale: claim.Reason, Methods: claim.Methods}
 		if line.Form == "" {
 			line.Form = "interpretation"
 		}

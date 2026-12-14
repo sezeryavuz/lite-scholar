@@ -160,6 +160,11 @@ func TestStructuredResponses(t *testing.T) {
 		return read(name, code, w).(M)
 	}
 	post := func(name, path string, v M) M { t.Helper(); return request("POST", name, path, "200", v) }
+	request("POST", "saveClaim", "claims", "201", M{"run": "s1", "edition": "e2", "claim": "Only the measured plot", "reason": "One observation", "stance": "mixed", "conditions": "Noon, plot A", "methods": "Calibration uncertain", "note": "Local note", "evidence": []string{"ev1"}})
+	read("findings", "200", a.request("GET", "runs/s1/findings", "", nil))
+	s.Briefs = true
+	read("brief", "200", a.request("GET", fmt.Sprintf("owner/brief/s1?revision=%d", s.Store.Revision()), "", nil))
+	s.Briefs = false
 	newRun := request("POST", "run", "searches/q1/runs", "202", M{})
 	read("job", "200", a.request("GET", "jobs/"+newRun["job"].(string), "", nil))
 	export := post("export", "exports", M{"audience": "local", "run": "s1", "revision": s.Store.Revision()})

@@ -29,36 +29,38 @@ type Locator struct {
 	Footnote  string            `json:"footnote,omitempty"`
 }
 type Event struct {
-	Form      string   `json:"form,omitempty"`
-	Original  string   `json:"original_sha256,omitempty"`
-	Regions   []string `json:"related_regions,omitempty"`
-	Occurred  string   `json:"occurred,omitempty"`
-	Blind     bool     `json:"blind,omitempty"`
-	Resolves  []string `json:"resolves,omitempty"`
-	ID        string   `json:"id,omitempty"`
-	Run       string   `json:"run,omitempty"`
-	Kind      string   `json:"kind,omitempty"`
-	Edition   string   `json:"edition,omitempty"`
-	At        string   `json:"at,omitempty"`
-	Reviewer  string   `json:"reviewer,omitempty"`
-	Prior     string   `json:"prior,omitempty"`
-	Rule      string   `json:"rule,omitempty"`
-	Stage     string   `json:"stage,omitempty"`
-	Action    string   `json:"action,omitempty"`
-	Reason    string   `json:"reason,omitempty"`
-	Note      string   `json:"note,omitempty"`
-	Hash      string   `json:"sha256,omitempty"`
-	Locator   *Locator `json:"locator,omitempty"`
-	Quote     string   `json:"quote,omitempty"`
-	QuoteHash string   `json:"quote_sha256,omitempty"`
-	Confirm   bool     `json:"confirmed,omitempty"`
-	Scope     string   `json:"scope,omitempty"`
-	Stance    string   `json:"stance,omitempty"`
-	Claim     string   `json:"claim,omitempty"`
-	Evidence  []string `json:"evidence,omitempty"`
-	Target    string   `json:"target,omitempty"`
-	Reporter  string   `json:"reporter,omitempty"`
-	Link      string   `json:"link,omitempty"`
+	Form       string   `json:"form,omitempty"`
+	Original   string   `json:"original_sha256,omitempty"`
+	Regions    []string `json:"related_regions,omitempty"`
+	Occurred   string   `json:"occurred,omitempty"`
+	Blind      bool     `json:"blind,omitempty"`
+	Resolves   []string `json:"resolves,omitempty"`
+	ID         string   `json:"id,omitempty"`
+	Run        string   `json:"run,omitempty"`
+	Kind       string   `json:"kind,omitempty"`
+	Edition    string   `json:"edition,omitempty"`
+	At         string   `json:"at,omitempty"`
+	Reviewer   string   `json:"reviewer,omitempty"`
+	Prior      string   `json:"prior,omitempty"`
+	Rule       string   `json:"rule,omitempty"`
+	Stage      string   `json:"stage,omitempty"`
+	Action     string   `json:"action,omitempty"`
+	Reason     string   `json:"reason,omitempty"`
+	Note       string   `json:"note,omitempty"`
+	Hash       string   `json:"sha256,omitempty"`
+	Locator    *Locator `json:"locator,omitempty"`
+	Quote      string   `json:"quote,omitempty"`
+	QuoteHash  string   `json:"quote_sha256,omitempty"`
+	Confirm    bool     `json:"confirmed,omitempty"`
+	Scope      string   `json:"scope,omitempty"`
+	Conditions string   `json:"conditions,omitempty"`
+	Methods    string   `json:"methods,omitempty"`
+	Stance     string   `json:"stance,omitempty"`
+	Claim      string   `json:"claim,omitempty"`
+	Evidence   []string `json:"evidence,omitempty"`
+	Target     string   `json:"target,omitempty"`
+	Reporter   string   `json:"reporter,omitempty"`
+	Link       string   `json:"link,omitempty"`
 }
 type Passage struct {
 	ID            string  `json:"edition,omitempty"`
@@ -277,7 +279,7 @@ func (s *Store) Record(v Event) (Event, error) {
 		}
 	}
 	if v.Kind != "evidence" && (v.Quote != "" || v.Locator != nil || v.Original != "" || len(v.Regions) > 0 || v.Hash != "" || v.QuoteHash != "" || v.Confirm || v.Scope != "") ||
-		v.Kind != "claim" && (v.Form != "" || v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
+		v.Kind != "claim" && (v.Conditions != "" || v.Methods != "" || v.Form != "" || v.Claim != "" || v.Stance != "" || len(v.Evidence) > 0) ||
 		v.Kind != "decision" && v.Kind != "adjudication" && (v.Blind || len(v.Resolves) > 0 || v.Stage != "" || v.Rule != "") ||
 		v.Kind != "relation" && v.Target != "" || v.Kind != "notice" && (v.Reporter != "" || v.Link != "" || v.Occurred != "") ||
 		(v.Kind == "claim" || v.Kind == "evidence") && v.Action != "" {

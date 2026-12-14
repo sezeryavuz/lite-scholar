@@ -136,6 +136,25 @@ func TestEuropeRecovery(t *testing.T) {
 	if d.Observations[0].Edition != a.Observations[0].Edition || a.Observations[0].Fields["cited_by"] != "0" || d.Observations[0].Fields["cited_by"] != "2" {
 		t.Fatal("citation count changed edition")
 	}
+	for i, run := range []library.Run{a, d, a} {
+		f, err := st.Findings(run, st.Revision())
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := 0
+		for _, row := range f.CitationCounts {
+			if row.Edition != a.Observations[0].Edition {
+				continue
+			}
+			found++
+			if row.Count != []int{0, 2, 0}[i] || row.Captured != run.Observations[0].Captured || row.Provider != "europepmc" {
+				t.Fatal("cross-snapshot citation value", i)
+			}
+		}
+		if found != 1 || f.Independent != 0 || f.PairedUnits != 0 || f.StudyCount != 0 {
+			t.Fatal("no citation count or changed study count", found)
+		}
+	}
 	old, _ := st.Edition(a.Observations[1].Edition)
 	newer, _ := st.Edition(d.Observations[1].Edition)
 	if old.ID == newer.ID || old.Version != "1" || newer.Version != "2" || old.Work != newer.Work {

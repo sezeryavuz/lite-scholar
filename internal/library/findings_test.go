@@ -49,7 +49,7 @@ func TestFindingsPreserveBoundaries(t *testing.T) {
 		t.Fatal(e)
 	}
 	linked, _ := s.Findings(r, s.Revision())
-	if linked.Independent != 1 || linked.StudyCount != 2 {
+	if linked.Independent != 1 || linked.StudyCount != 2 || linked.PairedUnits != 2 || !linked.Cards[0].Paired || !linked.Cards[1].Paired || linked.Cards[2].Paired {
 		t.Fatal("missed judgment")
 	}
 	if e = link("e2", "eb", "same_study"); e != nil {

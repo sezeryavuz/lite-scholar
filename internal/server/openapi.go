@@ -125,7 +125,7 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
@@ -155,6 +155,7 @@ func models() M {
 		definitions[name] = fields(params)
 	}
 	responseModels(definitions)
+	describeClaim(definitions["claimRequest"].(M))
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
 	definitions["upload"].(M)["properties"] = M{
 		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},

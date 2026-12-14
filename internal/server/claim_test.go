@@ -15,6 +15,10 @@ func TestFindingRequiresOriginalContext(t *testing.T) {
 	event := library.Event{Edition: "e2", Stance: "supports", Claim: "Lower in plot A", Reason: "Observed there", Evidence: []string{"ev1"}}
 	for i, modify := range []func(*library.Event){
 		func(v *library.Event) { v.Run = "" },
+		func(v *library.Event) { v.Kind = "decision" },
+		func(v *library.Event) { v.Quote = "words" },
+		func(v *library.Event) { v.Reviewer = "owner" },
+		func(v *library.Event) { v.Confirm = true },
 		func(v *library.Event) { v.Edition = ""; v.Stance = "unsupported" },
 		func(v *library.Event) { v.Claim = " " },
 		func(v *library.Event) { v.Reason = "\n\t" },

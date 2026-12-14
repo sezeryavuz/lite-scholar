@@ -20,6 +20,9 @@ type Suggestion struct {
 	Reason  string `json:"reason,omitempty"`
 }
 type Finding struct {
+	Kind         string   `json:"source_type,omitempty"`
+	Version      string   `json:"edition_version,omitempty"`
+	Paired       bool     `json:"in_reviewed_pair,omitempty"`
 	BindingIssue string   `json:"binding_issue,omitempty"`
 	Claim        Event    `json:"claim,omitempty"`
 	Warning      string   `json:"warning,omitempty"`
@@ -28,19 +31,21 @@ type Finding struct {
 	Verified     []string `json:"verified,omitempty"`
 }
 type Findings struct {
-	Issues      []ReviewIssue   `json:"issues,omitempty"`
-	Withheld    int             `json:"withheld_claims"`
-	Revision    int             `json:"revision"`
-	Families    []Group         `json:"families,omitempty"`
-	StudyCount  int             `json:"linked_study_units"`
-	Independent int             `json:"reviewed_replication_pairs"`
-	Unassigned  int             `json:"unassigned_research_editions"`
-	Cards       []Finding       `json:"cards,omitempty"`
-	Links       []Event         `json:"links,omitempty"`
-	Suggestions []Suggestion    `json:"suggestions,omitempty"`
-	More        int             `json:"more,omitempty"`
-	Dates       []TimeRow       `json:"timeline,omitempty"`
-	Attention   AttentionReport `json:"attention,omitempty"`
+	CitationCounts []CitationCount `json:"citation_counts,omitempty"`
+	PairedUnits    int             `json:"units_in_reviewed_pairs"`
+	Issues         []ReviewIssue   `json:"issues,omitempty"`
+	Withheld       int             `json:"withheld_claims"`
+	Revision       int             `json:"revision"`
+	Families       []Group         `json:"families,omitempty"`
+	StudyCount     int             `json:"linked_study_units"`
+	Independent    int             `json:"reviewed_replication_pairs"`
+	Unassigned     int             `json:"unassigned_research_editions"`
+	Cards          []Finding       `json:"cards,omitempty"`
+	Links          []Event         `json:"links,omitempty"`
+	Suggestions    []Suggestion    `json:"suggestions,omitempty"`
+	More           int             `json:"more,omitempty"`
+	Dates          []TimeRow       `json:"timeline,omitempty"`
+	Attention      AttentionReport `json:"attention,omitempty"`
 }
 type clusters map[string]string
 
@@ -147,6 +152,7 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 			assessed = append(assessed, v)
 		}
 	}
+	paired := map[string]bool{}
 	reviewed := map[string]bool{}
 	for _, v := range assessed {
 		a, b := editions[v.Edition], editions[v.Target]
@@ -155,11 +161,13 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 				continue
 			}
 			reviewed[pair(units.root(a.ID), units.root(b.ID))] = true
+			paired[units.root(a.ID)], paired[units.root(b.ID)] = true, true
 			studied[a.ID] = true
 			studied[b.ID] = true
 		}
 	}
 	out.Independent = len(reviewed)
+	out.PairedUnits = len(paired)
 	roots := map[string]bool{}
 	groups := map[string]int{}
 	for _, h := range r.Hits {
@@ -203,14 +211,19 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 		f := Finding{Claim: ev, Method: "methodology pending review"}
 		if m.ID != "" {
 			f.Warning = m.Warning(s.Now())
+			f.Kind, f.Version = m.Kind, m.Version
 		}
 		if studied[ev.Edition] {
 			f.Study = units.root(ev.Edition)
+			f.Paired = paired[f.Study]
 		}
 		if !claimContext(ev, m) {
 			f.BindingIssue = "Check the original snapshot, source type, statement and rationale."
 			out.Cards = append(out.Cards, f)
 			continue
+		}
+		if ev.Methods != "" {
+			f.Method = "reviewer method note"
 		}
 		seen := map[string]bool{}
 		for _, id := range ev.Evidence {
@@ -268,6 +281,7 @@ func (s *Store) Findings(r Run, revision int) (Findings, error) {
 			}
 		}
 	}
+	out.CitationCounts = citationCounts(r, editions)
 	out.Dates = timeline(r, editions, events)
 	out.Attention = s.attention(r)
 	return out, nil

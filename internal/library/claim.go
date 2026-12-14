@@ -15,6 +15,8 @@ func reviewText(s string) bool {
 func claimContext(v Event, m Edition) bool {
 	if v.Run == "" || v.Edition != m.ID || !reviewText(v.Claim) || !reviewText(v.Reason) ||
 		!one(v.Form, "", "interpretation", "paraphrase") || v.Form == "paraphrase" && len(v.Evidence) == 0 ||
+		v.Conditions != "" && (len(v.Conditions) > 512 || !reviewText(v.Conditions)) ||
+		v.Methods != "" && (len(v.Methods) > 2048 || !reviewText(v.Methods)) ||
 		v.Edition == "" && len(v.Evidence) > 0 {
 		return false
 	}

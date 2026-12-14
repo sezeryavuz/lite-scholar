@@ -630,7 +630,9 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 			return errResult(e)
 		}
 		return 202, M{"job": job, "status_url": "/v1/jobs/" + job, "run": run.ID, "state": "complete"}
-	case "decisions", "evidence", "relations", "claims", "notices":
+	case "claims":
+		return s.saveClaim(p, b)
+	case "decisions", "evidence", "relations", "notices":
 		var ev library.Event
 		if library.Decode(b, &ev) != nil || ev.ID != "" || ev.At != "" || ev.Blind || len(ev.Resolves) != 0 || ev.Reviewer != "" {
 			return errResult(library.Invalid)
