@@ -53,19 +53,5 @@ func convert(args []string) error {
 	if *expected != digest || *output == "" {
 		return library.Conflict
 	}
-	write := func(name string, b []byte) error {
-		f, e := os.OpenFile(name, os.O_EXCL|os.O_CREATE|os.O_WRONLY, 0600)
-		if e != nil {
-			return e
-		}
-		if _, e = f.Write(b); e != nil {
-			f.Close()
-			return e
-		}
-		return f.Close()
-	}
-	if e = write(*output+".json", library.Canonical(meta)); e != nil {
-		return e
-	}
-	return write(*output, file)
+	return writePair(*output, file, library.Canonical(meta))
 }
