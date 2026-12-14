@@ -200,7 +200,7 @@ func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, k
 					}
 					if req != nil {
 						if in.Provider == "openalex" {
-							req.Header.Set("Authorization", "Bearer "+string(p.binding.value))
+							req.Header.Set("Authorization", strings.Join([]string{"Bearer", string(p.binding.value)}, " "))
 						} else {
 							req.Header.Set("Agent", string(p.binding.value))
 						}

@@ -47,6 +47,10 @@ range and original and superseded hashes. It never prints the login or tokens.
    Keep the token in memory in a trusted process. Pass it only in an
    `Authorization` header using the bearer scheme. Never put it in arguments,
    an address, persistent browser storage, a screenshot or a log.
+   Use one credential per request. Send one header with the scheme
+   `Bearer`, one space and the opaque token. Omit browser credentials
+   from token requests. A duplicate header, a malformed cookie list,
+   multiple `lite` cookies or a mixture of both methods returns 401.
 3. Read `GET /v1/session` and check the returned library, snapshot audience and
    scopes. Optionally send the same library in `X-Library`. A browser cookie
    cannot serve as a bearer token. The local operator can inspect the process,

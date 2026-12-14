@@ -210,13 +210,14 @@ def self_test():
     rejected(layer, one(file, mode=0o4755))
     rejected(scan, "libpdfium.so", b"unknown", "linux-amd64")
     rejected(scan, "lite-scholar", b"Bearer " + b"y"*36, "linux-amd64")
-    # Reconstruct two sequences that occurred in earlier binaries.
-    # Neither reviewed collision should receive a permanent exemption.
+    # Reconstruct three sequences that occurred in earlier binaries.
+    # No reviewed collision should receive a permanent exemption.
     for pieces in (
         (b"https://", b"0.0.0.0:", b"language", b"reviewer", b"compared",
          b"duration", b"GoString", b"01234567", b"beEfFgGv", b"@"),
         (b"Bearer fixture-", b"published-print", b"reference-count",
          b"content-version", b"container-title"),
+        (b"Bearer ", b"methods", b"preview", b"nosniff", b"unready"),
     ):
         rejected(scan, "lite-scholar", b"".join(pieces), "darwin-arm64")
     rejected(scan, "lite-pdf", b"/ho" + b"me/example/build", "linux-amd64")
@@ -233,7 +234,7 @@ def self_test():
     except ValueError as error:
         require(re.fullmatch(r"self_test-[0-9]+/check", failure_code(error)),
                 "unsafe diagnostic")
-    print("Image checks rejected 20 unsafe variants and verified layer digests and diagnostic redaction.")
+    print("Image checks rejected 21 unsafe variants and verified layer digests and diagnostic redaction.")
 
 
 if __name__ == "__main__":

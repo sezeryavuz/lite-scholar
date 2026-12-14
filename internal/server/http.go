@@ -88,13 +88,39 @@ func (s *Server) cookie(raw string) *http.Cookie {
 	return &http.Cookie{Name: "lite", Value: raw, Path: "/", SameSite: http.SameSiteStrictMode, HttpOnly: true, Secure: strings.HasPrefix(s.Origin, "https://")}
 }
 func (s *Server) auth(r *http.Request) (*Principal, string) {
-	raw, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !bearer {
-		c, e := r.Cookie("lite")
-		if e != nil {
+	credentials := r.Header.Values("Authorization")
+	var session *http.Cookie
+	if fields := r.Header.Values("Cookie"); len(fields) > 0 {
+		// Parse the entire list. A partial parse can hide a conflicting session.
+		cookies, err := http.ParseCookie(strings.Join(fields, "; "))
+		if err != nil {
 			return nil, ""
 		}
-		raw = c.Value
+		for _, c := range cookies {
+			if c.Name == "lite" {
+				if session != nil {
+					return nil, ""
+				}
+				session = c
+			}
+		}
+	}
+	bearer := len(credentials) != 0
+	var raw string
+	if bearer {
+		if len(credentials) != 1 || session != nil {
+			return nil, ""
+		}
+		scheme, value, ok := strings.Cut(credentials[0], " ")
+		if !ok || scheme != "Bearer" || value == "" || strings.ContainsAny(value, " \t\r\n,") {
+			return nil, ""
+		}
+		raw = value
+	} else {
+		if session == nil {
+			return nil, ""
+		}
+		raw = session.Value
 	}
 	key := library.Hash([]byte(raw))
 	for k, v := range s.sessions {
