@@ -88,9 +88,9 @@ var operations = []operation{
 	{"GET", "/alerts", "alerts", "review:read", "", "Alert[]", "200", "Read the latest 100 alerts with acknowledgment history."},
 	{"GET", "/alerts/stream", "alertHistory", "review:read", "", "alertPage", "200", "Page the complete inbox, including acknowledged history, newest first."},
 	{"POST", "/alerts/{id}/ack", "acknowledge", "review:write", "empty", "acknowledgment", "200", "Acknowledge an in-app change."},
-	{"POST", "/exports", "export", exportPermission, "Export", "exportPreview", "200", "Preview a pinned local or redacted bundle. A replay checks current rights."},
-	{"POST", "/exports/{id}/confirm", "confirmExport", exportPermission, "digest", "Bundle", "200", "Confirm the reviewed digest for this audience."},
-	{"GET", "/exports/{id}", "download", exportPermission, "", "artifact", "200", "Read a preview or download confirmed canonical bytes before expiry."},
+	{"POST", "/exports", "export", exportPermission, "exportChoice", "exportPreview", "200", "Preview a pinned local or redacted bundle with an optional bibliography. A replay checks current rights."},
+	{"POST", "/exports/{id}/confirm", "confirmExport", exportPermission, "digest", "artifact", "200", "Confirm this digest. The default returns evidence. A bibliography returns confirmation details for a separate ZIP download."},
+	{"GET", "/exports/{id}", "download", exportPermission, "", "artifact", "200", "Read a preview or download the confirmed JSON or ZIP before expiry."},
 }
 
 func route(method, path string) bool { return routeName(method, path) != "" }

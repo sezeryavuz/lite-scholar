@@ -646,16 +646,20 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 		return 201, M{"id": ev.ID, "revision": st.Revision()}
 	case "exports":
 		if id == "" {
-			var x library.Export
-			if library.Decode(b, &x) != nil || x.Cutoff != "" {
+			var x exportSelection
+			var fields map[string]json.RawMessage
+			if library.Decode(b, &x) != nil || json.Unmarshal(b, &fields) != nil || fields["run"] == nil ||
+				fields["audience"] == nil || fields["revision"] == nil || string(fields["revision"]) == "null" ||
+				(len(fields) != 3 && (len(fields) != 4 || fields["format"] == nil || x.Format == "")) {
 				return errResult(library.Invalid)
 			}
-			out, e := st.Bundle(x)
+			out, e := prepareExport(st, x)
 			if e != nil {
 				return errResult(e)
 			}
+			x.Export = out.bundle.Request
 			id = library.ID("export")
-			if _, e = st.DB.Exec("insert into exports values(?,?,?,?,?,0)", id, p.Actor, library.JSON(out.Request), library.Digest(out), st.Now().Add(6*time.Hour).Unix()); e != nil {
+			if _, e = st.DB.Exec("insert into exports values(?,?,?,?,?,0)", id, p.Actor, library.JSON(x), out.digest, st.Now().Add(6*time.Hour).Unix()); e != nil {
 				return errResult(e)
 			}
 			return 200, M{"export": id}
@@ -664,6 +668,16 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 			var a struct{ Digest string }
 			if library.Decode(b, &a) != nil {
 				return errResult(library.Invalid)
+			}
+			// Validate both the current rights and the exact selection before
+			// changing state. A stale preview cannot approve a replacement.
+			var stored []byte
+			var x exportSelection
+			if e := st.DB.QueryRow("select params from exports where id=? and owner=? and digest=? and expires>?", id, p.Actor, a.Digest, st.Now().Unix()).Scan(&stored); e != nil || library.Decode(stored, &x) != nil {
+				return errResult(library.Conflict)
+			}
+			if current, e := prepareExport(st, x); e != nil || current.digest != a.Digest {
+				return errResult(library.Conflict)
 			}
 			res, e := st.DB.Exec("update exports set confirmed=1 where id=? and owner=? and digest=? and expires>?", id, p.Actor, a.Digest, st.Now().Unix())
 			if e != nil {
@@ -695,20 +709,36 @@ func (s *Server) exportReply(w http.ResponseWriter, r *http.Request, p *Principa
 		send(w, 410, M{"id": id, "state": "expired_artifact"})
 		return
 	}
-	var x library.Export
-	if json.Unmarshal(data, &x) != nil {
+	var x exportSelection
+	if library.Decode(data, &x) != nil {
 		fail(w, 503, "integrity")
 		return
 	}
-	out, e := st.Bundle(x)
-	if e != nil || library.Digest(out) != hash {
+	artifact, e := prepareExport(st, x)
+	if e != nil || artifact.digest != hash {
 		fail(w, 409, "rights_or_warning_change")
 		return
 	}
+	out := artifact.bundle
 	// A repeated creation request must remain a preview even after the
 	// owner confirms the separate download operation.
-	if !confirmed || r.Method == "POST" && r.URL.Path == "/v1/exports" {
-		send(w, 200, M{"id": id, "digest": hash, "omissions": out.Omissions, "hashes": out.Hashes, "request": x})
+	if !confirmed || r.Method == "POST" && (r.URL.Path == "/v1/exports" || x.Format != "") {
+		result := M{"id": id, "digest": hash, "omissions": out.Omissions, "hashes": out.Hashes, "request": out.Request}
+		if artifact.bibliography != nil {
+			result["bibliography"] = artifact.bibliography
+			if r.Method == "POST" && r.URL.Path != "/v1/exports" {
+				result["confirmed"] = true
+			}
+		}
+		send(w, 200, result)
+		return
+	}
+	if x.Format != "" {
+		w.Header().Set("Content-Disposition", "attachment; filename=\"study.zip\"")
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Length", strconv.Itoa(len(artifact.zip)))
+		w.WriteHeader(200)
+		_, _ = w.Write(artifact.zip)
 		return
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="evidence.json"`)

@@ -172,6 +172,12 @@ func TestStructuredResponses(t *testing.T) {
 	read("download", "200", a.request("GET", url, "", nil))
 	post("confirmExport", url+"/confirm", M{"digest": export["digest"]})
 	read("download", "200", a.request("GET", url, "", nil))
+	for _, format := range []string{"ris", "bibtex", "csl"} {
+		archive := post("export", "exports", M{"audience": "share", "run": "s1", "revision": s.Store.Revision(), "format": format})
+		path := "exports/" + archive["id"].(string)
+		read("download", "200", a.request("GET", path, "", nil))
+		post("confirmExport", path+"/confirm", M{"digest": archive["digest"]})
+	}
 	post("importNotices", "notice-imports", M{"csv": "edition,action,date,reporter,link\ne2,concern,2025-01-01,Example registry,\n"})
 	post("locations", "editions/e2/locations", M{})
 	checkManualPostSchemas(t, read)

@@ -147,13 +147,22 @@ func models() M {
 		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[]", "imported": "edition=string count=integer",
 		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
 		"streamPreview": "digest=string hashes=map:string omissions=string[]? request=Export saved=boolean",
-		"exportPreview": "id=string digest=string hashes=map:string omissions=string[]? request=Export",
+		"exportChoice":  "run=string audience=string revision=integer format?=string",
+		"bibliography":  "format=string count=integer losses=string[] coverage_complete=boolean export_sha256=string file_sha256=string sidecar_sha256=string archive_bytes=integer",
+		"exportPreview": "id=string digest=string hashes=map:string omissions=string[]? request=Export bibliography?=bibliography confirmed?=boolean",
 		"errorDetail":   "code=string retryable?=boolean",
 		"failure":       "request_id?=string error=errorDetail",
 		"upload":        "file=string metadata=string",
 	} {
 		definitions[name] = fields(params)
 	}
+	format := M{"type": "string", "enum": []string{"bibtex", "csl", "ris"}, "description": "Optional companion format. Omit to select the original evidence file."}
+	for _, name := range []string{"exportChoice", "bibliography"} {
+		m := definitions[name].(M)
+		m["additionalProperties"] = false
+		m["properties"].(M)["format"] = format
+	}
+	definitions["exportChoice"].(M)["properties"].(M)["audience"] = M{"type": "string", "enum": []string{"local", "share"}}
 	responseModels(definitions)
 	describeClaim(definitions["claimRequest"].(M))
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
@@ -244,6 +253,9 @@ func describeOperation(op operation) M {
 			result = M{"type": "string", "format": "binary"}
 		}
 		responses[code] = M{"description": op.Summary, "content": M{media: M{"schema": result}}}
+	}
+	if op.Name == "download" {
+		responses["200"].(M)["content"].(M)["application/zip"] = M{"schema": M{"type": "string", "format": "binary"}}
 	}
 	if op.Name == "confirmExport" || op.Name == "download" || op.Name == "export" {
 		responses["410"] = M{"description": "An earlier export has expired.", "content": M{"application/json": M{"schema": M{"oneOf": []M{schema("expiredArtifact"), schema("failure")}}}}}
