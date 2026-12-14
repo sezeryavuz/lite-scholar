@@ -15,9 +15,14 @@
   numeric IDs on export. See the [compatibility notes](docs/migrations.md#bibliography-files).
 - Added separate local file comparisons with permission review, digest
   checks, unranked selection history and a return to the earlier snapshot.
+- Added keyboard magnification and a removable highlight for PDF review.
+  Each new page selection rechecks access. A denied comparison clears the
+  active view and unsaved drafts. See [repeated reads](docs/security-review.md#check-repeated-pdf-reads).
 - Added private announcement pointers with a distinct clock for the event.
 - Added evidence bundles, offline verification, storage pressure handling,
   isolated backup and restore checks, native CI and container smoke tests.
+- Rejected unexpected hard links and directory substitutions during
+  [local recovery](docs/security-review.md#linked-files-and-recovery).
 - Added a reproducible example walkthrough, an offline profile catalog,
   reviewed-scope checks, source-specific boundary tests and separate
   evaluation worksheets for retrieval and evidence reviewers.

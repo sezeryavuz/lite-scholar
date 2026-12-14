@@ -83,7 +83,9 @@ before saving. You can check it again offline with `bin/lite-scholar verify`.
 
 *2 · Read the table in context.* [Generate the sample PDF](scripts/pdf_fixture.py) with `python3 -B scripts/pdf_fixture.py "$copy/table.pdf"` after [building the PDF helper](#build-from-source). In **Import**, choose the PDF, set **Format** to `pdf`, title `Canopy temperature · field table`, edition `2` and permission basis `CC0-1.0`. Confirm permission for this fictional file and import it.
 
-Choose **Refresh locally**, close the comparison and select the field table. In **Locate another passage**, enter `Results` and the literal `−2` (Unicode minus). Select **Inspect bytes**, then **Screening**. Physical page 4 carries printed number 3. Check the row, column, unit and note in Table 1 before confirming the cell. Record a decision with a reason. Earlier decisions stay attached to their snapshots. [See the narrow reader in dark mode](docs/assets/narrow.png).
+Choose **Refresh locally**, close the comparison and select the field table. In **Locate another passage**, enter `Results` and the literal `−2` (Unicode minus). Select **Inspect bytes**, then **Screening**. Physical page 4 carries printed number 3.
+
+Choose **Enlarge region** to see the sign. **Hide highlight** uncovers the printed value. Tab to the page and use the arrow keys to pan. Return to **Fit page width** to check the row, column, unit and footnote together. Confirm the cell only after comparing those details. Record a decision with a reason. Earlier decisions stay attached to their snapshots. [See the enlarged cell in the narrow reader](docs/assets/narrow.png).
 
 To check a permitted file against a result, choose **Local files → Attach a local file** on that record. Enter the file’s own title, edition and permissions. **Save separate edition → Open comparison** works even when indexing is off. Check a [fresh passage](docs/api.md#compare-a-local-file-with-a-source) before linking the study. **Back to earlier snapshot** restores the original result.
 

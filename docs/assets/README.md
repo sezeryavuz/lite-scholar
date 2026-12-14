@@ -8,11 +8,11 @@ Original artwork and UI captures by LiteScholar contributors, [CC BY 4.0](../../
 | [Narrow light](litescholar-narrow-light.svg), [narrow dark](litescholar-narrow-dark.svg) | 440 × 768 | Same reading sequence below 701 CSS pixels |
 | [Flow](flow.svg) | 1040 × 268 | Application data flow |
 | [Search](library.png), [earlier edition](superseded.png) | 1390 × 1050 | Native browser, fictional snapshots s1 and s0 |
-| [Screening](table.png), [narrow reader](narrow.png) | 1390 × 1050, 320 × 760 | Before and after a scripted review of a generated table cell |
+| [Screening](table.png), [narrow reader](narrow.png) | 1390 × 1050, 320 × 760 | Screening at page width and the enlarged signed cell after a scripted review |
 | [Discussion](discussion.png), [changes](changes.png) | 1390 × 1050 | Authored reply pointer and a simulated missing interval |
 | [Version comparison](comparison.png) | 1390 × 1050 | Independent reads of the synthetic Results sections in e1 and e2 |
 
-[Vector source](../../scripts/artwork.cjs) writes the SVGs with `node scripts/artwork.cjs --write`. Shapes and system-font text remain editable. The fixtures are [the study](../../internal/library/example.go) and [the table](../../scripts/pdf_fixture.py). [Browser source](../../scripts/browser.cjs) captured unmodified viewport PNGs for the [initial walkthrough](../../scripts/browser.cjs) and the [refresh comparison](../../scripts/compare.cjs) on macOS arm64 using Chrome and Playwright 1.66.0. The fresh test library enables the optional lab for the role checks. Only the owner view is pictured. Input and authentication screens are excluded.
+[Vector source](../../scripts/artwork.cjs) writes the SVGs with `node scripts/artwork.cjs --write`. Shapes and system-font text remain editable. The fixtures are [the study](../../internal/library/example.go) and [the table](../../scripts/pdf_fixture.py). [Browser source](../../scripts/browser.cjs) captured unmodified viewport PNGs at `f2083de` for the [initial walkthrough](../../scripts/browser.cjs) and the [refresh comparison](../../scripts/compare.cjs) on macOS arm64 using Chrome and Playwright 1.66.0. The fresh test library enables the optional lab for the role checks. Only the owner view is pictured. Input and authentication screens are excluded.
 
 After [building](../../README.md#build-from-source) both binaries, use a private disposable directory.
 

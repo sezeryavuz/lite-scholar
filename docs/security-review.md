@@ -172,3 +172,26 @@ Use `node scripts/browser.cjs --rights-tabs` with a disposable synthetic
 library. Check the original response, two withdrawals at the same revision,
 the rights omissions, an empty open view and cross-tab sign-out. The test
 uses no persistence or polling for the notification.
+
+### Check repeated PDF reads
+
+In a browser, a second image with the same URL can appear without another
+request. In three loopback trials at `505a57a`, selecting the same passage
+again painted the previously decoded page without a second PNG request.
+The separate passage read still reached the library. This test covered
+image reuse in an authorized session.
+
+A fresh page selection, explicit retry or separate comparison
+[requests the pixels again](../internal/server/web/page.js) with the
+current session. A 403, 404 or 410 clears the active view and unsaved
+drafts. A temporary error on the selected page keeps confirmation disabled. A response
+for an abandoned selection cannot restore it or authorize a different
+passage. Zoom, panning and highlight controls only change the display
+of a page already delivered to this tab.
+
+With the PDF helper built, run `node scripts/browser.cjs` and
+`node scripts/browser.cjs --attachments`. Check the
+[page cases](../scripts/page_view.cjs) for an inverted region,
+an interrupted load, explicit retry, the printed sign and a repeated
+comparison that loses access. Reopening the snapshot is a separate
+request. Previously delivered data still requires the precautions above.
