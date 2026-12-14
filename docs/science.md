@@ -331,3 +331,21 @@ columns. Check surrounding text and both ends of a wrapped phrase before
 confirming it. No normalization can resolve an ambiguous reading.
 Run `go test -count=1 -run 'Test(Reading|Discretionary|MappedQuotation|LayoutLookup)' ./internal/...`
 and `node scripts/browser.cjs --compare` for a controlled demonstration.
+
+## Check a scan before quoting
+
+Use the [offline comparison tool](ocr.md#review-a-scan-offline) with the exact
+machine reading and authorized page. A changed language, model or page
+assignment requires a new comparison even when the pixel bytes are identical.
+A human correction records a transcription. Verify the primary evidence and
+its rights separately. Leave doubtful characters, numbers and signs unresolved.
+
+At `41aae01` on macOS arm64, one local Tesseract build processed 20 clear
+authored English pages with 0 edits across 1,175 reference characters and
+20 Turkish pages with 3 edits across 1,065 (0.28%). All 20 degraded cases
+raised a warning. The run measured 0.169 s median, 0.534 s p95, 0.952 s
+maximum and 41,992,192 bytes maximum child RSS. The sample uses one font
+and repeated short sentences. At `6d11ebe` the offline browser and CLI
+exercise corrected a degree symbol on physical page 3. The score for the
+misread word was 87. A scripted correction tests the file path and adds
+no independent assessment of the reading.

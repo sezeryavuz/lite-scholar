@@ -26,10 +26,11 @@ approve a release.
 | Provider settings and privacy | 5549e3c | passed | [Canaries and disabled persistence](security-review.md#what-the-canaries-cover) |
 | Retrieval and monitoring | 5549e3c | passed | [Simulated bilingual rankings and transitions](science.md#measured-synthetic-regressions), frozen labels and explicit outages |
 | Extraction and interchange | 5549e3c | passed | [Mapped pages and cells](science.md), 90 bibliography round trips and blinded reviews |
-| OCR exercise | 30272ed | passed | [Local language checks](ocr.md), visual confirmation still required |
+| OCR exercise | 6d11ebe | passed | [Comparison and replay](science.md#check-a-scan-before-quoting), visual confirmation still required |
+| Interchange boundaries | 6d11ebe | failed | Collision, type, name, ambiguity and sidecar cases need work |
 | Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
 | Small host exercise | f40a710 | passed | [Six isolated traces](measurements.md#repeated-volume-exercise-at-f40a710), mount checks and [pricing assumptions](measurements.md#resource-cost-sensitivity) |
-| Native CI and local candidate | f40a710 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186140318) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186143773). Unsigned archives only |
+| Native CI and local candidate | c9b7b77 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49188845543) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49188850936). Unsigned archives only |
 | Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
 | Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
 | Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
@@ -390,3 +391,10 @@ check the behavior in a later build.
 | Tool vulnerabilities | 4d340eb | passed | Checker binaries and Go application scanned with database updated 2026-12-11. No findings. Native components, browser, base image and compiler require their own reviews |
 | Independent package review | 4d340eb | blocked | [Reports are incomplete](licensing.md#reading-the-three-inventories). No signature, redistribution clearance or authenticated builder |
 | Native CI and local candidate | f40a710 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186140318) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186143773). Unsigned archives only |
+| Native CI and local candidate | c9b7b77 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49188845543) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49188850936). Unsigned archives only |
+| Image inventories | c9b7b77 | passed | Both Linux amd64 CI package jobs counted 78 installed packages and 25 runtime files. Both refused 15 invalid cases and 19 modified files. Independent clearance still required |
+| OCR review binding | c9b7b77 | failed | The same pixels were accepted with three different settings for page, language or dimensions under an earlier visual comparison |
+| Reading and containment | 41aae01 | passed | [Raster regression](science.md#check-a-scan-before-quoting) and changed readings. An isolated helper loads the checked bytes. A new review is required for legacy comparisons |
+| Offline visual comparison | 6d11ebe | passed | [Keyboard and file checks](../scripts/ocr_review.cjs) at narrow and wide widths. Synthetic correction replayed against the engine. Independent visual assessment open |
+| Pair creation | 6d11ebe | failed | A rejected conversion into an occupied destination left a new sidecar. Preserve the original and check file pairs before reuse |
+| Interchange boundaries | 6d11ebe | failed | 13 unexpected acceptances or changes across ambiguous fields, type, authors and sidecar checks. Avoid converting valuable records with this revision |
