@@ -129,7 +129,7 @@ func models() M {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
-		"identity":    "service=string version=string contract=string health=string ready=string authentication=string credentials=string payable_usd=integer challenge?=string expires?=string origin?=string",
+		"identity":    "service=string version=string metadata_only?=boolean contract=string health=string ready=string authentication=string credentials=string payable_usd=integer challenge?=string expires?=string origin?=string",
 		"problem":     "type=string title=string status=integer instance=string request_id?=string error=errorDetail",
 		"session":     "library=string csrf?=string announcements?=boolean briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
 		"client":      "run=string role?=string passages?=boolean alias?=string",

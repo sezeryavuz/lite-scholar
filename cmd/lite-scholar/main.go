@@ -31,7 +31,7 @@ func main() {
 		case "client", "mcp":
 			os.Exit(clientMain(os.Args[1], os.Args[2:]))
 		case "--help", "help", "-h":
-			fmt.Println("lite-scholar serve | client | mcp | profiles | openapi | owner-new | owner-code | example | verify | check | convert | ocr | policy | storage | backup | restore\nUse client --help or mcp --help for scoped application access.")
+			fmt.Println("lite-scholar serve | client | mcp | tunnel | profiles | openapi | owner-new | owner-code | example | verify | check | convert | ocr | policy | storage | backup | restore\nUse client --help or mcp --help for scoped application access.")
 			return
 		}
 	}
@@ -44,6 +44,12 @@ func run() error {
 	cmd := "serve"
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
+	}
+	if cmd == "private" && len(os.Args) == 2 {
+		return privateService()
+	}
+	if cmd == "tunnel" {
+		return tunnel(os.Args[2:])
 	}
 	if cmd == "owner-new" || cmd == "owner-code" {
 		return signIn(cmd, os.Args[2:])

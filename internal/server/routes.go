@@ -799,6 +799,9 @@ func (s *Server) importFile(r *http.Request, p *Principal, metadata, body []byte
 		return errResult(library.Invalid)
 	}
 	_, parent, action := parts(r.URL.Path)
+	if s.MetadataOnly && (action == "artifacts" || info.Format != "text" && info.Format != "csl") {
+		return 403, M{"error": M{"code": "metadata_only"}}
+	}
 	var kind string
 	if action == "artifacts" {
 		if p.Audience != "" || !p.allows("records:read") {

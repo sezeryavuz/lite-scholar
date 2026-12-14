@@ -30,6 +30,9 @@ func (s *Server) identity() M {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	info := M{"service": "LiteScholar", "version": apiVersion, "contract": "/v1/openapi.json", "health": "/healthz", "ready": "/readyz", "authentication": "bootstrap", "credentials": "owner session or scoped bearer", "payable_usd": 0}
+	if s.MetadataOnly {
+		info["metadata_only"] = true
+	}
 	if len(s.ownerKey) > 0 {
 		now := s.Store.Now()
 		if s.challenge == "" || !now.Before(s.challengeUntil) {

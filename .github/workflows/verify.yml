@@ -72,6 +72,7 @@ jobs:
           cache: false
       - run: go mod download
       - run: scripts/container.sh
+      - run: GOPROXY=off make build && python3 -B scripts/private_smoke.py
   required:
     if: always()
     needs: [native, package]

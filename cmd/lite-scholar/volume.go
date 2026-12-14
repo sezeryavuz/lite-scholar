@@ -82,13 +82,19 @@ func volumeIdentity(root, expected, infoPath string) (string, error) {
 // Pin the mounted filesystem and file identities at startup. Once a
 // discrepancy is seen, restoring the marker alone cannot revive the session.
 func volumeGuard(root, expected, infoPath string) (func() bool, error) {
+	return guardAt(root, root, expected, infoPath)
+}
+func guardAt(root, study, expected, infoPath string) (func() bool, error) {
 	id, err := volumeIdentity(root, expected, infoPath)
 	if err != nil {
 		return nil, err
 	}
 	pinned := map[string]os.FileInfo{}
 	for _, name := range []string{".", ".volume-id", "writer.lock", "library.sqlite", "admission.sqlite", "objects", "objects/sha256", "cache", "diagnostics", "staging"} {
-		path := filepath.Join(root, name)
+		path := filepath.Join(study, name)
+		if name == ".volume-id" {
+			path = filepath.Join(root, name)
+		}
 		fi, err := os.Lstat(path)
 		dir := name == "." || name == "objects" || name == "objects/sha256" || name == "cache" || name == "diagnostics" || name == "staging"
 		if err != nil || dir && !fi.IsDir() || !dir && !library.SingleFile(fi) {
