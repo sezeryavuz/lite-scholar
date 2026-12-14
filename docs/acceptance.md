@@ -36,7 +36,9 @@ acceptance. A package rehearsal is distinct from deployed verification.
 | Clean native checkout | da8eee6 | passed | Go 1.27.5, macOS arm64. `make check race` gave 409 top-level passes, zero failures and 12 opt-in skips in each mode. 659 nested passes, two nested skips per mode. All ten packages passed. `scripts/cells.sh` separately ran seven contained cases. Reuse the named long-duration and capacity measurements below. |
 | Client and replay | da8eee6 | passed | `python3 -B examples/research.py`, `node scripts/browser.cjs --consumer`, smoke, private values, client, study, recovery, independent readers and unsigned macOS candidate. Three matching study replays after restart. Offline snapshot SHA-256 `b62d4e9cc295a2600e8e99f1e6f40f82856157783aba59358bd0195775f5fb01`. |
 | Visual guide | 2c77f6a | passed | Fixed an out-of-date diagram generator. `node scripts/readme.cjs` checked six figures, 91 text bounds, ten size/theme cases, grayscale and minimum contrast 5.23. |
-| Public acceptance and rollout | da8eee6 | untested | [One optional Crossref page](connections.md#one-optional-live-acceptance-check) requires separate operator approval. No deployment, production traffic, billing or real credentials. |
+| Provider acceptance and rollout | da8eee6 | untested | [One optional Crossref page](connections.md#one-optional-live-acceptance-check) requires separate operator approval. No deployment, billing or real credentials. |
+| Manual test isolation | ce23a43 | failed | A test build overlay did not replace the production transport. Two attempts used a public example search without credentials. A Crossref HTTP 200 response failed validation. Its raw body was not retained and the cause is unknown. This is a live compatibility gap, with no acceptance credit. |
+| Mixed deposits | 2e5c35d | passed | The [offline regression](../internal/provider/connected_test.go) initially lost all three synthetic rows. With networking denied it retained valid ranks 1 and 3, marked one omission and refused invalid envelopes, false totals and an all-invalid response. No further live test. |
 
 ## Development scope at d366b0a
 

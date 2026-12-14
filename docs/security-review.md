@@ -15,6 +15,27 @@ Use a clean inspected revision, the [public dependency inventory](licensing.md),
 
 Read the [client boundary](api.md), [source guide](sources.md), [storage rules](storage.md), [recovery procedure](migrations.md) and [private hosting prerequisites](hosting.md). Disable telemetry, crash uploads and request capture in the test environment. Keep credentials out of command arguments, environment reports, URLs, clipboard logs, images, browser storage, Git and CI. Do not paste raw traces into public issues.
 
+## Provider test isolation
+
+An ad hoc build overlay can silently miss a file when logical and physical
+checkout paths differ. A binary name is insufficient evidence of a substituted
+transport. Use the [in-memory application fixture](../internal/provider/connected_test.go)
+and the [operation matrix](../internal/provider/connected_matrix_test.go).
+The fixture constructs only the synthetic transport. Deny external egress
+independently of application flags. The Linux image's offline check uses
+a network-disabled build step. For a macOS provider-only test with prepared
+dependencies and a working local sandbox, use the following equivalent.
+
+```sh
+GOPROXY=off GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension \
+  sandbox-exec -p '(version 1) (allow default) (deny network*)' \
+  go test -count=1 ./internal/provider -run 'Connected|ConnectionBoundary'
+```
+
+If isolation is unavailable, use a verified disconnected test environment.
+Do not launch a configured service for a synthetic test. The optional
+public acceptance procedure requires independent permission.
+
 ## Exercise in isolation
 
 Prepare the locked [development dependencies](maintenance.md#implement-a-change) first. Require the native helper. Allow 15 minutes for the following exercise. Run longer storage, workload and restore drills separately. A trusted operator can repeat the [denied-egress container exercise](hosting.md#rehearse-on-an-isolated-workstation) in a clean Linux environment.

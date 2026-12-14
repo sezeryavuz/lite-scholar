@@ -4,6 +4,12 @@
 and decisions for this build. The review window ends at 2027-03-13 UTC.
 Check earlier if terms or schemas change. A documentation check is not a
 live acceptance result. No provider has passed live acceptance here.
+A [manual isolation failure](acceptance.md#verification-by-revision) exposed
+a Crossref response validation gap. Keep the route off pending review.
+Where an individual deposit cannot be read, a connected search can keep
+other validated records at their original positions and report a partial
+page. Invalid envelopes, inconsistent totals and lookup failures remain
+errors. The synthetic check cannot explain the earlier response.
 
 ## Choose a mode
 
