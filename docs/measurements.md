@@ -346,3 +346,61 @@ The [price sensitivity](#resource-cost-sensitivity) still uses monthly
 assumptions. Rechecking the published container rates on 2026-12-14 UTC
 left the illustrative totals unchanged. These short traces do not measure
 billing, retained incremental backups or total workspace usage.
+
+## From archive to highlighted text
+
+The unsigned macOS arm64 candidate at `8069bc7` was built with Go 1.27.5,
+four scheduler threads, Apple Clang 17.0.0 and the pinned reader. The
+archive SHA-256 was
+`631cf431fbbcd97471c59a79ce330f0e3810a9eae52f151b993d13e6bde4a605`.
+Its 15,091,614 compressed bytes unpacked to 27,798,093 member bytes,
+including a 19,478,002-byte coordinator. Both size limits passed
+(250 MiB for the package and 60 MiB for the core).
+
+Twenty runs on the same shared M1 Pro as the Shelf tests used fresh
+directories, processes and browser profiles. Node 22.23.1 drove Chrome
+158.0.8127.108 via Playwright 1.66.0. The timed interval starts after the
+archive digest check, with the bytes in memory. It includes unpacking,
+creating a library, opening the synthetic study, one-time login and
+checking the highlighted text, locator, partial coverage and both hashes
+in the keyboard-opened disclosure. OS and executable caches stayed enabled.
+The harness blocked off-origin page requests and required zero attempts.
+This measures the application session. It cannot account for independent
+network activity by a browser installation or its updater.
+
+| Metric | p50 | p95 | Maximum |
+|---|---:|---:|---:|
+| Unpack, ms | 76.96 | 137.79 | 156.41 |
+| To local code, ms | 535.71 | 737.84 | 753.40 |
+| To checked passage, ms | 1,722.37 | 2,017.39 | 2,722.60 |
+| Coordinator CPU, ms | 66.64 | 71.77 | 73.09 |
+| Coordinator OS high water, bytes | 35,323,904 | 38,191,104 | 38,420,480 |
+| Idle coordinator tree, bytes | 23,625,728 | 37,634,048 | 38,191,104 |
+| Browser tree, bytes | 714,063,872 | 720,355,328 | 725,155,840 |
+| Saved files, allocated bytes | 176,128 | 176,128 | 176,128 |
+
+All 20 launches met the 90-second passage target and the 100 MiB idle
+and 512 MiB peak application limits. The OS reported process high water
+at exit. No reader child was needed. The one-second sampler took 73
+measurements across the 20 runs, including three after each highlight.
+The table reports the distribution of per-launch maxima. Summing browser
+process RSS can count shared pages repeatedly. Sampling can miss short
+peaks. Browser figures exclude the Node driver. CPU includes shutdown.
+
+With the [development tools](maintenance.md#implement-a-change) installed,
+use a trusted clean checkout and a new private output directory. The
+digest check detects changed bytes after the local build. It cannot
+authenticate the builder. Never run these commands on an unreviewed archive.
+
+```sh
+scratch=$(mktemp -d)
+python3 -B scripts/candidate.py --observe --out "$scratch/native"
+read -r digest archive < "$scratch/native/SHA256SUMS"
+python3 -B scripts/observe.py "$scratch/native/$archive" "$digest" --trials 20
+```
+
+The first command with `--observe` includes a single launch. The longer
+exercise starts separately. The harness also rejects seven malformed
+member sets. A changed archive digest was rejected before extraction.
+The native workflow asks for one launch per target. Record the job and
+commit separately when checking different machines.

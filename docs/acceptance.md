@@ -28,6 +28,7 @@ approve a release.
 | Extraction and interchange | 5549e3c | passed | [Mapped pages and cells](science.md), 90 bibliography round trips and blinded reviews |
 | OCR exercise | 6d11ebe | passed | [Comparison and replay](science.md#check-a-scan-before-quoting), visual confirmation still required |
 | Interchange boundaries | 8d59ec6 | passed | [Input limits, preview and offline verification](interchange.md). Six pinned ZIPs and 90 expanded field checks |
+| Archive to verified passage | 8069bc7 | passed | [Twenty fresh macOS sessions](measurements.md#from-archive-to-highlighted-text), 73 samples. Browser memory separate |
 | Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
 | Small host exercise | f40a710 | passed | [Six isolated traces](measurements.md#repeated-volume-exercise-at-f40a710), mount checks and [pricing assumptions](measurements.md#resource-cost-sensitivity) |
 | Native CI and local candidate | 1d30fa0 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191757549) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191761288). Unsigned archives only |
