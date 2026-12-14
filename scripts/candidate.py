@@ -82,6 +82,11 @@ def build(folder, observe=False):
         if sys.platform == "darwin":
             # Do not silently raise the runtime minimum to the builder's OS.
             env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
+            # cgo can reuse objects built for another deployment target or SDK.
+            # Never share those objects with a workstation or earlier CI steps.
+            env["GOCACHE"] = str(source / ".native-cache")
+            env.pop("GOCACHEPROG", None)
+            env.pop("SDKROOT", None)
             # Prefer the same compiler and SDK on a multi-Xcode build host.
             # Limit the selection to this process and its subprocesses.
             toolchain = Path("/Applications/Xcode_26.0.1.app/Contents/Developer")

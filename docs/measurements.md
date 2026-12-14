@@ -741,3 +741,25 @@ enforce a 15.0 minimum for both locally compiled executables. Retain full
 digests and compare independent builds on matched SDKs and toolchains
 before claiming cross-host reproducibility. Do not normalize away a
 difference or sign either file set on this evidence alone.
+
+### Isolating the macOS build cache
+
+At `e37f8e3` both macOS CI jobs used Xcode 26.0.1 (17A400), SDK 26.0
+and a minimum target of 15.0. The PDFium library, helper and notice files
+matched the workstation. The coordinator still differed. On the same
+workstation a cache populated by a regular build produced linker warnings
+about objects compiled for 26.0. Changing only the final link target can
+leave incompatible object code in a candidate.
+
+| Build at this revision | SHA-256 of native file set |
+|---|---|
+| CI, both jobs | `ea102cbdb8ef6f9621407dcdceccf695a78fbb555294edb018edb281e8f0d2e9` |
+| Workstation with prior cache | `55ebb402ccb47db2a3ebf74d9ec7a9cbefcec55334a16847c5718ea4a8a683c8` |
+| Workstation with two independent empty caches | `fe38080a3a85f8a61acb92ab68a1523e39fc0dbe74ccbd810dc0263b7a8d4eda` |
+
+Both clean-cache archives matched byte for byte. Candidate builds now use
+a fresh macOS Go build cache for every invocation and let the selected Xcode
+resolve its SDK. Run the candidate command twice with distinct output
+directories and compare the two archives with `cmp`. Compare file sets and
+code sections with CI as a separate check. Retain independent rebuild and
+signing review before distribution.
