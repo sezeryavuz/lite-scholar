@@ -140,3 +140,26 @@ and Python jsonschema 4.26.0. Run
 those inputs. The script performs no downloads. The synthetic cases cover
 the listed conventions. They provide no compatibility guarantee for a
 third-party application or historical file.
+
+## Check outside the application
+
+Two optional third-party readers can inspect the standalone BibTeX and RIS
+files created from the ten synthetic editions. Use a separate, trusted
+Python environment, verify the upstream distributions before installation
+and keep them outside the runtime. No plugin is loaded by the service.
+On Python 3.12 use [bibtexparser 1.4.4](https://pypi.org/project/bibtexparser/1.4.4/),
+[pyparsing 3.3.3](https://pypi.org/project/pyparsing/3.3.3/) and
+[rispy 0.10.0](https://pypi.org/project/rispy/0.10.0/).
+The test used the following SHA-256 values in that order.
+
+```text
+093b6c824f7a71d3a748867c4057b71f77c55b8dbc07efc993b781771520d8fb  bibtexparser-1.4.4.tar.gz
+ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4  pyparsing-3.3.3-py3-none-any.whl
+acc8b941ab5e7b65b5365e468af2e00f0cb031a9e5c5a6b06538d856151e61be  rispy-0.10.0-py3-none-any.whl
+```
+
+Run `python3 -B scripts/interchange.py --readers` after the build. Each
+reader must recover the ten keys, titles, DOI and first URL fields including
+intentional absences. The check reads no sidecars in those readers.
+It cannot establish how a reference manager will map custom types or
+round-trip a user's collection. Keep the original sidecar and evidence.

@@ -533,3 +533,15 @@ and repeated short sentences. At `6d11ebe` the offline browser and CLI
 exercise corrected a degree symbol on physical page 3. The score for the
 misread word was 87. A scripted correction tests the file path and adds
 no independent assessment of the reading.
+
+## Check a vocabulary change
+
+Run `go test -tags=sqlite_fts5,sqlite_omit_load_extension ./internal/validation -run TestFieldVocabulary -v`.
+The [authored check](../internal/validation/vocabulary_test.go) uses four
+outdoor, tunnel and classroom observations in each language. Review the
+groups for railway, screen and sound level. One outdoor report finds a
+street-level difference and the other finds none on upper floors.
+The English and Turkish queries each retrieved both field reports and
+excluded both distractors. Precision and recall are each 2/2 per language
+on this diagnostic. Its labels were written with the test. Keep them out
+of the frozen study and any independent effectiveness estimate.

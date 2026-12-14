@@ -76,6 +76,25 @@ def exercise(root):
     print("Ten editions, fifteen links, four conversions and identical returning files.")
 
 
+def external_readers(root):
+    # Optional independent readers. No resource retrieval or plugin discovery.
+    import bibtexparser
+    import pyparsing
+    import rispy
+    require((bibtexparser.__version__, pyparsing.__version__, rispy.__version__) ==
+            ("1.4.4", "3.3.3", "0.10.0"), "check the independent reader versions")
+    bib = bibtexparser.loads((root / "first.bib").read_text(encoding="utf-8")).entries
+    ris = rispy.loads((root / "next.ris").read_text(encoding="utf-8"))
+    csl = json.loads((root / "references.json").read_bytes())
+    require(len(bib) == len(ris) == len(csl) == 10, "independent reader dropped an edition")
+    for b, r, item in zip(bib, ris, csl):
+        require(b["ID"] == r["id"] == item["id"] and b["title"] == r["title"] == item["title"]
+                and b.get("doi") == r.get("doi") == item.get("DOI")
+                and b.get("url", "") == next(iter(r.get("urls", [])), "") == item.get("URL", ""),
+                "standalone reader changed a citation field")
+    print("Two independent readers agree with CSL on ten IDs, titles, DOI and URL fields.")
+
+
 def validate(root, path):
     # Optional local validator. This script never retrieves a schema or data.
     from jsonschema import Draft7Validator
@@ -117,8 +136,11 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("--schema", type=Path, help="verified local CSL input schema")
+    parser.add_argument("--readers", action="store_true", help="check against the two optional pinned parsers")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="lite-scholar-interchange-") as temp:
         exercise(Path(temp))
+        if options.readers:
+            external_readers(Path(temp))
         if options.schema:
             validate(Path(temp), options.schema)
