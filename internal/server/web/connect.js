@@ -12,7 +12,7 @@ async function connections(){
   const status=el('p',configured.length?
     localize('Eligible for manual preview. Live verification pending.','Elle önizleme açık. Canlı doğrulama bekliyor.'):
     localize('Local only. An operator can enable reviewed profiles at startup with --connect.','Yalnızca yerel. İşletmeci, incelenmiş kaynakları başlangıçta --connect ile açabilir.'))
-  panel(title,status)
+  panel(title,status,button(localize('Recurring searches','Düzenli aramalar'),savedWatches))
   const root=$('panel')
   if(!question){
     root.append(el('p',localize('First save a question using Search locally. The library can be empty.','Önce Yerel ara ile bir soru kaydedin. Kütüphane boş olabilir.')))
@@ -110,6 +110,7 @@ async function previewPublic(plan){
     el('p',view.remaining.daily+' '+localize('attempts left','istek kaldı')+' · '+view.remaining.daily_bytes+' B · $0 · '+view.expires),
     ...view.forecast.map(x=>el('p',x.pool+' · '+x.spacing_ms+' ms · '+x.response_bytes+' B · '+x.stop)),
     row(go,button(localize('Back','Geri'),connections)))
+  if(!plan.probe&&!plan.file_sha256&&!view.session_inputs.length&&plan.pages===1&&!plan.base&&!plan.context_items&&(plan.routes||[]).length<=1)$('panel').append(scheduleForm(plan))
   if(external&&!plan.probe&&!plan.file_sha256&&!view.session_inputs.length)
     $('panel').append(button(localize('Delegate this search once','Aramaya tek seferlik yetki ver'),()=>authorizeApp(view)))
 }
@@ -183,4 +184,49 @@ async function authorizeApp(view){
     el('p',localize('This app can read every saved question and record, including future imports. For sharing one reviewed result, use Snapshot access. Export also requires passages and review access.','Uygulama tüm soruları, kayıtları ve daha sonra eklenenleri okuyabilir. Tek bir sonucu paylaşmak için anlık görüntü erişimini kullanın. Dışa aktarma için pasaj ve inceleme erişimi de gerekir.'),'warning'),
     el('p',session.library+' · '+scope.join(', ')),el('p',view?JSON.stringify(view.plan):localize('No provider requests','Sağlayıcı isteği yok')),
     ...optional.map(([,v])=>v.label),minutes.label,issue,detail(localize('Revoke by client ID','Kimlikle iptal'),actor.label,button(localize('Revoke','İptal et'),()=>revoke(actor.value.trim()))))
+}
+
+async function savedWatches(){
+  const state=await request('watches')
+  panel(localize('Recurring searches','Düzenli aramalar'),
+    el('p',state.enabled?localize('Only confirmed schedules can run.','Yalnızca onaylanan aramalar çalışabilir.'):
+      localize('Stopped. Starting the service with --watches enables previously approved schedules.','Kapalı. Hizmeti --watches ile başlatmak daha önce onaylanan görevleri etkinleştirir.')))
+  if(!state.watches.length)$('panel').append(el('p',localize('No schedules saved. Start with a search preview.','Kayıtlı görev yok. Bir aramayı önizleyin.')))
+  for(const w of state.watches){
+    const control=action=>async()=>{
+      await request('watches/'+w.id+'/control',{action})
+      await savedWatches()
+    }
+    const buttons=row()
+    if(w.state==='active')buttons.append(button(localize('Pause','Duraklat'),control('pause')))
+    if(w.state==='paused')buttons.append(button(localize('Resume','Sürdür'),control('resume')))
+    if(w.state!=='revoked')buttons.append(button(localize('Revoke permanently','Kalıcı olarak iptal et'),control('revoke')))
+    if(state.enabled&&w.state==='active'&&Date.parse(w.next)<=Date.now())buttons.append(button(localize('Run due search','Zamanı gelen aramayı çalıştır'),async()=>{
+      const job=await request('watches/'+w.id+'/run',{})
+      await watchJob(job.job,w.request.plan)
+    }))
+    $('panel').append(el('h2',w.id+' · '+w.state),el('p',JSON.stringify(w.request)),
+      el('p',localize('Next slot','Sonraki çalışma')+' · '+w.next),buttons,
+      ...w.history.map(h=>el('p',h.started+' · '+h.state+' · '+h.attempts+' · '+h.bytes+' B · '+(h.run||'—'))))
+  }
+}
+
+function scheduleForm(plan){
+  const hours=field(localize('Hours between searches','Arama aralığı (saat)'),['24','48','168','6'])
+  const count=field(localize('Maximum starts','Azami istek'),['2','4','7','14','28'])
+  const auto=field(localize('Run automatically when enabled','Etkinleştirildiğinde otomatik çalıştır'))
+  auto.input.type='checkbox'
+  return detail(localize('Review a recurring search','Düzenli aramayı incele'),row(hours.label,count.label),auto.label,
+    button(localize('Dry run','Göndermeden dene'),async()=>{
+      const req={plan,hours:Number(hours.value),attempts:Number(count.value),bytes:Number(count.value)*1048576,
+        first:new Date(Date.now()+600000).toISOString(),expires:new Date(Date.now()+28*86400000).toISOString(),automatic:auto.input.checked}
+      const preview=await request('watches',{request:req})
+      panel(localize('Schedule preview','Görev önizlemesi'),el('p',preview.notice,'warning'),
+        el('p',JSON.stringify(req)),el('p',preview.destinations.join(' · ')),el('p',preview.retention.join(' · ')),
+        el('p',localize('At most one request and 1 MiB per slot. No paid usage.','Her çalışmada en fazla bir istek ve 1 MiB. Ücretli kullanım yok.')),
+        button(localize('Authorize this schedule','Bu göreve izin ver'),async()=>{
+          await request('watches',{request:req,confirm:preview.digest})
+          await savedWatches()
+        }),button(localize('Back','Geri'),connections))
+    }))
 }
