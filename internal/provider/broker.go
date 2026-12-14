@@ -34,12 +34,13 @@ type Response struct {
 	Receipts     []string
 }
 type Broker struct {
-	Ledger    *policy.Ledger
-	Now       func() time.Time
-	Wait      func(context.Context, time.Duration) error
-	Transport http.RoundTripper
-	Authorize func(Grant, Template, *http.Request) bool
-	local     Flights
+	Ledger       *policy.Ledger
+	Now          func() time.Time
+	Wait         func(context.Context, time.Duration) error
+	Transport    http.RoundTripper
+	Authorize    func(Grant, Template, *http.Request) bool
+	contextLimit int
+	local        Flights
 }
 
 type callerGate struct{}

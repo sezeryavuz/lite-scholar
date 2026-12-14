@@ -274,7 +274,7 @@ func projectDateFilter(q Query, row obj) (bool, error) {
 	if !ok || !factText(title, 512) {
 		return false, library.Invalid
 	}
-	return changed[:10] <= q.To && strings.Contains(strings.ToLower(title), "sensor"), nil
+	return changed[:10] <= q.To && (q.ID != demoProject || strings.Contains(strings.ToLower(title), "sensor")), nil
 }
 
 func keepProject(m *library.Edition, r Record) {

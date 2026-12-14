@@ -836,7 +836,7 @@ $('settings').onclick=act(async()=>{
 async function providers(){
   const x=await request('owner/providers')
   panel('Settings → Providers',el('h2',x.profiles.network==='off'?'Local only':'Manual connections enabled'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
-    el('p',!x.history_available?'Provider usage could not be verified. Simulations are paused. Check the clock and data volume. Keep the original library and restore a verified backup to a new directory if needed.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
+    el('p',!x.history_available?'Provider usage could not be verified. Provider requests are paused. Check the clock and data volume. Keep the original library and restore a verified backup to a new directory if needed.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
   if(!x.operations_available)$('panel').append(el('p','Operator status unavailable. Check integrity before scheduling work.','warning'))
   else showOperations(x)
@@ -912,7 +912,7 @@ function providerControls(x){
   const limits=async (values,reset=false)=>{
     const plan=await request('owner/limits',{limits:values,reset})
     panel('Review limits',el('h2',reset?'Restore installation preferences':'Check your limits'),
-      el('p',plan.reason),el('p',reset?'This cancels pending grants and revokes '+plan.revoke_schedules+' schedules. Network access stays off. Use Disconnect separately to erase a session value.':'A lower ceiling may stop an active search.'),
+      el('p',plan.reason),el('p',reset?'This cancels pending grants and revokes '+plan.revoke_schedules+' schedules. Startup permissions stay unchanged. Use Disconnect separately to erase a session value.':'A lower ceiling may stop an active search.'),
       detail('Current and proposed values',el('pre',JSON.stringify(plan,null,2))),button('Confirm limits',async()=>{
       await request('owner/limits',{limits:values,reset,confirm:plan.digest})
       await providers()
@@ -963,14 +963,15 @@ function providerControls(x){
   const testPanel=detail('Session test · '+(bound.configured?'configured until '+bound.expires:'none configured'),
     el('p','Never enter real credentials. This simulator accepts test values only. OpenAlex uses a simulated bearer header. The Crossref polite pool uses a contact header. Values expire after 15 minutes or on sign-out. A privileged operator can read runtime memory.'),el('p','Disconnect erases the local value. Revoke or rotate any exposed key in OpenAlex account settings. For Crossref, stop sending the address and contact the provider about earlier records. A sent request cannot be recalled.'),access.label,secret.label,controls)
   testPanel.ontoggle=()=>{if(!testPanel.open)secret.input.value=''}
-  wrap.append(testPanel)
+  const manualNetwork=x.profiles.network!=='off'
+  if(!manualNetwork)wrap.append(testPanel)
   const cached=Object.values(x.metadata_cache||{}).reduce((n,v)=>n+v.entries,0)
   if(cached)wrap.append(button('Inspect temporary pages',async()=>{
     const plan=await request('owner/cache',{})
     panel('Temporary pages',el('h2',quantity(plan.entries,'cached page')),el('p',plan.bytes+' accounted bytes in memory. Discarding these pages preserves saved observations, decisions, evidence and request receipts.'),
       button('Discard temporary pages',async()=>{await request('owner/cache',{confirm:plan.digest});await providers()}),button('Back to settings',providers))
   }))
-  wrap.append(el('h3','Source policies'),el('p','All live routes are off. Source controls apply to authored simulations and optional local imports. Provider balances, shared IP capacity and undocumented resets are unknown. Temporary reuse is optional per simulation. No raw response bodies are stored.'),
+  wrap.append(el('h3','Source policies'),el('p',manualNetwork?'See Connections and inputs for enabled operations. These limits also apply to manual connections. Shared IP capacity and undocumented resets are unknown.':'All live routes are off. Source controls apply to authored simulations and optional local imports. Provider balances, shared IP capacity and undocumented resets are unknown. Temporary reuse is optional per simulation. No raw response bodies are stored.'),
     el('p','Remaining for tests and scheduled simulations · '+x.ledger.automatic_attempts_left+' attempts · '+x.ledger.automatic_bytes_left+' bytes. Confirmed file slots left · '+x.ledger.remaining.downloads+' · '+x.ledger.file_bytes_left+' bytes.'))
   for(const p of x.profiles.sources){
     const usage=x.ledger.sources?.[p.id]||{}
@@ -985,7 +986,7 @@ function providerControls(x){
     const available=manual?announcements:info.operations.some(o=>o.fixture)
     const policies=info.operations.map(o=>{
       const v=o.limits
-      const name=o.name+' · '+(o.fixture&&!local?'synthetic only':o.state)
+      const name=o.name+' · '+(o.fixture&&!local?(manualNetwork?'see connection status':'synthetic only'):o.state)
       if(!v)return el('p',name+' · '+o.reason)
       const ms=p.id==='crossref_polite'?x.effective_spacing_ms[p.id]:Math.max(v.spacing_ms,x.effective_spacing_ms[p.id])
       const cap=Math.min(v.route_cap,v.pool_cap,operator.per_run||Infinity)

@@ -5,7 +5,6 @@ import (
 	"context"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -84,6 +83,9 @@ func (p Plan) Templates(c *Connections, now time.Time) ([]Template, error) {
 		}
 		if q.Provider == "hn_official" {
 			contexts++
+			if q.Op == "recent" && !p.Probe && p.ContextItems == 0 {
+				return nil, library.Invalid
+			}
 		}
 		if q.Provider == "opencitations" {
 			if q.Tag != "" || q.Terms != "" || q.Language != "" || q.From != "" || q.To != "" {
@@ -93,6 +95,9 @@ func (p Plan) Templates(c *Connections, now time.Time) ([]Template, error) {
 			first.Tag = "count"
 			if err := add(first); err != nil {
 				return nil, err
+			}
+			if p.Probe {
+				continue
 			}
 		}
 		if q.Op == "pdf" || q.Op == "jats" {
@@ -139,6 +144,7 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 	if p.Mode == "connected" && !p.Probe {
 		x.run.DiscoveryPlan = library.JSON(p)
 	}
+	var thread *library.ThreadState
 	prior := map[string]library.Coverage{}
 	if p.Base != "" {
 		err = e.Guard(func() error {
@@ -159,6 +165,14 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 						prior[a.Fingerprint] = a
 					}
 				}
+				if old.Context != nil && p.ContextItems > 0 {
+					thread = old.Context
+					for _, o := range old.Observations {
+						if o.Provider == "hn_official" {
+							prior[o.Route] = library.Coverage{Preserved: true}
+						}
+					}
+				}
 				x.restore(old, prior)
 			}
 			return nil
@@ -172,7 +186,7 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 	var location Record
 	balance := false
 	seen := map[string]bool{}
-	parents := map[string]string{}
+
 	for len(routes) > 0 {
 		t := routes[0]
 		routes = routes[1:]
@@ -222,6 +236,12 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 		b := Broker{Ledger: e.Ledger, Now: now, Wait: e.Wait, Transport: transport, Authorize: func(g Grant, t Template, r *http.Request) bool {
 			return g.Plan == key && (p.Mode == "practice" || e.Connections.Allows(t.Query.Provider, t.Query.Op, now()))
 		}}
+		if a.Provider == "hn_official" && p.ContextItems > 0 {
+			if err := e.contextItems(ctx, &x, &b, g, t, thread, p.ContextItems, q); err != nil {
+				return x.run, err
+			}
+			continue
+		}
 		var resp Response
 		old, keep := prior[key]
 		// An earlier balance, count or file check never grants new authority.
@@ -285,34 +305,6 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 				} else {
 					cov.Status = "partial"
 					cov.Reason = "summary selection unavailable"
-				}
-			}
-		}
-		if a.Provider == "hn_official" {
-			if len(resp.Page.Items) > 0 && parents[a.ID] != "" && resp.Page.Items[0].Parent != parents[a.ID] {
-				cov.Status = "invalid"
-				cov.Reason = "child did not confirm its parent"
-				resp.Page = Page{}
-			}
-			if parents[a.ID] == "" {
-				if !keep {
-					if a.Op == "recent" {
-						for _, r := range resp.Page.Items {
-							cov.Selection = append(cov.Selection, r.ID)
-						}
-					} else if len(resp.Page.Items) == 1 {
-						cov.Selection = slices.Clone(resp.Page.Items[0].Kids)
-					}
-				}
-				n := min(p.ContextItems, len(cov.Selection))
-				for _, id := range cov.Selection[:n] {
-					parents[id] = a.ID
-					next = append(next, mustTemplate(Query{Provider: "hn_official", Op: "item", ID: id}))
-				}
-				if len(cov.Selection) > n || a.Op == "recent" {
-					cov.Frontier = slices.Clone(cov.Selection[n:])
-					cov.Status = "partial"
-					cov.Reason = "bounded official sample only, no historical search"
 				}
 			}
 		}

@@ -137,7 +137,7 @@ func (s *Server) issueOperator(w http.ResponseWriter, owner *Principal, b []byte
 			return
 		}
 		for _, t := range ts {
-			if provider.NeedsInput(t.Query.Provider) {
+			if provider.NeedsInput(t.Query.Provider) || len(owner.inputs[t.Query.Provider].value) > 0 {
 				fail(w, 403, "owner_input_not_delegable")
 				return
 			}
@@ -183,7 +183,7 @@ func (s *Server) discover(p *Principal, b []byte) (int, M) {
 	labels := []string{}
 	for _, t := range ts {
 		id := t.Query.Provider
-		if plan.Mode == "connected" && provider.NeedsInput(id) {
+		if plan.Mode == "connected" && (provider.NeedsInput(id) || len(p.inputs[id].value) > 0) {
 			if v, ok := p.inputs[id]; !ok || !provider.ValidInput(id, v.value) {
 				return 403, M{"error": M{"code": "provider_input_required"}}
 			}

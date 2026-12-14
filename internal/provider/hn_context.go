@@ -94,6 +94,9 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 		x.Parents = map[string]string{}
 	}
 	cap := threadLimit(recent)
+	if b.contextLimit > 0 {
+		cap = min(cap, b.contextLimit)
+	}
 	c := library.Coverage{Source: "hn_official", Status: "ok", From: prior.Coverage.From, To: prior.Coverage.To}
 	reason := ""
 	if recent {
@@ -106,9 +109,18 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 	}
 	// The ledger controls the minute, host, retries, bytes and remaining
 	// day. This independent limit lasts across explicitly resumed minutes.
-	g.Limits.Attempts = min(g.Limits.Attempts, cap-x.Starts)
+	// Connected plans may have spent attempts on other routes already.
+	// Keep the run ceiling intact and enforce the smaller thread limit here.
+	if b.contextLimit == 0 {
+		g.Limits.Attempts = min(g.Limits.Attempts, cap-x.Starts)
+	}
 	take := func(t Template) Response {
-		v := b.Call(ctx, grant(t, g), t)
+		route := b
+		if d, ok := b.Transport.(dispatch); ok {
+			d.t = t
+			route = &Broker{Ledger: b.Ledger, Now: b.Now, Wait: b.Wait, Authorize: b.Authorize, Transport: d}
+		}
+		v := route.Call(ctx, grant(t, g), t)
 		c.Receipts = append(c.Receipts, v.Receipts...)
 		c.Shared = c.Shared || v.Coverage.Shared
 		c.Attempts += v.Coverage.Attempts
@@ -126,7 +138,7 @@ func (b *Broker) Context(ctx context.Context, g Grant, prior Thread, recent bool
 		}
 		return v
 	}
-	if recent && x.Starts == 0 && len(x.Pending) == 0 {
+	if recent && x.Starts < cap && len(x.Visited) == 0 && len(x.Pending) == 0 {
 		if g.Limits.Attempts <= 0 {
 			c.Status, c.Reason = "partial", "no starts available for recent sample"
 			x.Coverage = c

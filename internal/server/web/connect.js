@@ -27,7 +27,7 @@ async function connections(){
       const id=field(localize('Public identifier','Açık tanımlayıcı'))
       const tag=field(localize('Field or tag','Alan veya etiket'))
       const pages=field(localize('Pages per route','Kaynak başına sayfa'),['1','2','3','4'])
-      const context=field(localize('Official HN item limit','Resmî HN öğe sınırı'),['0','2','5','10','15'])
+      const context=field(localize('HN items after root or recent list','HN kökü veya güncel listeden sonraki öğe sayısı'),['0','2','5','10','15'])
       const digest=field(localize('Approved file SHA-256','Onaylı dosya SHA-256 değeri'))
       const hint=el('p')
       const routes=field(localize('Routes to review (JSON)','İncelenecek istekler (JSON)'),'textarea')

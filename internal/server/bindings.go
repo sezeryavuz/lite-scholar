@@ -58,6 +58,10 @@ func (p *Principal) bound(now time.Time) bool {
 }
 func (s *Server) binding(w http.ResponseWriter, r *http.Request, p *Principal, key string, b []byte) {
 	defer clear(b)
+	if s.Connections.Enabled() {
+		fail(w, 403, "simulated_binding_off")
+		return
+	}
 	var in struct{ Provider, Value, Operation, Handle, Confirm string }
 	if library.Decode(b, &in) != nil || len(in.Operation) < 8 || len(in.Operation) > 100 {
 		fail(w, 422, "invalid_operation")

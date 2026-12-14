@@ -8,7 +8,7 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/policy"
 )
 
-// OperationLimits applies to the authored transport only. All caps intersect
+// OperationLimits applies to fixture and connected requests. All caps intersect
 // with remaining installation, grant, per-host and per-provider limits.
 type OperationLimits struct {
 	Pool     string `json:"pool"`

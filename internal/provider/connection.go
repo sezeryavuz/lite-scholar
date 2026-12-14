@@ -45,7 +45,7 @@ func capability(p Profile, now time.Time) Capability {
 	case "crossref_polite":
 		c.Input = "owner contact in Agent header"
 	case "opencitations":
-		c.Input = "OpenCitations access token in Authorization header"
+		c.Input = "optional OpenCitations access token in Authorization header"
 	case "tubitak", "zenodo":
 		return c
 	case "europepmc", "openml", "unpaywall":
@@ -158,7 +158,7 @@ var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_./+=-]{12,192}$`)
 func (c *Connections) Enabled() bool { return c != nil && len(c.enabled) > 0 }
 func NeedsInput(id string) bool {
 	switch id {
-	case "pubmed", "pmc_id", "crossref_polite", "opencitations":
+	case "pubmed", "pmc_id", "crossref_polite":
 		return true
 	}
 	return false
@@ -201,6 +201,9 @@ func (d dispatch) RoundTrip(r *http.Request) (*http.Response, error) {
 	req.Header.Set("Accept-Encoding", "gzip")
 	switch q.Provider {
 	case "crossref_polite", "opencitations", "pubmed", "pmc_id":
+		if q.Provider == "opencitations" && len(d.input) == 0 {
+			break
+		}
 		if !ValidInput(q.Provider, d.input) {
 			return nil, library.Denied
 		}
