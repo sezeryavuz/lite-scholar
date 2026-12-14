@@ -387,7 +387,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			fail(w, 403, "scope")
 			return
 		}
-		s.exportReply(w, p, id)
+		s.exportReply(w, r, p, id)
 		return
 	case "alerts":
 		if p.Audience != "" || !p.allows("review:read") && !p.allows("review:write") {
@@ -677,7 +677,7 @@ func (s *Server) post(r *http.Request, p *Principal, b []byte, first *firstReply
 	}
 	return errResult(library.Invalid)
 }
-func (s *Server) exportReply(w http.ResponseWriter, p *Principal, id string) {
+func (s *Server) exportReply(w http.ResponseWriter, r *http.Request, p *Principal, id string) {
 	if p.Audience != "" || !p.satisfies(exportPermission) {
 		fail(w, 403, "scope")
 		return
@@ -705,7 +705,9 @@ func (s *Server) exportReply(w http.ResponseWriter, p *Principal, id string) {
 		fail(w, 409, "rights_or_warning_change")
 		return
 	}
-	if !confirmed {
+	// A repeated creation request must remain a preview even after the
+	// owner confirms the separate download operation.
+	if !confirmed || r.Method == "POST" && r.URL.Path == "/v1/exports" {
 		send(w, 200, M{"id": id, "digest": hash, "omissions": out.Omissions, "hashes": out.Hashes, "request": x})
 		return
 	}

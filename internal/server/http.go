@@ -513,7 +513,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if id, ok := v["export"].(string); ok {
-			s.exportReply(w, p, id)
+			s.exportReply(w, r, p, id)
 			return
 		}
 		send(w, status, v)
@@ -576,7 +576,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id, ok := res["export"].(string); ok {
-		s.exportReply(w, p, id)
+		s.exportReply(w, r, p, id)
 		return
 	}
 	// Attach a display-only assessment after the durable receipt has been
