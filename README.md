@@ -10,7 +10,7 @@
 
 Discover relevant reports in a local research library, track what changed between searches and check a claim against the exact passage in a particular edition.
 
-**Development build.** Search, screening, document inspection and replay work offline. Connected discovery is a simulator with authored responses. Live providers, paid calls and background monitoring are off. There is no signed release yet.
+**Development build.** Search, screening, document inspection and replay work offline. Manual HTTPS connections are optional and off by default. Tests use authored responses. Live access, deployed operation and signed distribution remain unverified.
 
 ## Try a study
 
@@ -34,9 +34,24 @@ Importing a file alone does not create a question.
 
 [Try a three-record bilingual search](docs/search.md) or
 [back up a stopped library](docs/hosting.md#backup-recovery-and-shutdown).
-For simulations, open **Settings** and inspect **Providers**. You can
-reduce the shared limits and pause individual routes. The examples use
-fixed public terms. Leave real credentials out of this build.
+Open **Settings → Providers** to reduce shared limits or pause a source.
+**Search sources** separates the offline exercise from manually configured
+connections. Save a question locally first. Public terms start blank.
+
+### Integrate a notebook or application
+
+After building, run `python3 -B examples/research.py`. The [standalone client](examples/research.py)
+starts an empty disposable library, imports two opposing reports, verifies a
+duplicate and a Results quotation, inspects a partial practice search, revokes
+access and reproduces the export after restart. See the [integration guide](docs/integration.md)
+for scopes, Python, curl and [machine-readable guidance](api/client.json).
+
+The [provider matrix](docs/connections.md) covers 43 profiles. Twenty-one have
+a manual HTTPS path, including Crossref, OpenAlex, arXiv, PubMed, restricted
+PMC copies and Hacker News. Their 45 operations have been exercised against
+mock transports. None has passed live acceptance. An operator must opt in,
+then a user must preview and approve each disclosure. No paid calls, automatic
+fallback or background collection. Keep credentials out of examples.
 
 ## Check the number
 
@@ -140,6 +155,7 @@ go mod download
 go mod verify
 GOPROXY=off make build
 scripts/smoke.sh
+python3 -B examples/research.py
 helpers/pdf/build.sh
 python3 -B scripts/client.py
 python3 -B scripts/study.py
@@ -168,7 +184,7 @@ Keep the executable, helper, adjacent library and notices together. Do not bypas
 
 ## How it works
 
-![Local files or explicitly simulated source responses enter a private SQLite library. The browser and scoped API inspect saved editions, decisions and gaps, then verify the offline export.](docs/assets/flow.svg)
+![Local files, practice data or explicitly approved provider records enter a private SQLite library. The browser and scoped API inspect saved editions, decisions and gaps, then verify the offline export.](docs/assets/flow.svg)
 
 One Go coordinator embeds the browser UI and serves [versioned REST](docs/api.md) with an [OpenAPI contract](api/openapi.json). SQLite FTS5 supports literal and ranked retrieval. A restricted PDFium child maps physical pages. The [Docker rehearsal](docs/hosting.md) uses a non-root service, a single `/data` mount and denied egress. Hosting remains unverified.
 
@@ -187,9 +203,9 @@ uses a 1 GiB memory ceiling including helpers, a 1 GiB saved-data quota,
 at least 3 GiB of usable disk at initialization and a 512 MiB reserve.
 [Docker measurements](docs/measurements.md#usage-continuity-after-recovery)
 cover disposable local data. Railway needs separate access, volume, rights,
-recovery and budget checks. No live connector or hosted release is available.
+recovery and budget checks. See the [private Docker setup](docs/hosting.md#private-docker-service) and [sign-in without a terminal](docs/hosting.md#unattended-restarts) before configuring a service.
 
-See [development scope](docs/acceptance.md#development-scope-at-d366b0a)
+See [development scope](docs/acceptance.md#standalone-integration)
 for the tested boundaries and [future work](docs/future-work.md) for
 interface, evaluation and platform follow-up.
 

@@ -2,11 +2,18 @@
 
 ## Unreleased
 
+- Add optional manually approved HTTPS routes, separate offline practice,
+  scoped operational clients, signed owner login, asynchronous discovery,
+  explicit continuation, progress, cancellation and problem responses.
+  See [integration](docs/integration.md) and [access decisions](docs/connections.md).
+- Check synthetic citations with optional independent readers. Enforce
+  the macOS 15.0 candidate minimum and report executable section digests.
+
 - Validate [provider usage](docs/migrations.md#preserve-provider-usage) and
   retained receipts together before restart, rollover and new reservations.
   The first validated open adds a checksum. Back up before upgrading.
 - Honor a stricter simulated Crossref rate even with a faster contact
-  preference. All live access remains disabled.
+  preference. The default installation has no provider access.
 - Explain the first local search after import and keep a delayed
   acknowledgment from reopening the Updates dialog.
 

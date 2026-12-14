@@ -2,7 +2,7 @@
 
 ## Inspect a route offline
 
-Open **Settings → Providers** as the owner. Expand a source, its **Origin and terms** and an operation. Inspect the disclosure and limits before trying the separate discovery simulator. Opening settings uses the local installation only. Source links in this view are inert. There is no live access switch, remote credential check, scrape fallback or usage-based charge.
+Open **Settings → Providers** as the owner. Expand a source, its **Origin and terms** and an operation. Inspect the disclosure and limits before trying the separate discovery simulator. Opening settings uses the local installation only. Source links in this view are inert. For the separate manual HTTPS path check [connection eligibility](connections.md). The offline catalog documents parser support. Only the runtime capability view reflects startup configuration, and a preview is required before any provider request.
 
 For a machine-readable register run the following in a [built checkout](../README.md#build-from-source). The command reads embedded public data. It needs no library, connection or account.
 

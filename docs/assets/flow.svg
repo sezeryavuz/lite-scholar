@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="268" viewBox="0 0 1040 268" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: CC-BY-4.0 · LiteScholar contributors -->
-<title id="title">LiteScholar data flow</title><desc id="desc">Local imports and optional simulated replies enter a private library. Inspect an edition, review a citation and replay the saved bytes offline.</desc>
+<title id="title">LiteScholar data flow</title><desc id="desc">Local imports, practice data and approved provider records enter a private library. Inspect an edition, review a citation and replay the saved bytes offline.</desc>
 <rect x="0" y="0" width="1040" height="268" rx="18" fill="#f7f6f2" stroke="none" stroke-width="1.5"/>
 <rect x="24" y="34" width="260" height="88" rx="12" fill="#ffffff" stroke="#aabbb7" stroke-width="1.5"/>
 <text x="44" y="73" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="24" letter-spacing="0" fill="#192627">Local files</text>
 <text x="44" y="100" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="17" letter-spacing="0" fill="#465859">UTF-8 · CSL · PDF</text>
 <rect x="24" y="144" width="260" height="88" rx="12" fill="#ffffff" stroke="#aabbb7" stroke-width="1.5"/>
-<text x="44" y="183" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="24" letter-spacing="0" fill="#192627">Simulated routes</text>
+<text x="44" y="183" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="24" letter-spacing="0" fill="#192627">Reviewed sources</text>
 <text x="44" y="210" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="17" letter-spacing="0" fill="#465859">Preview · consent · limits</text>
 <path d="M284 78h28q16 0 16 16v24q0 16 16 16h39M284 188h28q16 0 16-16v-22q0-16 16-16" fill="none" stroke="#244c49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <g transform="translate(383 134)">

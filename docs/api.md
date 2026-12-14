@@ -1,10 +1,12 @@
-# Local API
+# REST API
+
+Start with the [operational client](integration.md) and [compatibility matrix](connections.md). This reference also covers the separate snapshot grants and offline exercise APIs. The catalog labels describe fixture support. Check current operation eligibility using `GET /v1/capabilities`.
 
 Generate the [OpenAPI 3.1 contract](../api/openapi.json) with `make contract`.
 The running service returns the same public schema at `/v1/openapi.json`.
 Check the version and the required paths before processing data. Unsupported
-versions and operations return 404. This build has no arbitrary network,
-credential read-back or remote retrieval endpoint.
+versions and operations return 404. The optional `/v1/discoveries` endpoint
+accepts reviewed provider routes. It has no general URL or credential read-back operation.
 
 A preview and a confirmation can return different schemas. For simulated
 search, context, citation expansion and scheduling, read the HTTP 200 preview

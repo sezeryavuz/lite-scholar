@@ -20,7 +20,7 @@ function figure(theme,narrow=false,diagram=false){
   const width=diagram?1040:narrow?440:1440
   const height=diagram?268:narrow?768:420
   const title=diagram?'LiteScholar data flow':'LiteScholar'
-  const desc=diagram?'Local imports and optional simulated replies enter a private library. Inspect an edition, review a citation and replay the saved bytes offline.':
+  const desc=diagram?'Local imports, practice data and approved provider records enter a private library. Inspect an edition, review a citation and replay the saved bytes offline.':
     `Search for ${question}. The selected revised preprint says “${quote}” Edition 1 is superseded. ${credit}.`
   const svg=[`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">`,
     '<!-- SPDX-License-Identifier: CC-BY-4.0 · LiteScholar contributors -->',
@@ -81,7 +81,7 @@ function figure(theme,narrow=false,diagram=false){
   }
   box(0,0,width,height,diagram?18:22,bg)
   if(diagram){
-    for(const [y,from,to] of [[78,'Local files','UTF-8 · CSL · PDF'],[188,'Simulated routes','Preview · consent · limits']]){
+    for(const [y,from,to] of [[78,'Local files','UTF-8 · CSL · PDF'],[188,'Reviewed sources','Preview · consent · limits']]){
       box(24,y-44,260,88,12,paper,line)
       text(44,y-5,from,24,ink,serif)
       text(44,y+22,to,17,soft)

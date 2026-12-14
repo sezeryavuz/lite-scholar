@@ -1,12 +1,13 @@
 # Development follow-up
 
 The [evidence register](acceptance.md) tracks mandatory checks and open
-decisions separately. These improvements do not enable any network access.
+decisions separately. The [connection matrix](connections.md) lists the separate access and live
+acceptance decisions. The following work is outside routine verification.
 
 1. **Reader usability.** Complete the Turkish interface beyond the current
-   navigation, question fields and first-search prompts. Check terminology
+   navigation, question fields, first-search prompts and connection controls. Check terminology
    and keyboard reading order with bilingual researchers.
-2. **Interchange.** Compare synthetic bibliography exports in independently
+2. **Interchange.** Two optional parsers agree on the tested fields. Compare exports in independently
    chosen citation managers. Document how each handles sidecars, edition
    identifiers, date precision and loss warnings.
 3. **Coverage evaluation.** Prepare fresh, independently judged topics with

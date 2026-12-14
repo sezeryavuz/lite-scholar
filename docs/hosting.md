@@ -80,6 +80,61 @@ real operational review.
    filesystem metadata, journals, scratch, migration and recovery separately.
    Keep a previous binary and matching backup elsewhere.
 
+## Private Docker service
+
+Build from a clean reviewed checkout on native Linux amd64. The default
+image command starts local mode. Override it for a gateway-backed service.
+Use a dedicated existing Docker volume named by `VOLUME`, a private Docker
+network named by `GATEWAY_NETWORK` shared only with the trusted gateway,
+the expected `VOLUME_ID` and the public `OWNER_KEY` from the
+[provisioning procedure](#unattended-restarts). Replace the example
+`ORIGIN` with the exact HTTPS origin. Leave provider connections off.
+Provision the volume root and marker as described above before starting.
+Do not expose the backend with a host port mapping.
+
+```bash
+set -eu
+: "${VOLUME:?}" "${VOLUME_ID:?}" "${GATEWAY_NETWORK:?}" "${OWNER_KEY:?}"
+ORIGIN=https://library.example.org
+docker volume inspect "$VOLUME" >/dev/null
+docker network inspect "$GATEWAY_NETWORK" >/dev/null
+docker build --build-arg SOURCE_DATE_EPOCH=0 -t lite-scholar:reviewed .
+image=$(docker image inspect --format '{{.Id}}' lite-scholar:reviewed)
+runtime=(--read-only --cap-drop=ALL --security-opt=no-new-privileges
+         --memory=1g --memory-swap=1g --cpus=4 -e PORT=8762
+         --mount "type=volume,src=$VOLUME,dst=/data,volume-nocopy")
+site=(--hosted --data /data --volume-id "$VOLUME_ID" --origin "$ORIGIN")
+# Only on first use of an explicitly empty, prepared volume
+docker run --rm --network none "${runtime[@]}" "$image" check "${site[@]}" --init-hosted
+# Use only the following service command for later replacements
+docker run --name lite-scholar --restart unless-stopped --detach \
+  --network "$GATEWAY_NETWORK" "${runtime[@]}" "$image" serve "${site[@]}" --owner-key "$OWNER_KEY"
+```
+
+Forward requests privately to `lite-scholar:8762`. Keep the original Host.
+Check readiness and sign in before admitting work. Stop with
+`docker stop --time 30 lite-scholar`. Verify quiescence before a backup or
+replacement. Retain the volume, recorded marker, prior image and independently
+protected backup. To rotate owner access, verify a new key pair on the
+workstation and replace the stopped service with the new public key.
+The server never needs a copy of the seed. The application checks its
+mount each time. An absent, unexpected or uninitialized volume prevents
+startup. See [recovery](#backup-recovery-and-shutdown).
+
+### Railway start configuration
+
+Use the same executable and arguments from the unattended example below,
+a single replica, one runtime volume at `/data`, the platform-injected
+`PORT` and `/readyz`. Set a complete explicit start command including
+the executable. Supply literal deployment-specific public values using
+the operator's configuration mechanism. No shell interpolation is required.
+The owner public key and mount ID are configuration integrity inputs.
+Neither replaces private ingress. Prepare and verify the volume in a
+separately approved runtime step before regular startup. Confirm support
+for the same memory, storage, filesystem, network and helper isolation.
+If any check fails, keep the service offline. The generic Docker lifecycle
+can be rehearsed locally without a hosting account.
+
 ## Start and verify
 
 Mount identity and origin are deployment-specific public configuration.
