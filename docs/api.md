@@ -274,6 +274,28 @@ bytes to a known edition also requires the same ID in `parent` and the
 `/editions/{id}/artifacts` path. This creates a distinct inspectable record.
 Use the [file comparison workflow](#compare-a-local-file-with-a-source) to inspect a selected copy.
 
+Send one `multipart/form-data` content type with a valid boundary and
+no transport or part compression. The authenticated server admits one
+upload at a time. It checks a 65 MiB envelope including trailing bytes,
+one file up to 64 MiB and a JSON metadata object up to 8 KiB. Format
+limits can be tighter. Text is capped at 8 MiB, a PDF at 25 MiB, and a
+citation batch at 10,000 records and 64 MiB of normalized metadata.
+A single CSL entry cannot exceed 8 MiB. Structural limits count opening
+braces, opening brackets, commas and colons outside strings. CSL accepts
+up to 65,536 per record and 2,000,000 per file. Split a larger collection
+into smaller reviewed batches. Duplicate keys, including Unicode
+case-folding collisions, NUL escapes and broken Unicode surrogate pairs
+fail validation. A literal written as an escaped backslash stays literal.
+
+The import digest combines the parsed metadata with the file's SHA-256.
+Changing the multipart boundary, filename, field order or whitespace
+around JSON object members leaves that digest unchanged. Reuse the
+same key only for the same request. A different file or metadata under
+an existing key receives HTTP 409. HTTP 415 means the endpoint expected
+an unencoded multipart upload. The server checks the session again after
+the read. See the [bounded upload checks](../internal/server/upload_test.go)
+and [three measured imports](measurements.md#import-through-the-api).
+
 Access to a private review history or findings requires `records:read`,
 `passages:read` and either `review:read` or `review:write`. A permitted
 passage reader without review access receives the quote and its coordinates

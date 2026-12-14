@@ -483,7 +483,7 @@ seconds. Its OS high water was 39,108,608 bytes. Across 600 readings,
 RSS p50/p95/max were 32,030,720 / 34,373,632 / 39,108,608 bytes.
 No browser or helper ran. Both are below the 1 GiB metadata limit.
 The lab clients could read only their granted snapshot or record
-assigned judgments. Live library search ran directly in the library test.
+assigned judgments. The library test queried the local index directly.
 
 ```sh
 export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off GOMAXPROCS=4
@@ -495,3 +495,33 @@ The measured binaries were built with `go test -c`. SHA-256 for the library
 test was `3394e314dff165989c200df1ea5a6e423aeb67f762dd167d07186efb8f3475d3`.
 For HTTP it was
 `4fa7dc41b73381cfc6e3aa98825e6c5fad76b85c3dc91a6d9e62f0c93a72826a`.
+
+## Import through the API
+
+At `536df77` three new local processes on the shared M1 Pro imported
+10,000 synthetic CSL records each. The coordinator used four scheduler
+threads and a 384 MiB Go memory target. The executable SHA-256 was
+`231860353f4a88b6ca4bbd7ed7e04266cc124437feb10cf2c65e7754331cb14e`.
+Each abstract was 2,048 bytes. Each file contained 21,357,796 bytes
+with SHA-256
+`4256a168a9499ba144f4c829f12e0f5d73a0781f3c017993d1a88d4a0cffd593`.
+
+| Trial | Import s | Chunked retry ms | Process CPU s | OS high water, bytes | Saved bytes |
+|---|---:|---:|---:|---:|---:|
+| 1 | 1.437 | 55 | 2.008 | 270,254,080 | 101,728,256 |
+| 2 | 1.540 | 46 | 1.994 | 280,166,400 | 101,023,744 |
+| 3 | 1.402 | 48 | 1.938 | 278,085,632 | 100,716,544 |
+
+Median import was 1.437 s. With three trials the nearest-rank p95
+equals the 1.540 s maximum. Each process rejected a batch over the row
+limit and a dense nested record after a valid first record. It accepted
+the full batch once, replayed reordered form parts and rejected a changed
+file under the same key. Ranked queries found both end markers and none
+of the rejected ones. CPU and final allocated bytes include the extra
+operations. Four one-second samples across all trials missed some peaks.
+Peak memory uses the OS exit reading, below 512 MiB in all three runs.
+No browser, external connection or file helper was needed.
+
+After `make build`, run `python3 -B scripts/intake.py --trials 3`. This
+measures HTTP ingestion. The [Shelf](#shelf-10k-v1) workload also builds
+a collection of linked texts and saved searches.

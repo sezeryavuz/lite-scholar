@@ -28,6 +28,7 @@ approve a release.
 | Extraction and interchange | 5549e3c | passed | [Mapped pages and cells](science.md), 90 bibliography round trips and blinded reviews |
 | OCR exercise | 6d11ebe | passed | [Comparison and replay](science.md#check-a-scan-before-quoting), visual confirmation still required |
 | Interchange boundaries | 8d59ec6 | passed | [Input limits, preview and offline verification](interchange.md). Six pinned ZIPs and 90 expanded field checks |
+| Multipart intake | 536df77 | passed | [Three 10,000-row imports](measurements.md#import-through-the-api), reordered chunked retries, Unicode and byte limits. No partial first row |
 | Archive to verified passage | 8069bc7 | passed | [Twenty fresh macOS sessions](measurements.md#from-archive-to-highlighted-text), 73 samples. Browser memory separate |
 | Daily and weekly attention | 02732f6 | passed | [Window, origin and withdrawal checks](science.md#inspect-an-attention-count), 14-step bilingual calendar with and without a day-four outage |
 | Timed discovery | 3a521ea | passed | [30 loopback studies and three interruptions](measurements.md#paced-discovery-on-loopback), 686 response debits. External providers untested |
