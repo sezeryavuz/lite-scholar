@@ -20,10 +20,32 @@ module.exports=async function calendar(page,click) {
   await click('Revoke schedule')
   await page.getByText('daily · revoked').waitFor()
   await click('Close')
+  let inboxReads=0
+  const countReads=r=>{if(new URL(r.url()).pathname==='/v1/alerts/stream')inboxReads++}
+  page.on('request',countReads)
+  const ack=page.getByRole('button',{name:'Acknowledge',exact:true}).first()
+  const acknowledged=page.locator('#panel p').filter({hasText:/ · Acknowledged$/})
   await click('Updates')
-  await page.getByRole('button',{name:'Acknowledge',exact:true}).first().click()
-  await page.locator('#panel p').filter({hasText:'Acknowledged'}).first().waitFor()
+  await ack.click()
+  await acknowledged.first().waitFor()
+  assert.equal(await acknowledged.count(),1)
+  let release
+  const held=new Promise(resolve=>{release=resolve})
+  const target='**/v1/alerts/*/ack'
+  await page.route(target,async route=>{await held;await route.continue()},{times:1})
+  const pending=page.waitForRequest(target)
+  const result=page.waitForResponse(target)
+  try{
+    await ack.click()
+    await pending
+    await click('Close')
+  }finally{release()}
+  assert.ok((await result).ok())
+  await click('Updates')
+  await acknowledged.nth(1).waitFor()
+  assert.equal(await acknowledged.count(),2)
   await click('Close')
+  await page.locator('#modal').waitFor({state:'hidden'})
   await page.locator('#runs').selectOption(snapshot)
   await page.getByText(/Searched selected sources/).waitFor()
   await click('Trace citations')
@@ -34,6 +56,8 @@ module.exports=async function calendar(page,click) {
   await page.getByText('W103 cites W100 · incoming').waitFor()
   await page.locator('#runs').selectOption(snapshot)
   await page.getByText(/Searched selected sources/).waitFor()
+  page.off('request',countReads)
+  assert.equal(inboxReads,2,'Only the two explicit opens should load Updates')
   console.log('Direction and similarity labels passed')
   console.log('Opt-in calendar, pause, advance, revoke and digest acknowledgment passed')
 }

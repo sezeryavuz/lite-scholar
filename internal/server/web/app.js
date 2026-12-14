@@ -1368,11 +1368,22 @@ async function alertsPanel(cursor=''){
         const h=hits.find(x=>x.edition===c.edition)
         if(h)await inspect(h,true)
       }))
-      if(!item.acknowledged)actions.append(button('Acknowledge',async()=>{
-        await request('alerts/'+item.id+'/ack',{})
-        await alertsPanel(cursor)
-      }))
-      $('panel').append(el('p',[item.at?.slice(0,10),c.family,c.kind,c.to,item.mentions>1?item.mentions+' observations':'',item.acknowledged?'Acknowledged':''].filter(Boolean).join(' · ')),actions)
+      const summary=el('p',[item.at?.slice(0,10),c.family,c.kind,c.to,item.mentions>1?item.mentions+' observations':'',item.acknowledged?'Acknowledged':''].filter(Boolean).join(' · '))
+      if(!item.acknowledged){
+        const acknowledge=button('Acknowledge',async()=>{
+          acknowledge.disabled=true
+          try{
+            await request('alerts/'+item.id+'/ack',{})
+            // Update this row only. A later response must not reopen Updates
+            // or replace another dialog after the reader has moved on.
+            summary.textContent+=' · Acknowledged'
+            acknowledge.remove()
+          }finally{acknowledge.disabled=false}
+        })
+        summary.setAttribute('aria-live','polite')
+        actions.append(acknowledge)
+      }
+      $('panel').append(summary,actions)
     }
   }
   if(next)$('panel').append(button('Earlier changes',()=>alertsPanel(next)))
