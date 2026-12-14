@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Check a transcription · LiteScholar</title>
+<link rel="stylesheet" href="review.css">
+<script defer src="review.js"></script>
+</head>
+<body>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path fill="currentColor" d="M3 5h11l4 4 4-4h11v22H22l-4 4-4-4H3z"/><path fill="none" stroke="var(--bg)" stroke-width="2" d="M8 12h5m-5 5h5m10-5h5m-5 5h5m-10-6v14"/></svg> LiteScholar</div><span class="mode">Offline transcription</span><button id="clear" disabled>Clear files</button></header>
+<main>
+<section id="start">
+<small>Visual comparison</small>
+<h1>Check a transcription</h1>
+<p>Open the original grayscale page and its LiteScholar reading. Check the words against the scan before recording a correction.</p>
+<div class="pickers">
+<div>
+<h2>1. Original scan</h2>
+<p>One raw grayscale plane at 300 dpi.</p>
+<input hidden type="file" accept=".gray" id="scan" aria-label="Grayscale plane">
+<button id="chooseScan" disabled>Choose .gray file</button>
+<span id="scanState"></span>
+</div>
+<div>
+<h2>2. Machine reading</h2>
+<p>An OCR JSON file or a saved review.</p>
+<input hidden type="file" accept=".json" id="record" aria-label="OCR sidecar">
+<button id="chooseRecord" disabled>Choose JSON file</button>
+<span id="recordState"></span>
+</div>
+</div>
+<button class="primary" id="open" disabled>Compare files</button>
+<p id="local">Open this page as a local file with JavaScript enabled. Only select files you have permission to inspect.</p>
+</section>
+<p role="alert" id="error"></p><p role="status" id="status"></p>
+<section id="review" hidden>
+<div class="line"><h1 id="title" tabindex="-1">Source page</h1><span id="state"></span></div>
+<div class="spread">
+<section class="page">
+<div class="line">
+<h2 id="dimensions"></h2>
+<div class="line"><label id="show"><input type="checkbox" id="outline" checked autocomplete="off"> Outline</label>
+<label>Zoom <select id="zoom"><option value="1">Fit width</option><option value="2">200%</option><option value="4">400%</option><option value="8">800%</option></select></label></div>
+</div>
+<div id="viewport" role="region" aria-label="Scan, scroll to inspect the magnified page" tabindex="0">
+<div id="sheet" data-scale="1">
+<canvas id="pixels" role="img" aria-label="Original scan with selected word outlined"></canvas>
+<svg aria-hidden="true" id="overlay"><rect id="halo" vector-effect="non-scaling-stroke"></rect><rect id="area" vector-effect="non-scaling-stroke"></rect></svg>
+</div>
+</div>
+<div class="line" id="controls">
+<div class="line" id="stepper">
+<button id="prev">Previous</button>
+<label><span class="ordinal">Word</span> <input id="position" type="number" min="1" aria-label="Word number" aria-describedby="total"> <span id="total"></span></label>
+<button id="next">Next</button>
+</div>
+<span id="score"></span>
+</div>
+<div class="loupe">
+<canvas id="detail" role="img" aria-label="Selected word in context"></canvas>
+<div aria-live="polite" aria-atomic="true">
+<small>Machine reading</small>
+<bdi id="word"></bdi>
+<span id="region"></span>
+</div>
+</div>
+<p>Click a word in the scan or use the word controls. Engine scores range from 0 to 100 and can be high even for incorrect readings.</p>
+<details id="receipts">
+<summary>Source and reading fingerprints</summary>
+<dl>
+<dt>Pixels · SHA-256</dt><dd id="sourceHash"></dd>
+<dt>Reading · SHA-256</dt><dd id="readingHash"></dd>
+<dt>Language pack · SHA-256</dt><dd id="modelHash"></dd>
+</dl>
+</details>
+</section>
+<section class="notes">
+<small id="language"></small>
+<h2>Compare the wording</h2>
+<p class="caution">Inspect signs, decimal points, units and column order. A transcription requires separate review before use in a finding.</p>
+<details id="original"><summary>All machine words</summary><p id="engineText" dir="auto"></p></details>
+<label for="correction" id="label">Corrected transcription</label>
+<textarea id="correction" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" dir="auto"></textarea>
+<div id="form">
+<label>Reviewer alias
+<input id="alias" maxlength="31" autocapitalize="off" spellcheck="false" autocomplete="off" aria-describedby="hint"></label>
+<p id="hint">Use 2–31 lowercase letters, digits, dashes or underscores. Start with a letter.</p>
+<label class="consent"><input id="compared" type="checkbox" autocomplete="off">I visually compared this wording with the original page.</label>
+<button class="primary" id="save" disabled>Save checked transcription</button>
+</div>
+<div id="prior" hidden>
+<p id="reviewed"></p><p>Open the original machine reading to make another correction. Keep both reviews with the source.</p>
+</div>
+<p role="status" id="result"></p>
+</section>
+</div>
+</section>
+</main>
+<footer>Use a private device. Clearing this page removes the working copy. Manage downloaded files separately.</footer>
+</body>
+</html>

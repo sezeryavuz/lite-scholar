@@ -1,7 +1,7 @@
 # Optional page transcription
 
-The core works without OCR. Only the separately tested arm64 macOS CLI path is
-offered for experiments. The small container omits the helper and data.
+The core works without OCR. The optional engine runs on arm64 macOS in
+local experiments. An offline browser viewer assists visual comparison. The small container omits the helper and data.
 Prepare these inputs independently in private directories outside the checkout.
 
 * [Tesseract 5.5.5](https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.5), [source archive by commit](https://codeload.github.com/tesseract-ocr/tesseract/tar.gz/4292f6890aa86ef64eba32090358f40f69dd6d28). Verify the SHA-256 in [build.sh](../helpers/ocr/build.sh).
@@ -29,6 +29,37 @@ the checked [model bytes in memory](https://github.com/tesseract-ocr/tesseract/b
 inside containment. The JSON retains the model digest, physical page,
 engine output, boxes and integer confidence scores. Check signs, units,
 columns and superscripts even when a score is high.
+
+## Review a scan offline
+
+Open [review.html](../helpers/ocr/review.html) from your local checkout in
+a private Chrome window. Use the actual file on disk with its two adjacent
+assets. It works independently of the server. Disable extensions and
+sync when handling private material. The page refuses an embedded frame
+or an HTTP address.
+
+1. Choose `page.gray` and the unmodified `words.json`. Select **Compare files**.
+   If a check fails, confirm the physical page, dimensions, language and
+   file pair. Keep the originals unchanged.
+2. Inspect the entire page. Select a word in the scan or tab to the word
+   number and use the arrow keys. Zoom the image and toggle **Outline**
+   to check nearby punctuation. The enlarged detail includes printed
+   context. The box coordinates refer to the original plane from the top left.
+3. Correct the text and enter an alias. The editor begins with machine
+   words separated by spaces. Reconstruct any line breaks and column
+   relationships you can confirm. Leave uncertain material unchecked.
+4. Only after comparing the full wording, check the visual comparison
+   statement and choose **Save checked transcription**. Changing the
+   wording or alias clears the statement. The download has a new name
+   derived from the page and review digest. Keep it in private storage.
+5. Open the saved review with the same scan to read it without editing.
+   Confirm it with the [replay command](#replay-a-comparison). Start a new
+   comparison from the original JSON when another correction is needed.
+
+The viewer checks file consistency locally. It cannot determine whether a
+person made a correct judgment or an untrusted file represents a real scan.
+**Clear files** discards the working copy and unsaved edits. It cannot
+remove previous downloads or browser and system records.
 
 ## Record a comparison at the command line
 
@@ -81,3 +112,11 @@ with 11.3.0) and a local font covering Turkish, for example
 `python3 scripts/ocr_suite.py --font "$TEST_FONT"`. One font and four short
 sentences per language exercise the plumbing. These results cannot predict
 error rates on photographed pages, handwriting or printed journals.
+
+Run `node scripts/ocr_review.cjs` after preparing the browser test dependencies
+for an offline generated-glyph exercise. With the optional engine installed,
+set `TEST_FONT` to a local Arial TrueType font covering Turkish and append
+`--engine`. This second case checks a particular degree-symbol error
+observed with that font, then replays the browser download through
+Tesseract and the CLI. A different font or renderer can change the
+recognition. Inspect differences before revising the fixture.

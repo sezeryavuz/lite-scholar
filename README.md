@@ -100,6 +100,8 @@ To check a permitted file against a result, choose **Local files → Attach a lo
 
 For a single paper, start a new question and select only Crossref. Set **Academic lookup** to **Journal DOI**, preview and run. Open **Inspect a permitted copy → Preview JATS copy**. Check the edition and expected file hash before confirming. The reader opens the Results passage for a new check. [Try the Cloud PDF or a failed location](docs/sources.md#check-an-archive-copy).
 
+For an authorized grayscale scan, [compare English or Turkish OCR with the original pixels](docs/ocr.md#review-a-scan-offline). The optional engine runs on macOS arm64. A checked transcription stays separate from an exact quotation.
+
 For a conference post, [save a private link](docs/sources.md#record-a-manual-announcement) and search by event date. This opt-in feature keeps the announced paper separate.
 
 The [scripted study](scripts/study.py) starts empty, checks a PDF region, follows a discussion, refreshes and reopens the export. It uses synthetic consent and review assertions solely for testing.
