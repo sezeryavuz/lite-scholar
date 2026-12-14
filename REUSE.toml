@@ -1,7 +1,7 @@
 version = 1
 
 [[annotations]]
-path = ["cmd/**", "helpers/**", "internal/**", "scripts/**", "tools/**", "api/**", ".github/workflows/**", "go.*", "package*.json", "Makefile", "Dockerfile", ".dockerignore", ".gitignore"]
+path = ["cmd/**", "helpers/**", "internal/**", "scripts/**", "examples/**", "tools/**", "api/**", ".github/workflows/**", "go.*", "package*.json", "Makefile", "Dockerfile", ".dockerignore", ".gitignore"]
 precedence = "closest"
 SPDX-FileCopyrightText = "LiteScholar contributors"
 SPDX-License-Identifier = "Apache-2.0"

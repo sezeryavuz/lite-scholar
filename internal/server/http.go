@@ -17,6 +17,7 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/provider"
 	"io"
 	"maps"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -204,8 +205,24 @@ func failure(w http.ResponseWriter, e error) {
 	}
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if strings.EqualFold(r.Header.Get("Accept"), "application/problem+json") {
-		w = problemWriter{w}
+	for _, accept := range r.Header.Values("Accept") {
+		for item := range strings.SplitSeq(accept, ",") {
+			kind, params, err := mime.ParseMediaType(strings.TrimSpace(item))
+			if err != nil || kind != "application/problem+json" {
+				continue
+			}
+			if q, ok := params["q"]; ok {
+				n, err := strconv.ParseFloat(q, 64)
+				if err != nil || !(n > 0 && n <= 1) {
+					continue
+				}
+			}
+			w = problemWriter{w}
+			break
+		}
+		if _, ok := w.(problemWriter); ok {
+			break
+		}
 	}
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
