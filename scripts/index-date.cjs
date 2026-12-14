@@ -38,6 +38,25 @@ module.exports=async function indexDate(page,click){
     await page.locator('#modal').waitFor({state:'hidden',timeout:30000})
     await page.locator('#list').getByText('Noon heat exposure under shade').waitFor()
     assert.equal(await page.locator('#list').getByText(late).count(),refresh?1:0)
+    const title='Noon heat exposure under shade'
+    await page.locator('#list').getByText(title,{exact:true}).click()
+    await page.locator('#reader').getByRole('heading',{name:title,exact:true}).waitFor()
+    const words=refresh?'Check refreshed index':'Check first index'
+    await click('Add interpretation')
+    await panel.getByLabel('Your interpretation').fill(words)
+    await panel.getByLabel('Rationale and limitations').fill('Check population before comparing studies.')
+    await click('Save interpretation')
+    await page.locator('#reader').getByText(new RegExp(words)).waitFor()
+    await click('Findings')
+    const card=panel.locator('.finding').filter({hasText:words})
+    await card.getByText(refresh?/2 citations · Europe PMC · \d{4}-/:/0 citations · Europe PMC · \d{4}-/).waitFor()
+    if(refresh){
+      const first=panel.locator('.finding').filter({hasText:'Check first index'})
+      assert.equal(await first.getByText(/Europe PMC · \d{4}-/).count(),0)
+      await first.getByText(/From another snapshot/).waitFor()
+    }
+    assert.ok(await page.locator('#modal').evaluate(e=>e.scrollWidth<=e.clientWidth))
+    await page.keyboard.press('Escape')
   }
   await click('Findings')
   await click('Timeline')

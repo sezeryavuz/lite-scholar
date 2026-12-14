@@ -386,8 +386,8 @@ async function inspect(h,jump,evidenceID,target){
     out.append(el('p','Citation check pending. Quotations and dependent findings for this edition are unavailable.','warning'),button('Inspect citation issue',showCitationIssues))
   }else if(m.sha256) {
     const citations=related.filter(v=>v.kind==='evidence')
-    const saved=citations.find(v=>!evidenceID||v.id===evidenceID)
-    if(citations.length>1){
+    const saved=!target?.noCitation&&citations.find(v=>!evidenceID||v.id===evidenceID)
+    if(citations.length>1||target?.noCitation&&citations.length){
       const jumpTo=citations.map(v=>{
         const b=button(savedPassageLabel(v),()=>inspect(h,true,v.id))
         b.setAttribute('aria-current',String(v.id===saved?.id))
@@ -401,7 +401,7 @@ async function inspect(h,jump,evidenceID,target){
     const read=async (params,sequence=++latestRead)=>{
       const p=await request(path+params)
       if(ticket!==inspection||sequence!==latestRead)return
-      if(target&&sequence===1&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
+      if(target&&!target.noCitation&&sequence===1&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
       const quote=el('blockquote')
       quote.append(el('mark','[ '+p.quote+' ]'))
       const verified=related.find(v=>(!evidenceID||v.id===evidenceID)&&citationMatches(v,p,m))
@@ -532,14 +532,15 @@ async function inspect(h,jump,evidenceID,target){
         span.replaceChildren(el('p',error.message,'warning'))
       }
     })))
-    try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){
+    if(target?.noCitation)span.append(el('p','This finding has no active body citation. Choose a saved passage or inspect the source separately.'))
+    else try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){
       if(ticket!==inspection)return
       if(evidenceID)return stopCitation('The cited passage is unavailable. '+e.message)
       span.append(el('p','Choose a shorter byte range. '+e.message))
     }
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   if(ticket!==inspection)return
-  out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>claim(h,related))))
+  out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>editFinding(h,m))))
   if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
   attachmentDetails(out,m)
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
@@ -630,23 +631,13 @@ function decision(h) {
     await edited(h)
   },true))
 }
-async function edited(h,evidenceID) {
+async function edited(h,evidenceID,target) {
   $('modal').close()
   const ticket=navigation
   const reviews=await request('runs/'+run.id+'/review-state')
   if(ticket!==navigation)return
   setReviewState(reviews)
-  await inspect(h,false,evidenceID)
-}
-function claim(h,related){
-  const stance=field('Stance',['unresolved','supports','challenges','mixed','unsupported','abstract only','discussion'])
-  const form=field('Writing mode',['interpretation','paraphrase'])
-  const words=field('Your interpretation','textarea'),reason=field('Rationale and limitations','textarea')
-  const ref=field('Verified evidence',['',...related.filter(v=>v.kind==='evidence'&&v.run===run.id).map(v=>v.id)])
-  panel('Finding',el('h2',h.title),form.label,words.label,stance.label,ref.label,reason.label,button('Save interpretation',async()=>{
-    await request('claims',{run:run.id,edition:h.edition,form:form.value,stance:stance.value,claim:words.value,reason:reason.value,evidence:ref.value?[ref.value]:[]})
-    await edited(h,ref.value||undefined)
-  },true))
+  await inspect(h,false,evidenceID,target)
 }
 let queueFilter='All records'
 function closeQueue(){
@@ -1394,7 +1385,7 @@ function recordLink(h,target='') {
       await findings()
     },true))
 }
-function inspectLink(id,label,evidenceID) {
+function inspectLink(id,label,evidenceID,target) {
   const h=hits.find(x=>x.edition===id)
   if(!h)return el('p','Edition unavailable')
   const ticket=navigation
@@ -1402,7 +1393,7 @@ function inspectLink(id,label,evidenceID) {
     await dismissPanel()
     if(ticket!==navigation||$('modal').open)return
     filterLane('all')
-    await inspect(h,true,evidenceID)
+    await inspect(h,true,evidenceID,target)
     $('reader').focus()
   })
 }
@@ -1428,6 +1419,9 @@ async function showBrief(revision,expected) {
   for(const line of v.statements||[]){
     const article=el('section',undefined,'finding')
     article.append(el('small',line.claim_id+' · '+line.form+' · '+line.stance),el('h3',line.text))
+    if(line.conditions)article.append(el('p','Conditions · '+line.conditions))
+    if(line.rationale)article.append(el('p','Rationale · '+line.rationale))
+    if(line.methods)article.append(el('p','Method note · '+line.methods))
     for(const ref of line.citations){
       const l=ref.locator,words=el('blockquote')
       words.append(el('mark',ref.quote))
@@ -1444,7 +1438,7 @@ async function showBrief(revision,expected) {
     host.append(el('h3','Review separately in Findings'))
     for(const c of v.pending){
       const label=[c.claim_id,c.stance].join(' · ')
-      host.append(c.edition?row(inspectLink(c.edition,label)):el('p',label))
+      host.append(c.edition?row(inspectLink(c.edition,label,undefined,{noCitation:true})):el('p',label))
     }
   }
   host.append(detail('Summary fingerprint',el('code',v.digest)),
@@ -1468,36 +1462,25 @@ async function findings(){
     if(current.revision!==report.revision)throw Error('Review changed. Please reopen Findings.')
     setReviewState(current)
   }
+  const replication=report.reviewed_replication_pairs?
+    quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' across '+quantity(report.units_in_reviewed_pairs,'unit'):'No reviewed replication pairs'
   panel('Findings',el('h2','What does the evidence say?'),
-    el('p',quantity(report.linked_study_units,'linked study unit')+' · '+quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
+    el('p',quantity(report.linked_study_units,'linked study unit')+' · '+replication+' · '+quantity(report.unassigned_research_editions,'research edition')+' with no assigned study'),
     el('p','Discussion, secondary coverage and datasets do not add trial confirmations. Open a finding to check its source.'),
     row(button('Study families',()=>showFamilies(report)),button('Timeline',()=>showTimeline(report)),button('Attention',()=>showAttention(report))))
   if(events.issues.length)$('panel').append(el('p',quantity(events.withheld,'linked claim')+' withheld pending citation checks.','warning'),button('Inspect citation issues',showCitationIssues))
   else if(briefs)$('panel').append(button('Review cited summary',()=>showBrief(report.revision)))
   if(!events.withheld&&!report.cards?.length)$('panel').append(el('p','No saved findings yet. Select a result and choose Add interpretation.'))
-  for(const f of report.cards||[]){
-    const v=f.claim,h=hits.find(x=>x.edition===v.edition)
-    const article=el('section',undefined,'finding')
-    article.append(el('small',(v.form||'interpretation')+' · '+v.stance),el('h3',v.claim),el('p',v.reason))
-    if(f.binding_issue)article.append(el('p','Finding needs review. '+f.binding_issue,'warning'))
-    if(h){
-      const meta=el('dl')
-      for(const [key,value] of [['Topic match',h.why],['Source',h.source+' · '+h.lane],['Date',h.date||'undated'],['Review',[f.method,f.warning].join(' · ')],['Popularity','No count recorded']])meta.append(el('dt',key),el('dd',value))
-      article.append(meta)
-      if((v.evidence?.length||0)!==(f.verified?.length||0))article.append(el('p','Citation revised or unavailable. Inspect the evidence history before using this statement.','warning'))
-      for (const id of f.verified||[]){
-        const ev=events.find(e=>e.id===id)
-        if(!ev)continue
-        const quote=el('p')
-        quote.append(el('mark',ev.quote))
-        const loc=ev.locator
-        article.append(quote,el('p','Verified quotation · '+(loc.section||'text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
-          inspectLink(v.edition,f.verified.length===1?h.title:h.title+' · '+savedPassageLabel(ev),id))
-      }
-      if(!f.verified?.length)article.append(inspectLink(v.edition,h.title))
-    }else article.append(el('p','No supporting edition linked.'))
-    $('panel').append(article)
+  $('panel').append(button('Add unlinked finding',()=>editFinding(undefined,undefined,undefined,true)))
+  if(report.cards?.length){
+    const counts=new Map()
+    for(const f of report.cards){
+      const key=f.binding_issue?'needs review':f.claim.stance
+      counts.set(key,(counts.get(key)||0)+1)
+    }
+    $('panel').append(el('p','Recorded stances · '+[...counts].map(([k,n])=>k+' '+n).join(' / ')))
   }
+  for(const f of report.cards||[])$('panel').append(findingCard(f,report))
 }
 function showFamilies(report){
   panel('Study families',el('h2','Reports and shared data'),button('Back to findings',findings))

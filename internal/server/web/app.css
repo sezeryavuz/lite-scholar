@@ -122,3 +122,13 @@ dialog:has(.source-order){width:min(850px,95vw)}
 .copy-review h3{margin-top:0}
 .copy-review p{margin:7px 0}
 .copy-review code,.archive-facts code{display:block;overflow-wrap:anywhere}
+.finding-editor select{display:block;width:100%;min-width:0;text-overflow:ellipsis}
+.finding-editor textarea{min-height:5em;resize:vertical}
+.citation-preview:not(:empty),.citation-option{background:var(--bg);border-radius:14px;margin:8px 0;padding:8px 14px}
+.citation-preview p,.citation-option p{margin:4px 0}
+.citation-option label{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.finding .conditions{color:var(--ink);font-weight:550}
+.finding .incomplete-finding summary{color:var(--warn)}
+.finding button+button,.finding>.row{margin-top:12px}
+.finding dd{overflow-wrap:anywhere}
+@media(max-width:440px){.finding dl{grid-template-columns:minmax(0,1fr);gap:0}.finding dt{margin-top:9px}}
