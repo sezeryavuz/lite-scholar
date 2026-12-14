@@ -817,7 +817,7 @@ $('settings').onclick=act(async()=>{
 async function providers(){
   const x=await request('owner/providers')
   panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
-    el('p',!x.history_available?'Ledger unavailable · simulations blocked.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
+    el('p',!x.history_available?'Provider usage could not be verified. Simulations are paused. Check the clock and data volume. Keep the original library and restore a verified backup to a new directory if needed.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
   if(!x.operations_available)$('panel').append(el('p','Operator status unavailable. Check integrity before scheduling work.','warning'))
   else showOperations(x)

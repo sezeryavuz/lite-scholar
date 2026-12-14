@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
@@ -41,11 +42,16 @@ func checkAdmission(root string) error {
 	var records int
 	if db.QueryRow("pragma integrity_check").Scan(&integrity) != nil || integrity != "ok" ||
 		db.QueryRow("pragma foreign_key_check").Scan() != sql.ErrNoRows ||
-		db.QueryRow("select count(*) from ledger where id=1 and json_valid(cast(body as text)) and json_type(cast(body as text),'$.Limits')='object'").Scan(&records) != nil || records != 1 ||
-		db.QueryRow("select count(*) from receipts where status not in ('reserved','closed')").Scan(&records) != nil || records != 0 {
+		db.QueryRow("select count(*) from ledger where id=1 and json_valid(cast(body as text)) and json_type(cast(body as text),'$.Limits')='object'").Scan(&records) != nil || records != 1 {
 		return Damaged
 	}
-	return nil
+	tx, e := db.Begin()
+	if e != nil {
+		return Damaged
+	}
+	defer tx.Rollback()
+	_, _, e = ReadAdmission(context.Background(), tx, true)
+	return e
 }
 
 func writeManifest(path string, data []byte) error {

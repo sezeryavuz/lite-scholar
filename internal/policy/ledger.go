@@ -4,7 +4,6 @@ package policy
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
@@ -84,8 +83,10 @@ type state struct {
 	Active      map[string]Ticket
 }
 type Ledger struct {
-	db  *sql.DB
-	Now func() time.Time
+	db   *sql.DB
+	Now  func() time.Time
+	path string
+	file os.FileInfo
 }
 
 func Open(root string, now func() time.Time) (*Ledger, error) {
@@ -101,25 +102,25 @@ func Open(root string, now func() time.Time) (*Ledger, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	l := &Ledger{db, now}
+	l := &Ledger{db: db, Now: now, path: path, file: fi}
 	if fresh {
 		if _, e = db.Exec(`create table if not exists ledger(id integer primary key,body blob);create table if not exists receipts(id text primary key,at integer,host text,bytes integer,units integer,status text)`); e != nil {
 			db.Close()
 			return nil, e
 		}
-		initial := state{Limits: Default(), Hosts: map[string]Host{}, Active: map[string]Ticket{}, Runs: map[string]Run{}}
+		t := now().UTC()
+		initial := state{Day: t.Format(time.DateOnly), Last: t.UnixMilli(), Providers: map[string]Usage{}, Limits: Default(), Hosts: map[string]Host{}, Active: map[string]Ticket{}, Runs: map[string]Run{}}
 		if _, e = db.Exec("insert or ignore into ledger values(1,?)", library.JSON(initial)); e != nil {
 			db.Close()
 			return nil, e
 		}
-	} else {
-		var count int
-		if db.QueryRow("select count(*) from ledger where id=1").Scan(&count) != nil || count != 1 {
+		l.file, e = os.Lstat(path)
+		if e != nil {
 			db.Close()
 			return nil, library.Damaged
 		}
 	}
-	e = l.change(func(s *state, t time.Time) error {
+	e = l.update(true, func(s *state, t time.Time) error {
 		// Restart loses leases, never the worst-case reservations.
 		for id, a := range s.Active {
 			h := s.Hosts[a.Host]
@@ -137,18 +138,17 @@ func Open(root string, now func() time.Time) (*Ledger, error) {
 }
 func (l *Ledger) Close() { l.db.Close() }
 func (l *Ledger) change(fn func(*state, time.Time) error) error {
+	return l.update(false, fn)
+}
+func (l *Ledger) update(opening bool, fn func(*state, time.Time) error) error {
 	tx, e := l.db.Begin()
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback()
-	var b []byte
-	var s state
-	if tx.QueryRow("select body from ledger where id=1").Scan(&b) != nil || json.Unmarshal(b, &s) != nil {
-		return library.Damaged
-	}
-	if !s.valid() {
-		return library.Damaged
+	s, e := l.read(context.Background(), tx, opening)
+	if e != nil {
+		return e
 	}
 	t := l.Now().UTC()
 	day := t.Format(time.DateOnly)
@@ -201,7 +201,12 @@ func (l *Ledger) change(fn func(*state, time.Time) error) error {
 	if _, e = tx.Exec("delete from receipts where at<?", s.Last-48*3600000); e != nil {
 		return e
 	}
-	if _, e = tx.Exec("update ledger set body=? where id=1", library.JSON(s)); e != nil {
+	if opening {
+		if _, e = tx.Exec("pragma user_version=1"); e != nil {
+			return e
+		}
+	}
+	if e = library.SaveAdmission(tx, library.JSON(s)); e != nil {
 		return e
 	}
 	return tx.Commit()
@@ -535,14 +540,14 @@ func (b Status) String() string {
 	return fmt.Sprintf("%d attempts, %d bytes until %s", b.Remaining.Daily, b.Remaining.DailyBytes, b.Reset)
 }
 
-func (s *state) valid() bool {
-	u := s.Total
-	return s.Limits.Valid() && s.Operator.Valid() && s.Active != nil && s.Hosts != nil && s.Runs != nil && u.Attempts >= 0 && u.Bytes >= 0 && u.Files >= 0 && u.FileBytes >= 0 && u.Credits >= 0 && u.Auto >= 0 && u.Auto <= u.Attempts && u.AutoBytes >= 0 && u.AutoBytes <= u.Bytes
-}
-
-// Ready does not roll windows or write a receipt.
+// Ready reads the same consistent snapshot as admission without rolling
+// the window, dropping expired receipts or recovering leases.
 func (l *Ledger) Ready(ctx context.Context) bool {
-	var raw []byte
-	var s state
-	return l.db.QueryRowContext(ctx, "select body from ledger where id=1").Scan(&raw) == nil && json.Unmarshal(raw, &s) == nil && s.valid() && s.Last <= l.Now().UnixMilli()
+	tx, e := l.db.BeginTx(ctx, nil)
+	if e != nil {
+		return false
+	}
+	defer tx.Rollback()
+	s, e := l.read(ctx, tx, false)
+	return e == nil && s.Last <= l.Now().UnixMilli()
 }

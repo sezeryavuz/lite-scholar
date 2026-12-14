@@ -17,7 +17,7 @@ func testLedger(t *testing.T, root string) {
 	}
 	defer db.Close()
 	if _, e = db.Exec(`create table ledger(id integer primary key,body blob);
- create table receipts(id text primary key, status text);
+ create table receipts(id text primary key, at integer, host text, bytes integer, units integer, status text);
  insert into ledger values(1,'{"Limits":{}}');`); e != nil {
 		t.Fatal(e)
 	}

@@ -112,7 +112,7 @@ func run() error {
 	_, before := os.Stat(filepath.Join(*root, "library.sqlite"))
 	if before == nil {
 		if _, err := os.Stat(filepath.Join(*root, "admission.sqlite")); err != nil {
-			return fmt.Errorf("admission history missing, restore required")
+			return fmt.Errorf("provider usage history missing. Keep this library intact and restore a verified backup to a new directory")
 		}
 	}
 	if (cmd == "backup" || cmd == "check" || cmd == "storage" || cmd == "policy") && before != nil {
@@ -125,7 +125,7 @@ func run() error {
 	defer st.Close()
 	l, e := policy.Open(st.Root, st.Now)
 	if e != nil {
-		return e
+		return fmt.Errorf("cannot verify provider usage. Check the clock and data volume. Preserve the original and restore a verified backup to a new directory if needed (%w)", e)
 	}
 	defer l.Close()
 	if e = reconcile(st.Root, l); e != nil {

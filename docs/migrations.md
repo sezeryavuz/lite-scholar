@@ -3,8 +3,8 @@
 This development series uses SQLite schema 1, an installation-specific profile
 and a separate admission ledger. The open path checks the schema checksum,
 database integrity, foreign keys and all retained object hashes. Unknown
-versions and missing admission history block startup. There is no in-place
-conversion from an older application or reverse schema migration in this series.
+versions and missing admission history block startup. The research schema stays at version 1.
+The [provider ledger](#preserve-provider-usage) has its own version.
 
 1. Quiesce the coordinator, deny new writes and verify the candidate, prior
    binary and free disk. Retain the original installation. Write a separate
@@ -24,6 +24,39 @@ conversion from an older application or reverse schema migration in this series.
 A future schema change needs a forward migration, a tested rollback from
 backup, measured downtime and explicit treatment of later writes. A migration
 failure must leave the original available for the prior software.
+
+## Preserve provider usage
+
+Stop the application and retain the entire original directory. Check the
+clock and that the right volume is mounted. Never remove, edit or replace
+just `admission.sqlite` to clear an error. A missing file on an existing
+installation blocks startup. If the service loses track of the file or
+cannot verify usage, readiness fails and Settings reports the pause.
+
+On first open, the coordinator checks an original version-zero ledger
+against its retained receipts before changing the UTC day, releasing
+interrupted leases or expiring old rows. It commits a SHA-256 checksum
+and version 1 together with the counters and receipts. An unresolved
+attempt retains the full reserved charge. The checksum covers the
+snapshot and the ordered 48-hour receipt history. It detects mismatched
+records but cannot authenticate an operator or detect wholesale rollback
+of a consistent database. The original format lacks the checksum and
+cannot reconstruct every settled byte from reservations alone.
+
+If verification fails, keep all copies, including the failed one. Restore
+a matched, trusted backup to a new directory using the [offline commands](hosting.md#backup-recovery-and-shutdown).
+Keep provider activity paused during the 48-hour reconciliation hold and
+until any later usage, rights changes and longer upstream windows are
+accounted for. If rolling back, use the earlier executable with its own
+pre-upgrade copy. Opening an upgraded database with an older writer can
+invalidate the checksum. If no reliable copy exists, preserve the history
+for recovery and leave provider work stopped.
+
+After preparing the pinned dependencies, run the focused synthetic checks.
+
+```sh
+GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off go test -count=1 ./internal/policy -run 'Admission|SpentDay|BackupRejects|Crash'
+```
 
 ## Fault exercises
 
