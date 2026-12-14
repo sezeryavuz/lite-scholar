@@ -11,7 +11,7 @@ import (
 )
 
 type Record struct {
-	pagePosition                                                                                    int               // retain upstream rank across omitted deposits
+	PagePosition                                                                                    int               `json:"-"` // retain upstream rank across omitted deposits
 	Archive                                                                                         *PMCRecord        `json:"archive,omitempty"`
 	Crossref                                                                                        *DOIDeposit       `json:"doi_deposit,omitempty"`
 	Work                                                                                            *OpenWork         `json:"work,omitempty"`
@@ -291,7 +291,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 				return p, e
 			}
 			if p.Omitted > 0 {
-				r.pagePosition = i + 1
+				r.PagePosition = i + 1
 			}
 		case "hn_search":
 			var e error

@@ -225,7 +225,7 @@ func (x *simulationState) keepPublic(q library.Question, t Template, resp *Respo
 			continue
 		}
 		inputs = append(inputs, library.Input{Meta: m, Text: resp.Page.Text, Original: resp.Original})
-		o := library.Observation{ID: library.ID("obs"), Route: library.Digest(t), Rights: m.Rights.Basis, Basis: m.Basis, Kind: m.Kind, Provider: a.Provider, Adapter: t.Mapper, Native: m.Native, Variant: a.Language, Rank: max(index+1, r.pagePosition) + a.Page*pageSize(a), Reason: x.run.Mode + " · " + a.Op, Captured: captured, Fields: fields}
+		o := library.Observation{ID: library.ID("obs"), Route: library.Digest(t), Rights: m.Rights.Basis, Basis: m.Basis, Kind: m.Kind, Provider: a.Provider, Adapter: t.Mapper, Native: m.Native, Variant: a.Language, Rank: max(index+1, r.PagePosition) + a.Page*pageSize(a), Reason: x.run.Mode + " · " + a.Op, Captured: captured, Fields: fields}
 		o.Digest = library.Digest([]any{m, fields})
 		observations = append(observations, o)
 	}

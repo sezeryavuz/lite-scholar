@@ -38,6 +38,7 @@ acceptance. A package rehearsal is distinct from deployed verification.
 | Visual guide | 2c77f6a | passed | Fixed an out-of-date diagram generator. `node scripts/readme.cjs` checked six figures, 91 text bounds, ten size/theme cases, grayscale and minimum contrast 5.23. |
 | Provider acceptance and rollout | da8eee6 | untested | [One optional Crossref page](connections.md#one-optional-live-acceptance-check) requires separate operator approval. No deployment, billing or real credentials. |
 | Manual test isolation | ce23a43 | failed | A test build overlay did not replace the production transport. Two attempts used a public example search without credentials. A Crossref HTTP 200 response failed validation. Its raw body was not retained and the cause is unknown. This is a live compatibility gap, with no acceptance credit. |
+| Response copy coverage | 2e5c35d | failed | The complete provider suite exposed a reflection failure in the independent-copy check for a new unexported position field. Keep the field available to the check and exclude it from serialized data. |
 | Mixed deposits | 2e5c35d | passed | The [offline regression](../internal/provider/connected_test.go) initially lost all three synthetic rows. With networking denied it retained valid ranks 1 and 3, marked one omission and refused invalid envelopes, false totals and an all-invalid response. No further live test. |
 
 ## Development scope at d366b0a
