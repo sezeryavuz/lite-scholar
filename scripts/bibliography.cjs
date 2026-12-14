@@ -62,6 +62,14 @@ module.exports=async function bibliography(page,click,origin,shot){
     const data=fs.readFileSync(file)
     assert.equal(sha(data),x.digest)
     assert.equal(data.byteLength,x.bibliography.archive_bytes)
+    const verification=JSON.parse(execFileSync('bin/lite-scholar',['verify','--digest',x.digest],
+      {input:data,stdio:['pipe','pipe','pipe']}))
+    assert.equal(verification.sha256,x.digest)
+    assert.equal(verification.export_sha256,x.bibliography.export_sha256)
+    assert.equal(verification.format,x.bibliography.format)
+    assert.equal(verification.matched_external_digest,true)
+    assert.equal(verification.coverage_complete,false)
+    assert.equal(verification.members,4)
     const evidence=execFileSync('python3',['-B','-c',
       'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert len(z.namelist())==4 and z.testzip()==None;sys.stdout.buffer.write(z.read("evidence.json"))',file],
       {stdio:['ignore','pipe','pipe']})

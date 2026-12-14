@@ -1,11 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 
+	"github.com/sezeryavuz/lite-scholar/internal/exchange"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
 
@@ -16,13 +18,18 @@ func verify(args []string) error {
 		return err
 	}
 	if opts.NArg() != 0 {
-		return fmt.Errorf("pipe the canonical JSON file to standard input")
+		return fmt.Errorf("pipe the canonical JSON or study ZIP file to standard input")
 	}
 	raw, err := io.ReadAll(io.LimitReader(os.Stdin, 64*library.MiB+1))
 	if err != nil {
 		return library.Invalid
 	}
-	result, err := library.VerifyBytes(raw, *digest)
+	var result map[string]any
+	if bytes.HasPrefix(raw, []byte("PK")) {
+		result, err = exchange.VerifyArchive(raw, *digest)
+	} else {
+		result, err = library.VerifyBytes(raw, *digest)
+	}
 	if err != nil {
 		return fmt.Errorf("verification failed: check the file and independently retained SHA-256")
 	}

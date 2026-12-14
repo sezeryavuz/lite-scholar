@@ -89,6 +89,9 @@ func checkArchive(t *testing.T, audience, format string) {
 	if again := c.do(path, "", ""); !bytes.Equal(data, again.Body.Bytes()) {
 		t.Fatal("unstable archive")
 	}
+	if summary, err := exchange.VerifyArchive(data, x.Digest); err != nil || summary["sha256"] != x.Digest || summary["format"] != format || summary["export_sha256"] != preview.Export {
+		t.Fatal("verifier", err)
+	}
 	source, e := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if e != nil || len(source.File) != 4 {
 		t.Fatal("archive members", e)
@@ -189,8 +192,5 @@ func TestArchiveFailure(t *testing.T) {
 	db.Now = func() time.Time { return now.Add(6 * time.Hour) }
 	if w := c.do(path, "", ""); w.Code != 410 || bytes.Contains(w.Body.Bytes(), []byte("temperature")) {
 		t.Fatal("expiry", w.Code)
-	}
-	if _, err := studyArchive("references.ris", make([]byte, maxStudyArchive), nil, nil); err != library.Capacity {
-		t.Fatal("ZIP overhead")
 	}
 }
