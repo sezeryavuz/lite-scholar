@@ -30,11 +30,15 @@ func connectedFixture(t *testing.T, names string) (Execution, library.Question, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := Connect(names, c.t)
-	if err != nil {
-		t.Fatal(err)
+	// Never construct a dialer in the application fixture.
+	d := &Connections{enabled: map[string]bool{}, wire: Fixture{}}
+	for _, id := range strings.Split(names, ",") {
+		p, ok := Lookup(id)
+		if !ok || len(capability(p, c.t).Operations) == 0 {
+			t.Fatal("unavailable fixture profile", id)
+		}
+		d.enabled[id] = true
 	}
-	d.wire = Fixture{}
 	return Execution{Connections: d, Ledger: b.Ledger, Store: st, Wait: c.advance, Actor: "reader", Inputs: map[string][]byte{}, Guard: func(save func() error) error {
 		if save != nil {
 			return save()
@@ -221,5 +225,33 @@ func TestConnectedResumePageAllowance(t *testing.T) {
 	r, err = e.Discover(t.Context(), p, q)
 	if err != nil || !r.Complete || first != 1 || second != 1 || len(r.Hits) != 51 || !r.Sources[0].Preserved || r.Sources[0].Attempts != 0 || r.Sources[1].Attempts != 1 {
 		t.Fatal(err, first, second, len(r.Hits), r.Sources)
+	}
+}
+
+// A search result with an unusable title must not erase its independently
+// valid neighbors or promote their upstream positions. No live transport.
+func TestConnectedMixedDeposits(t *testing.T) {
+	e, q, _ := connectedFixture(t, "crossref")
+	const one = `{"DOI":"10.0000/one","title":["Shade over sites"],"published":{"date-parts":[[2025]]}}`
+	const rejected = `{"DOI":"10.0000/two","title":["<i>unapproved</i> markup"]}`
+	const three = `{"DOI":"10.0000/three","title":["Shade at noon"],"published":{"date-parts":[[2026]]}}`
+	page := func(rows string) string {
+		return `{"status":"ok","message-type":"work-list","message":{"total-results":3,"items":[` + rows + `]}}`
+	}
+	body := page(one + "," + rejected + "," + three)
+	e.Connections.wire = round(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	p := Plan{Mode: "connected", Question: q.ID, Pages: 1, Routes: []Query{{Provider: "crossref", Op: "search", Terms: "shade"}}}
+	r, err := e.Discover(t.Context(), p, q)
+	if err != nil || r.Complete || len(r.Hits) != 2 || len(r.Observations) != 2 || r.Observations[0].Rank != 1 || r.Observations[1].Rank != 3 || len(r.Sources) != 1 || r.Sources[0].Observed != 3 || r.Sources[0].Skipped != 1 || r.Sources[0].Status != "partial" || strings.Contains(string(library.JSON(r)), "unapproved") {
+		t.Fatal("mixed page", err, len(r.Hits), r.Status)
+	}
+	tm := mustTemplate(p.Routes[0])
+	tm.connected = true
+	for _, invalid := range []string{page(rejected), strings.Replace(body, "work-list", "work", 1), strings.Replace(body, "total-results\":3", "total-results\":2", 1), body + " trailing"} {
+		if _, err := Parse(tm, []byte(invalid)); err == nil {
+			t.Error("accepted an invalid page")
+		}
 	}
 }

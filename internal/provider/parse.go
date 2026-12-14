@@ -11,6 +11,7 @@ import (
 )
 
 type Record struct {
+	pagePosition                                                                                    int               // retain upstream rank across omitted deposits
 	Archive                                                                                         *PMCRecord        `json:"archive,omitempty"`
 	Crossref                                                                                        *DOIDeposit       `json:"doi_deposit,omitempty"`
 	Work                                                                                            *OpenWork         `json:"work,omitempty"`
@@ -249,6 +250,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	if arr(items) == nil {
 		return p, bad
 	}
+	if (q.Provider == "crossref" || q.Provider == "crossref_polite") && p.Total != nil && len(arr(items)) > 0 && *p.Total < q.Page*pageSize(q)+len(arr(items)) {
+		return Page{}, library.Invalid
+	}
 	if e := pageDetails(&p, q, m, len(arr(items))); e != nil {
 		return Page{}, e
 	}
@@ -276,7 +280,18 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		case "crossref", "crossref_polite":
 			var e error
 			if r, e = crossrefRecord(q, a); e != nil {
+				// The response envelope is already validated. A malformed
+				// deposit cannot supply metadata, notices or file rights.
+				// Never advance a singleton lookup or an all-invalid page.
+				if t.connected && q.Op == "search" && len(arr(items)) > 1 && e == library.Invalid {
+					p.Omitted++
+					p.Status, p.Warning = "partial", "unusable deposit omitted · metadata and notices incomplete"
+					continue
+				}
 				return p, e
+			}
+			if p.Omitted > 0 {
+				r.pagePosition = i + 1
 			}
 		case "hn_search":
 			var e error
@@ -369,6 +384,9 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.External = ""
 		}
 		p.Items = append(p.Items, r)
+	}
+	if (q.Provider == "crossref" || q.Provider == "crossref_polite") && p.Omitted > 0 && len(p.Items) == 0 {
+		return Page{}, library.Invalid
 	}
 	return p, nil
 }
