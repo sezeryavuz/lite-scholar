@@ -538,7 +538,7 @@ async function inspect(h,jump,evidenceID,target){
         span.replaceChildren(el('p',error.message,'warning'))
       }
     })))
-    if(target?.noCitation)span.append(el('p','This finding has no active body citation. Choose a saved passage or inspect the source separately.'))
+    if(target?.noCitation)span.append(el('p',target.topic?'Title match only. Check the date and surrounding discussion before interpreting it.':'This finding has no active body citation. Choose a saved passage or inspect the source separately.'))
     else try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){
       if(ticket!==inspection)return
       if(evidenceID)return stopCitation('The cited passage is unavailable. '+e.message)
@@ -1506,7 +1506,7 @@ async function showBrief(revision,expected) {
   $('modal').scrollTop=0
   back.focus({preventScroll:true})
 }
-async function findings(){
+async function findings(destination){
   const token=navigation
   const report=await request('runs/'+run.id+'/findings')
   if(token!==navigation)return
@@ -1521,6 +1521,7 @@ async function findings(){
     if(navigation!==token+1||run?.id!==id)return
     if(!current())throw Error('Access or review changed. Reopen Findings.')
   }
+  if(destination==='attention')return showAttention(report)
   const replication=report.reviewed_replication_pairs?
     quantity(report.reviewed_replication_pairs,'reviewed replication pair')+' across '+quantity(report.units_in_reviewed_pairs,'unit'):'0 reviewed replication pairs'
   panel('Findings',el('h2','What does the evidence say?'),
@@ -1578,12 +1579,45 @@ function showTimeline(report) {
   render()
 }
 function showAttention(report){
-  const a=report.attention
-  panel('Attention',el('h2','Threads and news origins'),button('Back to findings',findings),el('p',a.from+' to '+a.through+' · '+a.version),
-    el('p','Seven-day windows · '+a.previous_eligible+' previous and '+a.current_eligible+' current eligible origins. '+a.undated+' records lack a usable date.'),
-    el('p',a.reason||'Increasing means at least three origins and twice the prior count. A zero baseline is labeled first observed.'))
+  const a=report.attention, ticket=navigation, current=run.id
+  const comparison=!a.reason&&a.previous_snapshots>0
+  const note=comparison?
+    a.previous_eligible+' previous and '+a.current_eligible+' current eligible origins · '+quantity(a.current_snapshots,'snapshot')+' per window':
+    quantity(a.current_eligible,'eligible origin')+' in '+quantity(a.current_snapshots,'snapshot')+' · no comparable baseline'
+  panel('Attention',el('h2','Threads and news origins'),button('Back to findings',findings),
+    el('p',a.from+' to '+a.through+' · '+a.version),el('p',note),
+    el('p',a.reason||'Increasing requires at least three origins and twice the previous count. Three or more with a zero baseline are first observed.',a.reason?'warning':''),
+    detail('What counts as attention?',
+      el('p','Seven-day windows. Count each discussion root or news publisher once per phrase. Two or more origins suggest recurrence. A pair of words from titles is a suggestion for review.'),
+      el('p','Missing or coarse dates · '+a.undated+'. Dates partly outside the window · '+a.boundary_dates+'. Both groups are excluded.'),
+      el('p','Attention measures mentions. A thread adds no trial, even if many replies agree. Examples open a saved snapshot and never follow an external link.')))
+  const contributor=(v,period,j)=>button(period+' '+(j+1)+' · '+v.lane+' · '+v.source+' · '+v.date,async()=>{
+    await dismissPanel()
+    if(ticket!==navigation||$('modal').open)return
+    if(v.run!==current&&![...$('runs').options].some(o=>o.value===v.run)){
+      $('runs').add(new Option('Earlier snapshot · '+v.run.slice(-6),v.run))
+    }
+    await openRun(v.run,{edition:v.edition,hash:v.sha256,noCitation:true,topic:true})
+    if(ticket+1===navigation&&run?.id===v.run){
+      const here=navigation
+      $('coverage').append(button('Back to attention',async()=>{
+        if(here!==navigation)return
+        await openRun(current)
+        if(here+1!==navigation||run?.id!==current)return
+        if(!$('modal').open)await findings('attention')
+      }))
+    }
+  })
   if(!a.phrases?.length)$('panel').append(el('p','No mapped or recurring phrases found.'))
-  for(const v of a.phrases||[])$('panel').append(el('h3',v.phrase+(v.candidate?' · suggested phrase':'')),el('p',v.previous+' → '+v.current+' · '+v.state))
+  for(const v of a.phrases||[]){
+    const count=(comparison?v.previous+' → ':'')+v.current+' · '+v.state
+    const examples=[...(v.current_examples||[]).map((d,i)=>contributor(d,'Current',i)),
+      ...(v.previous_examples||[]).map((d,i)=>contributor(d,'Previous',i))]
+    $('panel').append(el('h3',v.phrase+(v.candidate?' · suggested phrase':'')),el('p',count))
+    if(examples.length)$('panel').append(detail('Inspect origins for '+v.phrase,
+      el('p','One example per origin, up to six per window.'),...examples))
+  }
+  if(a.more_phrases)$('panel').append(el('p',a.more_phrases+' additional phrases omitted. Review a narrower question.'))
 }
 $('findings').onclick=act(findings)
 
