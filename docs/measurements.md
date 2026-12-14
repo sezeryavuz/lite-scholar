@@ -289,3 +289,60 @@ temporary bytes and 12,288 diagnostic bytes. The stopped backup took
 79.03 ms. Recovery to the verified example took 179.65 ms. Rollback to
 the earlier matched pair took 61.87 ms. These are isolated short traces.
 They do not measure live network use, a production restore or monthly cost.
+
+## Repeated volume exercise at f40a710
+
+On 2026-12-14 UTC, three fresh installations per workload used the [isolated
+Linux arm64 VM method](#isolated-linux-container), four vCPUs, a 1 GiB
+memory ceiling, no external network and the pinned Debian base. The
+cross-compiled coordinator and test driver used Go 1.27.5, external
+linking and stripped debug data. The mounted helper passed 11 reader
+and isolation tests. Keep these figures separate from native Linux amd64
+image builds.
+
+The [driver](../scripts/rehearsal.go) samples every 10 ms. Each row
+gives the range across the three traces. Means weight the intervals
+between samples, in bytes. Service memory includes running readers.
+Cgroup totals also include the driver and filesystem cache.
+
+| Phase | Seconds | Samples | CPU seconds | Mean vCPU |
+|---|---:|---:|---:|---:|
+| Ordinary web | 1.1500–1.2850 | 114–122 | 0.21446–0.33156 | 0.18649–0.25803 |
+| Busy intake | 1.6958–2.7946 | 168–257 | 1.10575–1.67769 | 0.60034–0.67291 |
+| Busy web | 1.8096–2.5781 | 180–245 | 0.81717–1.22527 | 0.45157–0.48607 |
+
+| Phase | Mean service RSS | Mean cgroup | Kernel group peak | Mean allocated files |
+|---|---:|---:|---:|---:|
+| Ordinary web | 34,204,525–35,111,381 | 75,307,290–79,476,433 | 83,021,824–85,692,416 | 8,575,328–8,576,344 |
+| Busy intake | 32,853,085–34,399,476 | 60,485,200–63,918,839 | 73,093,120–78,254,080 | 8,303,190–8,405,203 |
+| Busy web | 44,863,350–48,198,288 | 96,488,066–102,815,915 | 118,157,312–120,209,408 | 8,737,287–8,764,593 |
+
+After a one-second idle interval, coordinator RSS ranged from 33,796,096
+to 35,991,552 bytes. Peak sampled service RSS was 69,218,304 bytes, with
+a separate reader maximum of 12,410,880. Saved files reached 8,757,248,
+transient files 8,257,536 during intake and diagnostics 12,288 bytes.
+
+Each simulated busy intake spent 144 starts and 36 MiB, including 96
+automated starts and 24 MiB. The two permitted files totaled 3,863 bytes.
+The ordinary and busy simulated browser workloads received 198,425 and 1,346,061
+response-body bytes in 36 and 72 requests. Their requests contained
+167 and 6,675 body bytes. These are loopback counts. Remote egress was
+disabled. They exclude headers, TLS and platform overhead.
+
+Graceful replacement through authenticated digest verification took
+66.79–133.69 ms. Abrupt replacement took 50.15–114.08 ms. A wrong or absent
+mount, insecure origin, insufficient capacity and invalid port all prevented
+startup. Replacing the marker during a run denied readiness and study access.
+The first busy trace used two stopped backups of 327,680 bytes each.
+The first took 143.96 ms. After a local check, six of 80 corresponding
+4 KiB blocks differed. This estimates 24,576 bytes of exclusive old
+content using [file and offset comparison](../scripts/recovery.py).
+Restore through a verified export took 329.70 ms
+and three time zones agreed. Deliberate corruption failed integrity checks.
+The earlier development build `92c8e5e` and its own backup reproduced the
+example digest in 98.67 ms.
+
+The [price sensitivity](#resource-cost-sensitivity) still uses monthly
+assumptions. Rechecking the published container rates on 2026-12-14 UTC
+left the illustrative totals unchanged. These short traces do not measure
+billing, retained incremental backups or total workspace usage.

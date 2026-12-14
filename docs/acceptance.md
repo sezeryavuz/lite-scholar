@@ -15,7 +15,7 @@ approve a release.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| Local study and replay | 92c8e5e | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Local study and replay | f40a710 | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
 | Findings and corrections | 5f9a6fd | passed | [Byte ranges, source context, review notes and revisions](science.md#compare-findings-and-corrections). Independent assessment open |
 | Withdrawal in the browser | 5f9a6fd | passed | [Connected tabs and direct API](security-review.md#clear-open-views-after-withdrawal). External copies require separate handling |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
@@ -28,8 +28,10 @@ approve a release.
 | Extraction and interchange | 5549e3c | passed | [Mapped pages and cells](science.md), 90 bibliography round trips and blinded reviews |
 | OCR exercise | 30272ed | passed | [Local language checks](ocr.md), visual confirmation still required |
 | Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
-| Small host exercise | 82962d3 | passed | [Isolated Linux rehearsal](measurements.md#matched-reader-and-coordinator-at-82962d3) and [cost assumptions](hosting.md) |
-| Native CI and local candidate | 92c8e5e | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180396266) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180399332). Unsigned archives only |
+| Small host exercise | f40a710 | passed | [Six isolated traces](measurements.md#repeated-volume-exercise-at-f40a710), mount checks and [pricing assumptions](measurements.md#resource-cost-sensitivity) |
+| Native CI and local candidate | f40a710 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186140318) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186143773). Unsigned archives only |
+| Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
+| Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
 | Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
 | Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
 | Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
@@ -375,3 +377,16 @@ check the behavior in a later build.
 | Study count in the walkthrough | e1302bc | failed | A follow-up browser check expected a numeric zero for reviewed replication pairs. The header used a word for zero |
 | Cross-tab and API checks | 5f9a6fd | passed | Three [browser passes](../scripts/rights-tabs.cjs), including two withdrawals at the same revision, open modal, no background reads on a rights signal and sign-out |
 | Reading and review | 5f9a6fd | passed | Default browser walkthrough, numeric study counts, claims and correction history, two independent reader decisions, cited summaries and identical canonical export |
+| Native CI and local candidate | 92c8e5e | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180396266) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49180399332). Unsigned archives only |
+| Archive privacy scan | 4669fc8 | failed | 15 of 16 local groups passed. One 35-byte match in the built coordinator combined a header prefix with four independent constants. Kept the binary out of distribution and [retained a rejection case](../scripts/runtime_audit.py) |
+| Session selection | 4669fc8 | failed | Nine of 13 additional malformed or conflicting credential cases still selected a session when a valid credential was also present |
+| Cross-build hygiene | 4669fc8 | failed | A private Linux arm64 cross-build included toolchain paths. Changed external linking flags and checked fresh binaries |
+| Session selection | f40a710 | passed | [17 rejection cases and four valid combinations](../internal/server/auth_scheme_test.go), disposable client and browser, unchanged binary scan policy |
+| Local integration | f40a710 | passed | All 16 groups. 80 handler responses independently checked against OpenAPI, four response controls. Five accepted and 18 rejected finding requests |
+| Hosted limits | f40a710 | passed | [Six local traces](measurements.md#repeated-volume-exercise-at-f40a710), 11 reader tests, five startup refusals and recovery through an earlier development build |
+| Image inventory | 85746c4 | passed | Constructed Linux arm64 two-layer test using f40a710 binaries and the pinned base. 78 package entries, 25 runtime files. 15 invalid records and 19 changed notices rejected. Separate native CI required |
+| Native inventory | 57054db | passed | 32 macOS arm64 components including seven host imports. 8 build, 5 link and 19 notice alterations rejected. Inventory schema check, archive checksums and local unsigned provenance |
+| Development inventory | 4d340eb | passed | 185 components tested locally with Go targets darwin-arm64 and linux-amd64. Four negative controls. Separate temporary copies lost a notice, a codec notice or changed a bundle. All rejected. Both workflows failed the local policy test without the inventory step |
+| Tool vulnerabilities | 4d340eb | passed | Checker binaries and Go application scanned with database updated 2026-12-11. No findings. Native components, browser, base image and compiler require their own reviews |
+| Independent package review | 4d340eb | blocked | [Reports are incomplete](licensing.md#reading-the-three-inventories). No signature, redistribution clearance or authenticated builder |
+| Native CI and local candidate | f40a710 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186140318) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49186143773). Unsigned archives only |
