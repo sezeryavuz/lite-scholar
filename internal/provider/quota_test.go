@@ -214,3 +214,64 @@ func TestLateThrottleAfterCancellation(t *testing.T) {
 		t.Fatal("fixed retry delay")
 	}
 }
+
+// A header can be stricter than a reviewed contact preference even when
+// its window equals the ordinary one-second template interval.
+func TestCrossrefContactWindow(t *testing.T) {
+	for _, tc := range []struct {
+		limit string
+		wait  int
+	}{
+		{"1", 1000}, {"2", 500}, {"3", 334}, {"0", 60000}, {"unknown", 0},
+	} {
+		t.Run(tc.limit, func(t *testing.T) {
+			b, c, g := harness(t)
+			tm := fixtureTemplate(t, "crossref_polite", "resolve")
+			if e := b.Ledger.SetRoute(tm.Query.Provider, false, 334); e != nil {
+				t.Fatal(e)
+			}
+			g.Probe, g.Manual, g.ReviewedContact = true, false, true
+			b.Authorize = func(_ Grant, _ Template, r *http.Request) bool {
+				if r != nil {
+					r.Header.Set("Agent", "fixture-contact@example.invalid")
+				}
+				return true
+			}
+			b.Transport = round(func(r *http.Request) (*http.Response, error) {
+				res, e := (Fixture{}).RoundTrip(r)
+				if e != nil {
+					return nil, e
+				}
+				res.Header.Set("X-Rate-Limit-Interval", "1s")
+				res.Header.Set("X-Rate-Limit-Limit", tc.limit)
+				res.Header.Set("X-Concurrency-Limit", "1")
+				return res, nil
+			})
+			v := b.Call(t.Context(), grant(tm, g), tm)
+			saved, e := b.Ledger.Status()
+			if e != nil || saved.Used.Attempts != 1 {
+				t.Fatal(v.Coverage.Status, e)
+			}
+			if tc.wait == 0 {
+				if v.Coverage.Status != "invalid" || !saved.Hosts[tm.Host].Blocked {
+					t.Fatal("ambiguous rate accepted")
+				}
+				return
+			}
+			if v.Coverage.Status != "ok" {
+				t.Fatal(v.Coverage.Status)
+			}
+			a := tm.Admission(g)
+			a.Run = "next"
+			c.t = c.t.Add(time.Duration(tc.wait-1) * time.Millisecond)
+			a.Start = c.t
+			if _, e = b.Ledger.Reserve(a); e == nil {
+				t.Fatal("started before observed limit")
+			}
+			c.t = c.t.Add(time.Millisecond)
+			if _, e = b.Ledger.Reserve(a); e != nil {
+				t.Fatal("valid start rejected", e)
+			}
+		})
+	}
+}

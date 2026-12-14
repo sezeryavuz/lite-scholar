@@ -66,6 +66,29 @@ A new installation allows 48 metadata attempts and 12 MiB decoded per run. One i
 
 The last response needs five seconds. Starts at zero through 55 seconds give at most twelve official reads. Subtract one for a list or root. A five-second delay leaves ten story reads after a list. At the boundary, inspect the unvisited frontier. Resume only with a fresh confirmation and the remaining shared balance. A feed has a six-hour minimum interval. Local review stays available during a cooldown.
 
+### Documentation check for the simulator
+
+A focused comparison on 2026-12-14 UTC used public documentation only.
+The operation register keeps its original review dates and expiry. These
+notes explain the local settings. They grant no live permissions.
+
+| Documentation and tier | Local interpretation |
+|---|---|
+| [OpenAlex paging](https://help.openalex.org/api/paging/) and [shared anonymous allowance](https://help.openalex.org/api/authentication/) | Use numbered pages for anonymous search. Do not follow a returned cursor or add a key to get more results. A zero-cost lookup may establish a smaller balance. The separate 500-unit ceiling cannot establish a positive balance. |
+| [Crossref public and polite pools](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/) | Keep one host slot. Even a 334 ms preference must wait 1,000 ms after a one-per-second response or 500 ms after two per second. A zero count or concurrency pauses requests. An ambiguous rate on an otherwise successful response stops the route. The contact test is simulated. |
+| [PMC conversion](https://pmc.ncbi.nlm.nih.gov/tools/id-converter-api/), [OAI](https://pmc.ncbi.nlm.nih.gov/tools/oai/) and [Cloud](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/) | Resolve one identifier, confirm the article license and version, then confirm one file. Recheck its bytes even under the same version prefix. Reject legacy objects. |
+| [HN search](https://hn.algolia.com/api) and [v0](https://github.com/HackerNews/API) | Keep page and hit counts separate from story IDs and children. The official API states no numeric cap. The five-second cadence is local. The [five feed profiles](#check-a-feed-sample) are samples with six-hour spacing and no article retrieval. |
+| [arXiv](https://info.arxiv.org/help/api/tou.html), [PubMed](https://www.ncbi.nlm.nih.gov/sites/books/NBK25497/) and [TR Dizin](https://development.trdizin.gov.tr/) | Use serial starts at least three, one and five seconds apart respectively. Check application registration, contact handling, shared IP and regional constraints before any connection. |
+| [DataCite unidentified](https://support.datacite.org/docs/rate-limit), [Zenodo guest](https://developers.zenodo.org/) and [OpenAIRE anonymous](https://graph.openaire.eu/docs/apis/terms/) | Respect both guest and search limits. Local intervals are one, four and 120 seconds respectively. Credit OpenAIRE and the originating repository. Metadata cannot authorize a dataset download. |
+| [GitHub REST](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), [Stack Exchange](https://api.stackexchange.com/docs/throttle) and [DOAJ OAI](https://doaj.org/docs/oai-pmh/) | Honor the remaining count, backoff and reset for each API. An unauthenticated DOAJ harvest can lag by 30 days. Do not infer a current negative result. |
+
+Europe PMC, OpenML and Unpaywall need another check of current service
+conditions and applicable reuse rights. For all other provisional entries
+use the individual references in the register. Recheck account eligibility,
+contact disclosure, billing exclusions, cache directives, attribution and
+field-level retention before proposing live use. An unavailable reference
+leaves the route off.
+
 ### Reading upstream limits
 
 The [response policy](../internal/provider/quota.go) distinguishes reported

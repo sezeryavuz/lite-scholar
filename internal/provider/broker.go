@@ -260,14 +260,20 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 					x.Reset = now.Add(time.Duration(sec) * time.Second)
 				}
 			}
-			if s := res.Header.Get("X-Rate-Limit-Interval"); s != "" {
-				if d, e := time.ParseDuration(s); e == nil && d > t.Cadence {
-					x.Pause = later(x.Pause, now.Add(d))
+			if t.Query.Provider == "crossref" || t.Query.Provider == "crossref_polite" {
+				if !crossrefWindow(res.Header, now, &x) {
+					policyMismatch = true
 				}
-			}
-			if res.Header.Get("X-Concurrency-Limit") == "0" || res.Header.Get("X-Rate-Limit-Limit") == "0" {
-				if stop := now.Add(time.Minute); stop.After(x.Pause) {
-					x.Pause = stop
+			} else {
+				if s := res.Header.Get("X-Rate-Limit-Interval"); s != "" {
+					if d, e := time.ParseDuration(s); e == nil && d > t.Cadence {
+						x.Pause = later(x.Pause, now.Add(d))
+					}
+				}
+				if res.Header.Get("X-Concurrency-Limit") == "0" || res.Header.Get("X-Rate-Limit-Limit") == "0" {
+					if stop := now.Add(time.Minute); stop.After(x.Pause) {
+						x.Pause = stop
+					}
 				}
 			}
 			data, e := bounded(res, v.Bytes)

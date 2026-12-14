@@ -165,3 +165,61 @@ func stackWindow(data []byte, now time.Time, x *policy.Result) bool {
 	}
 	return true
 }
+
+// Crossref returns a request count per interval. A contact preference
+// can allow starts less than a second apart. Apply the observed cadence
+// to the shared host as well, rounding waits up to whole milliseconds.
+func crossrefWindow(h http.Header, now time.Time, x *policy.Result) bool {
+	interval, ok := singleHeader(h, "X-Rate-Limit-Interval")
+	if !ok {
+		return false
+	}
+	count, ok := singleHeader(h, "X-Rate-Limit-Limit")
+	if !ok {
+		return false
+	}
+	concurrent, ok := singleHeader(h, "X-Concurrency-Limit")
+	if !ok {
+		return false
+	}
+	if concurrent != "" {
+		n, valid := countValue(concurrent)
+		if !valid {
+			return false
+		}
+		if n == 0 {
+			x.Pause = later(x.Pause, now.Add(time.Minute))
+		}
+	}
+	if interval == "" && count == "" {
+		return true
+	}
+	window := time.Second
+	if interval != "" {
+		d, e := time.ParseDuration(interval)
+		if e != nil || d <= 0 {
+			return false
+		}
+		window = d
+	}
+	starts := 1
+	if count != "" {
+		starts, ok = countValue(count)
+		if !ok {
+			return false
+		}
+		if starts == 0 {
+			x.Pause = later(x.Pause, now.Add(max(time.Minute, window)))
+			return true
+		}
+	}
+	// Preserve the existing full pause for a longer provider interval.
+	if window > time.Second {
+		x.Pause = later(x.Pause, now.Add(window))
+		return true
+	}
+	perStart := 1 + (window.Nanoseconds()-1)/int64(starts)
+	milliseconds := 1 + (perStart-1)/int64(time.Millisecond)
+	x.Pause = later(x.Pause, now.Add(time.Duration(milliseconds)*time.Millisecond))
+	return true
+}
