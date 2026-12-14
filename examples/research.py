@@ -100,6 +100,13 @@ def disposable(binary, data, seed, public):
             raise RuntimeError("Incompatible service")
         contract = owner.call(info["contract"])
         assert contract["openapi"] == "3.1.0" and "/discoveries" in contract["paths"]
+        guide = json.loads((Path(__file__).resolve().parents[1] / "api/client.json").read_text())
+        for name in ("service", "contract", "health", "ready"):
+            key = {"health": "liveness", "ready": "readiness"}.get(name, name)
+            assert info[name] == guide[key]
+        methods = {op["operationId"] for block in contract["paths"].values()
+                   for op in block.values() if isinstance(op, dict) and "operationId" in op}
+        assert all(set(group) <= methods for group in guide["operations"].values())
         signature = subprocess.check_output([binary, "owner-code", "--origin", origin,
                                              "--challenge", info["challenge"]], input=seed).strip()
         owner.headers["Origin"] = origin

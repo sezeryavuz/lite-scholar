@@ -39,6 +39,8 @@ func (s *Server) identity() M {
 		info["authentication"] = "ed25519"
 		info["challenge"] = s.challenge
 		info["expires"] = s.challengeUntil
+	}
+	if s.Origin != "" {
 		info["origin"] = s.Origin
 	}
 	return info
