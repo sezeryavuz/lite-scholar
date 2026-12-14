@@ -15,7 +15,7 @@ approve a release.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| Local study and replay | f40a710 | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Local study and replay | 1d30fa0 | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
 | Findings and corrections | 5f9a6fd | passed | [Byte ranges, source context, review notes and revisions](science.md#compare-findings-and-corrections). Independent assessment open |
 | Withdrawal in the browser | 5f9a6fd | passed | [Connected tabs and direct API](security-review.md#clear-open-views-after-withdrawal). External copies require separate handling |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
@@ -27,10 +27,10 @@ approve a release.
 | Retrieval and monitoring | 5549e3c | passed | [Simulated bilingual rankings and transitions](science.md#measured-synthetic-regressions), frozen labels and explicit outages |
 | Extraction and interchange | 5549e3c | passed | [Mapped pages and cells](science.md), 90 bibliography round trips and blinded reviews |
 | OCR exercise | 6d11ebe | passed | [Comparison and replay](science.md#check-a-scan-before-quoting), visual confirmation still required |
-| Interchange boundaries | 6d11ebe | failed | Collision, type, name, ambiguity and sidecar cases need work |
+| Interchange boundaries | 8d59ec6 | passed | [Input limits, preview and offline verification](interchange.md). Six pinned ZIPs and 90 expanded field checks |
 | Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
 | Small host exercise | f40a710 | passed | [Six isolated traces](measurements.md#repeated-volume-exercise-at-f40a710), mount checks and [pricing assumptions](measurements.md#resource-cost-sensitivity) |
-| Native CI and local candidate | c9b7b77 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49188845543) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49188850936). Unsigned archives only |
+| Native CI and local candidate | 1d30fa0 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191757549) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191761288). Unsigned archives only |
 | Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
 | Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
 | Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
@@ -398,3 +398,17 @@ check the behavior in a later build.
 | Offline visual comparison | 6d11ebe | passed | [Keyboard and file checks](../scripts/ocr_review.cjs) at narrow and wide widths. Synthetic correction replayed against the engine. Independent visual assessment open |
 | Pair creation | 6d11ebe | failed | A rejected conversion into an occupied destination left a new sidecar. Preserve the original and check file pairs before reuse |
 | Interchange boundaries | 6d11ebe | failed | 13 unexpected acceptances or changes across ambiguous fields, type, authors and sidecar checks. Avoid converting valuable records with this revision |
+| Native CI and local candidate | 1d30fa0 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191757549) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191761288). Unsigned archives only |
+| Visual comparison integration | 1d30fa0 | passed | All 17 local groups. The native jobs on both workflows tested the optional offline viewer. The full engine was exercised separately on macOS arm64 |
+| Pair creation | bb012da | passed | [Conflicts, link and replacement handling](../cmd/lite-scholar/pair_test.go). One winner among 16 concurrent writers, 30 repeated race runs. A crash can separate two names |
+| File conversion | 05f00f5 | passed | [Ambiguous fields](../internal/exchange/boundaries_test.go) and [two 90-case sets](../internal/exchange/formats_test.go). Exact identity, typed dates, Turkish names, corporate groups, declared losses and three legacy digests |
+| Import and replay | aa4d6ac | failed | RIS and BibTeX received the wrong origin. Numeric ID precision, a case collision in replay, ambiguous keys and date handling needed corrections |
+| Import and replay | e5691a2 | passed | [Origin, retries, kind and malformed data](../internal/server/bibliography_test.go) and [exact integer preservation](../internal/library/bibliography_test.go). No retroactive relabeling |
+| Export receipt | e5691a2 | failed | Creating a preview twice with the same key could return a confirmed file on the second call |
+| Export receipt | b5a1c53 | passed | [Creation and confirmation retries](../internal/server/export_identity_test.go) each return the original representation under unchanged rights |
+| Formatted API | 6d1dc59 | passed | OpenAPI 3.1 with 66 paths and 164 schemas. 89 responses independently checked, four negative controls. All six combinations of format and audience, denied access, withdrawal and expiry |
+| Browser archive | 84fcfe5 | passed | [Three downloads](../scripts/bibliography.cjs), incorrect digest, 403, dismissal before completion, keyboard, 320 px and desktop |
+| Archive replay | d625c5c | passed | [Header and content alterations](../internal/exchange/archive_test.go) refused even after rebuilding member checksums. Standalone verifier accepted all six reference archives |
+| Archive compatibility | 91a0738 | passed | Identical [six SHA-256 values](../internal/server/bibliography_export_test.go) in three time zones. Removing the offline exercise from either native workflow failed the policy test |
+| Interchange integration | 8d59ec6 | passed | [Four CLI conversions](../scripts/interchange.py) returned identical files, ten study references and 50 additional cases met the pinned CSL schema. Focused race tests across four packages and the browser workflow passed |
+| External citation managers | 8d59ec6 | untested | [Interchange conventions](interchange.md#read-field-differences) need separate third-party compatibility tests |
