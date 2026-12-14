@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 
 from audit import file_digest, git, require, verify, verify_input
-from inventory import encoded
+from inventory import encoded, file_set_digest
 from package_inventory import (BASE_ENV, DRIVER, GO, SQLITE_C, VERSION, ZONES,
                                archive_uri, compiler_version, sbom)
 from runtime_audit import NOTICES, scan, self_test
@@ -121,9 +121,13 @@ def package(folder, sha, epoch):
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
     require(check.stdout.strip() == b"PDFium containment active", "helper self-test failed")
     subprocess.run(["scripts/smoke.sh"], check=True, env={**os.environ, "LITE_BIN": str(root / "lite-scholar")})
+    files = {}
     for component in root.rglob("*"):
         if component.is_file():
-            scan(component.name, component.read_bytes(), target)
+            payload = component.read_bytes()
+            scan(component.name, payload, target)
+            files[component.relative_to(root).as_posix()] = payload
+    print("Native files SHA-256", file_set_digest(files))
     print("Verified native runtime, upstream binary and notice contents.")
     output = folder / (name + ".tar.gz")
     archive(root, output, epoch)

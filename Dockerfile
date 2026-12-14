@@ -12,7 +12,8 @@ COPY LICENSES/Go-BSD-3-Clause.txt bin/
 RUN --network=none make build && cp LICENSE NOTICE bin/ \
     && install -d -m 0755 /runtime/opt \
     && install -d -o 10001 -g 10001 -m 0700 /runtime/data \
-    && cp -a bin /runtime/opt/lite
+    && cp -a bin /runtime/opt/lite \
+    && find /runtime -exec touch -h -d '@0' {} +
 
 FROM build AS offline-check
 COPY api/openapi.json api/

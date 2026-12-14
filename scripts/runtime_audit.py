@@ -12,7 +12,7 @@ import sys
 import tarfile
 
 from audit import PRIVATE, check_content, require
-from inventory import (NOTICE_GROUPS, base_evidence, digest as sha, image_report,
+from inventory import (NOTICE_GROUPS, base_evidence, digest as sha, file_set_digest, image_report,
                        save_report, test_notices, test_packages)
 
 MIB = 1 << 20
@@ -82,11 +82,14 @@ def layer(data, directories=None, evidence=None):
                 if name == "data":
                     require(f.uid == f.gid == 10001 and f.mode & 0o7777 == 0o700, "data directory permissions")
                 else:
-                    require(f.uid == f.gid == 0 and not f.mode & 0o7022, "unsafe runtime directory")
+                    require(f.uid == f.gid == 0 and not f.mode & 0o7022 and f.mode & 5 == 5,
+                            "unsafe runtime directory")
                 continue
             require(f.isfile() and name in EXPECTED and name not in files and f.size > 0,
                     "unapproved runtime file")
-            require(f.uid == 0 and not f.mode & 0o6022, "unsafe runtime ownership or mode")
+            access = 5 if name in {"opt/lite/lite-scholar", "opt/lite/lite-pdf"} else 4
+            require(f.uid == f.gid == 0 and not f.mode & 0o7022 and f.mode & access == access,
+                    "unsafe or inaccessible runtime file")
             files[name] = tf.extractfile(f).read()
     return digest, files
 
@@ -151,6 +154,11 @@ def inspect(stream, output=None):
                  {name: runtime["opt/lite/licenses/" + name] for name in NOTICES})
     report_hash = save_report(report, output)
     print(f"Debian packages with copyright references: {len(evidence[0][1])}. CycloneDX SHA-256 {report_hash}")
+    print("Runtime files SHA-256", file_set_digest(runtime))
+    for name in ("lite-scholar", "lite-pdf", "libpdfium.so"):
+        print(name, "SHA-256", sha(runtime["opt/lite/"+name]))
+    print("Runtime layer SHA-256", layers[order[1]][0])
+    print("Image config SHA-256", sha(metadata[manifest["Config"]]))
     print(f"Verified {target} configuration, {len(order)} layers, {len(found)} runtime files and notice inventory.")
 
 
@@ -186,6 +194,12 @@ def failure_code(error):
 
 def self_test():
     test_packages()
+    files = {"one": b"first", "two": b"second"}
+    stamp = file_set_digest(files)
+    require(stamp == file_set_digest(dict(reversed(files.items()))), "inventory order")
+    require(all(file_set_digest(changed) != stamp for changed in (
+        {"one": b"first!", "two": b"second"}, {"new": b"first", "two": b"second"},
+        {"one": b"first"}, {"one": b"second", "two": b"first"})), "inventory identity")
 
     def rejected(fn, *args, expected=ValueError):
         try:
@@ -194,11 +208,11 @@ def self_test():
             return
         raise ValueError("negative control passed unexpectedly")
 
-    def one(name, kind=tarfile.REGTYPE, mode=0o644):
+    def one(name, kind=tarfile.REGTYPE, mode=0o644, gid=0, timestamp=0):
         content = io.BytesIO()
         with tarfile.open(fileobj=content, mode="w:") as tf:
             f = tarfile.TarInfo(name)
-            f.type, f.mode = kind, mode
+            f.type, f.mode, f.gid, f.mtime = kind, mode, gid, timestamp
             if kind == tarfile.REGTYPE:
                 f.size = 4
                 tf.addfile(f, io.BytesIO(b"test"))
@@ -231,6 +245,16 @@ def self_test():
     rejected(scan, "lite-scholar", b"/Use" + b"rs/example/project", "darwin-arm64")
     rejected(inspect, io.BytesIO(b"truncated"), expected=tarfile.ReadError)
     rejected(layer, gzip.compress(data)[:-2], expected=EOFError)
+    delayed = one(file, timestamp=2)
+    require(layer(data)[0] != layer(delayed)[0] and
+            file_set_digest(layer(data)[1]) == file_set_digest(layer(delayed)[1]), "timestamp comparison")
+    for binary in ("lite-scholar", "lite-pdf"):
+        layer(one("opt/lite/"+binary, mode=0o755))
+        rejected(layer, one("opt/lite/"+binary))
+    rejected(layer, one(file, mode=0o600))
+    rejected(layer, one(file, gid=10001))
+    rejected(layer, one(file, mode=0o1644))
+    rejected(layer, one("opt/lite", tarfile.DIRTYPE, 0o700))
     rejected(layer, one(file, mode=0o666))
     rejected(layer, one("etc", tarfile.DIRTYPE, 0o755))
     rejected(layer, one("opt/lite", tarfile.DIRTYPE, 0o777))
@@ -241,7 +265,7 @@ def self_test():
     except ValueError as error:
         require(re.fullmatch(r"self_test-[0-9]+/check", failure_code(error)),
                 "unsafe diagnostic")
-    print("Image checks rejected 21 unsafe variants and verified layer digests and diagnostic redaction.")
+    print("Image checks rejected 27 unsafe variants and verified layer digests and diagnostic redaction.")
 
 
 if __name__ == "__main__":

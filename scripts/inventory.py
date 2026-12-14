@@ -147,6 +147,12 @@ def base_evidence(data, target):
     return digest(status), packages(status, docs, links, target.split("-")[1])
 
 
+def file_set_digest(files):
+    """Compare file bytes separately from image history or archive timestamps."""
+    hashes = {name: digest(data) for name, data in files.items()}
+    return digest(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode("ascii"))
+
+
 def image_report(target, config_hash, diff_ids, evidence, files):
     status_hash, rows = evidence
     for key in ("NOTICE", "LICENSE", "LICENSES/Go-BSD-3-Clause.txt"):
@@ -174,6 +180,7 @@ def image_report(target, config_hash, diff_ids, evidence, files):
             "properties": [
                 prop("target", target), prop("config-sha256", config_hash),
                 prop("runtime-diff-id", diff_ids[1]), prop("notice-set-sha256", notice_hash),
+                prop("runtime-files-sha256", file_set_digest(files)),
             ],
         }},
         "components": [base, *runtime],

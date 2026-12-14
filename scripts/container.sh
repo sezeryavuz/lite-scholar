@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 image=lite-scholar-dev:candidate
-docker build --pull=false --tag "$image" .
+# Normalize image metadata as well as the file times in the Dockerfile.
+docker build --pull=false --build-arg SOURCE_DATE_EPOCH=0 --tag "$image" .
 image=$(docker image inspect --format '{{.Id}}' "$image")
 # Inspect all layer contents before starting the disposable service.
 docker image save "$image" | python3 -B scripts/runtime_audit.py
