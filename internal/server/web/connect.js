@@ -78,9 +78,9 @@ async function connections(){
     label.input.type='password'
     label.input.autocomplete='off'
     label.input.spellcheck=false
-    const save=async remove=>{
+    const save=async (remove,load=false)=>{
       const input={operation:crypto.randomUUID(),provider:src.id,remove}
-      if(!remove)input.value=label.value
+      if(load)input.load=true;else if(!remove)input.value=label.value
       label.input.value=''
       try{await request('owner/connection-input',input)}
       finally{delete input.value}
@@ -89,7 +89,7 @@ async function connections(){
     const expires=cap.inputs_until[src.id]
     root.append(detail(src.id+' · '+(expires?'•••• · '+expires:localize('Not set','Tanımsız')),
       el('p',localize('In memory for 15 minutes. A server operator can read it. Use a registered public service address for NCBI. Its converter sends this address in the request URL.','15 dakika bellekte tutulur. Sunucu işletmecisi okuyabilir. NCBI için kayıtlı açık hizmet adresi kullanın. Dönüştürücü adresi istek URL’sine ekler.')),
-      label.label,row(button(localize('Set or rotate','Ayarla veya değiştir'),()=>save(false)),button(localize('Remove','Sil'),()=>save(true)))))
+      label.label,row(button(localize('Set or rotate','Ayarla veya değiştir'),()=>save(false)),button(localize('Remove','Sil'),()=>save(true)),...(cap.runtime_inputs?[button(localize('Load protected input','Korumalı girdiyi yükle'),()=>save(false,true))]:[]))))
   }
   root.append(detail(localize('All sources and restrictions','Tüm kaynaklar ve kısıtlar'),...cap.sources.map(s=>el('p',s.id+' · '+s.reason+' · '+s.expires))))
 }

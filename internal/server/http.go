@@ -63,6 +63,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	RuntimeInput   func(string, string) ([]byte, error)
 	Watches        bool
 	Connections    *provider.Connections
 	running        *runningJob

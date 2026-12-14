@@ -106,6 +106,23 @@ func TestDelegationAndConnectionInputs(t *testing.T) {
 		return operatorReply(t, a.request("POST", path, library.ID("id"), bytes.NewReader(library.JSON(v))), want)
 	}
 	input := "owner/connection-input"
+	load := func(want int) {
+		post(input, M{"provider": "opencitations", "load": true, "operation": library.ID("id")}, want)
+	}
+	load(403)
+	var secret []byte
+	s.RuntimeInput = func(lib, id string) ([]byte, error) {
+		if lib != s.Store.Library || id != "opencitations" {
+			return nil, library.Denied
+		}
+		secret = []byte("protected-synthetic")
+		return secret, nil
+	}
+	load(200)
+	if len(secret) == 0 || strings.Trim(string(secret), "\x00") != "" {
+		t.Fatal("uncleared credential")
+	}
+	post(input, M{"provider": "opencitations", "remove": true, "operation": library.ID("id")}, 200)
 	for i, canary := range []string{"sample-test-only", "rotated-test-only"} {
 		previous := s.sessions[library.Hash([]byte(a.cookie.Value))].inputs["opencitations"].value
 		v := post(input, M{"operation": library.ID("id"), "provider": "opencitations", "value": canary}, 200)

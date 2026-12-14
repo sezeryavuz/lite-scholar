@@ -76,6 +76,7 @@ func run() error {
 	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
+	store := flags.Bool("system-credentials", false, "allow owner loading from a verified read-only systemd credential mount")
 	watches := flags.Bool("watches", false, "enable previously approved recurring metadata watches")
 	connections := flags.String("connect", "", "comma-separated public source IDs reviewed for this installation, off by default")
 	owner := flags.String("owner-key", "", "Ed25519 owner public key for unattended startup")
@@ -216,6 +217,9 @@ func run() error {
 	}
 	defer app.StopJobs()
 	app.Watches = *watches
+	if *store {
+		app.RuntimeInput = runtimeInput
+	}
 	app.Announcements = *announcements && !*host && st.Profile.Version == "local/1"
 	app.Lab = *lab && !*host
 	app.Briefs = *briefs && !*host && st.Profile.Version == "local/1"

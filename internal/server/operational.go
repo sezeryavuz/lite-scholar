@@ -51,7 +51,7 @@ func (s *Server) capabilities(p *Principal) M {
 	for id, v := range p.inputs {
 		inputs[id] = v.expires.UTC().Format(time.RFC3339)
 	}
-	return M{"sources": s.Connections.Capabilities(now), "inputs_until": inputs, "operational_scopes": operationalScopes, "payable_usd": 0, "discovery": p.allows("discovery:run"), "network": p.Role == "owner" && s.Connections.Enabled() || p.allowedPlan != ""}
+	return M{"runtime_inputs": s.RuntimeInput != nil && p.Role == "owner", "sources": s.Connections.Capabilities(now), "inputs_until": inputs, "operational_scopes": operationalScopes, "payable_usd": 0, "discovery": p.allows("discovery:run"), "network": p.Role == "owner" && s.Connections.Enabled() || p.allowedPlan != ""}
 }
 
 // These actions issue or destroy secrets. Do not journal values or tokens.
@@ -70,6 +70,7 @@ func (p *Principal) consume(id string) bool {
 func (s *Server) connectionInput(w http.ResponseWriter, p *Principal, b []byte) {
 	var in struct {
 		Operation, Provider, Value string
+		Load                       bool
 		Remove                     bool
 	}
 	if library.Decode(b, &in) != nil || !p.consume(in.Operation) {
@@ -83,7 +84,22 @@ func (s *Server) connectionInput(w http.ResponseWriter, p *Principal, b []byte) 
 			ok = true
 		}
 	}
-	if in.Remove && in.Value != "" || !in.Remove && (!ok || !provider.ValidInput(id, []byte(in.Value))) {
+	value := []byte(in.Value)
+	if in.Load {
+		if !ok || in.Remove || in.Value != "" || s.RuntimeInput == nil {
+			fail(w, 403, "credential_store_unavailable")
+			return
+		}
+		var err error
+		value, err = s.RuntimeInput(p.Library, id)
+		if err != nil {
+			clear(value)
+			fail(w, 403, "credential_store_unavailable")
+			return
+		}
+	}
+	defer clear(value)
+	if in.Remove && in.Value != "" || !in.Remove && (!ok || !provider.ValidInput(id, value)) {
 		fail(w, 422, "unsupported_provider_input")
 		return
 	}
@@ -94,7 +110,7 @@ func (s *Server) connectionInput(w http.ResponseWriter, p *Principal, b []byte) 
 		if p.inputs == nil {
 			p.inputs = map[string]sessionInput{}
 		}
-		p.inputs[id] = sessionInput{[]byte(in.Value), s.Store.Now().Add(15 * time.Minute)}
+		p.inputs[id] = sessionInput{slices.Clone(value), s.Store.Now().Add(15 * time.Minute)}
 	}
 	send(w, 200, s.capabilities(p))
 }
