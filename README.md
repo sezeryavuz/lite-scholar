@@ -10,7 +10,7 @@
 
 Discover relevant reports in a local research library, track what changed between searches and check a claim against the exact passage in a particular edition.
 
-**Development build.** Search, screening, document inspection and replay work offline. Manual HTTPS connections are optional and off by default. Tests use authored responses. Live access, deployed operation and signed distribution remain unverified.
+**Development build.** Search, screening, document inspection and replay work offline. Manual HTTPS connections are optional and off by default. Tests use authored responses. [Live samples](docs/connections.md#one-request-samples) cover two useful operations. Signed distribution remains unverified.
 
 ## Try a study
 
@@ -49,7 +49,7 @@ for scopes, Python, curl and [machine-readable guidance](api/client.json).
 The [provider matrix](docs/connections.md) covers 43 profiles. Twenty-one have
 a manual HTTPS path, including Crossref, OpenAlex, arXiv, PubMed, restricted
 PMC copies and Hacker News. Their 45 operations have been exercised against
-mock transports. None has passed live acceptance. An operator must opt in,
+mock transports. One DataCite lookup and a partial HN search also returned verified metadata. An operator must opt in,
 then a user must preview and approve each disclosure. No paid calls, automatic
 fallback or background collection. Keep credentials out of examples.
 

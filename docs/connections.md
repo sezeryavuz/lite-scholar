@@ -3,13 +3,43 @@
 **Reviewed 2026-12-14 UTC.** The 43 rows below identify public documentation
 and decisions for this build. The review window ends at 2027-03-13 UTC.
 Check earlier if terms or schemas change. A documentation check is not a
-live acceptance result. No provider has passed live acceptance here.
+live acceptance result. See the limited [observations](#one-request-samples) below. No whole profile is certified.
 A [manual isolation failure](acceptance.md#verification-by-revision) exposed
 a Crossref response validation gap. Keep the route off pending review.
 Where an individual deposit cannot be read, a connected search can keep
 other validated records at their original positions and report a partial
 page. Invalid envelopes, inconsistent totals and lookup failures remain
 errors. The synthetic check cannot explain the earlier response.
+
+## One-request samples
+
+2026-12-14 UTC, macOS arm64. The controlled build corresponds to
+`5f0c60f` before a clarification of one conflict message. The earlier
+incident remains unexplained. Before this pass, the OS denied non-loopback
+connections in the [offline suite](../scripts/provider_offline.sh). The
+connected fixture constructs an in-memory transport without a dialer or a
+build overlay. Standard CI never runs a live check.
+
+| One anonymous metadata request each | HTTP | Bytes charged | Result |
+|---|---|---:|---|
+| Crossref title search | 200 | 224468 | Rejected. A consistency check failed. The specific field is unknown. |
+| OpenAlex DOI resolution | 200 | 32038 | Schema or rights validation failed. No accepted record. |
+| DataCite DOI resolution | 200 | 6753 | Passed for one dataset. Canonical DOI, attribution and receipt checked. |
+| arXiv version resolution | No response | 1048576 | Transport failure. Full byte reservation retained. |
+| HN Algolia story search | 200 | 25972 | 25 validated discussion pointers. Partial page coverage of an approximate 1642 matches. |
+
+Serial attempts, no credentials, files, extra pages, automatic retries or
+redirects. An exclusive pre-dispatch marker per source prevented repetition
+across restarts. Five attempts and 1,337,807 charged bytes survived restart.
+Offline checks matched source, rank, identifier, edition, observation time,
+digest, request receipt and coverage. The 26 distinct editions produced
+identical respective exports across two offline openings. Language was
+unspecified for all 26. The dataset is not independent evidence for its
+citations, and community pointers are not publications. This sample gives
+no bilingual precision or recall estimate. No raw response or third-party
+record is distributed. All other operations in the [matrix](#source-matrix)
+are unverified live. Hold failed routes for a new compatibility review.
+A profile-level `live_verified` flag remains false even for sampled operations.
 
 ## Choose a mode
 
