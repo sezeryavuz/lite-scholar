@@ -1,9 +1,6 @@
 package library
 
-import (
-	"encoding/json"
-	"time"
-)
+import "time"
 
 type Export struct {
 	Run      string `json:"run,omitempty"`
@@ -121,7 +118,7 @@ func (s *Store) Bundle(x Export) (Bundle, error) {
 			c["issued"] = map[string]string{"raw": m.Date}
 		}
 		if local && len(m.CSL) > 0 {
-			if json.Unmarshal(m.CSL, &c) != nil {
+			if mergeCitation(c, m.CSL) != nil {
 				return b, Damaged
 			}
 		}

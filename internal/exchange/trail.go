@@ -111,6 +111,9 @@ func Evidence(data []byte, trusted string) ([]json.RawMessage, *Trail, error) {
 	if len(records) != len(run.Hits) || len(records) > maxRows || len(records) == 0 || t.Audience == "share" && b.Payloads["disclosure"] == nil {
 		return nil, nil, library.Invalid
 	}
+	if localTypes(records) != nil {
+		return nil, nil, library.Damaged
+	}
 	t.Complete = run.Complete
 	for i, h := range run.Hits {
 		v := Edition{ID: h.Edition, Family: h.Family, Study: h.Study, Source: h.Source, Alias: h.Native, Lane: h.Lane, Digest: h.Hash, Status: warnings[h.Edition], Attribution: public.Credits[h.Edition]}

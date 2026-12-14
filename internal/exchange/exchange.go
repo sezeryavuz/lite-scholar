@@ -80,46 +80,6 @@ var key = regexp.MustCompile(`^[\pL\pN\pM:_./+-]{1,200}$`)
 
 func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// A JSON decoder can silently replace an unmatched UTF-16 escape. A
-// replacement would change a title or a name even in a lossless round trip.
-func wellFormedJSON(b []byte) bool {
-	for i := 0; i < len(b); i++ {
-		if b[i] != '\\' {
-			continue
-		}
-		i++
-		if i >= len(b) {
-			return false
-		}
-		if b[i] != 'u' {
-			continue
-		}
-		if i+4 >= len(b) {
-			return false
-		}
-		x, err := strconv.ParseUint(string(b[i+1:i+5]), 16, 16)
-		if err != nil || x == 0 {
-			return false
-		}
-		i += 4
-		if x >= 0xdc00 && x <= 0xdfff {
-			return false
-		}
-		if x < 0xd800 || x > 0xdbff {
-			continue
-		}
-		if i+6 >= len(b) || b[i+1] != '\\' || b[i+2] != 'u' {
-			return false
-		}
-		y, err := strconv.ParseUint(string(b[i+3:i+7]), 16, 16)
-		if err != nil || y < 0xdc00 || y > 0xdfff {
-			return false
-		}
-		i += 6
-	}
-	return true
-}
-
 // Bound object overhead in addition to the byte limit. Count separators
 // outside strings before building a potentially large tree.
 func structured(b []byte, limit int) bool {
@@ -197,7 +157,7 @@ func validDate(s string) bool {
 func citation(raw json.RawMessage) (Citation, error) {
 	var c Citation
 	var fields map[string]json.RawMessage
-	if len(raw) > maxField || !structured(raw, maxFields*16) || !wellFormedJSON(raw) || library.Decode(raw, &fields) != nil || fields == nil || len(fields) > maxFields {
+	if len(raw) > maxField || !structured(raw, maxFields*16) || !library.ValidJSONEscapes(raw) || library.Decode(raw, &fields) != nil || fields == nil || len(fields) > maxFields {
 		return c, library.Invalid
 	}
 	// Numeric citation keys and edition numbers use decimal strings in
@@ -355,7 +315,7 @@ func Decode(format string, data []byte, side *Sidecar) ([]json.RawMessage, error
 
 func ReadSidecar(data []byte, trusted string) (*Sidecar, error) {
 	var s Sidecar
-	if len(data) == 0 || len(data) > maxBytes || !structured(data, 3_000_000) || !wellFormedJSON(data) ||
+	if len(data) == 0 || len(data) > maxBytes || !structured(data, 3_000_000) || !library.ValidJSONEscapes(data) ||
 		library.Decode(data, &s) != nil || !bytes.Equal(library.Canonical(s), data) {
 		return nil, library.Invalid
 	}

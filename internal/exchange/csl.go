@@ -11,16 +11,13 @@ import (
 // CSL input v1 has no preprint type. A local type marker carries this
 // distinction through tools that retain custom metadata. It conveys no
 // editorial, rights, identity or review status.
-const typeMarker = "lite-scholar-item-type"
+const typeMarker = library.BibliographyTypeMarker
 
 func portableType(kind string) string {
+	if portable := library.PortableKind(kind); portable != "" {
+		return portable
+	}
 	switch kind {
-	case "preprint":
-		return "manuscript"
-	case "comment", "story":
-		return "post"
-	case "news":
-		return "webpage"
 	case "article", "article-journal", "article-magazine", "article-newspaper", "bill", "book",
 		"broadcast", "chapter", "classic", "collection", "dataset", "document", "entry",
 		"entry-dictionary", "entry-encyclopedia", "event", "figure", "graphic", "hearing", "interview",
@@ -207,8 +204,7 @@ func localTypes(rows []json.RawMessage) error {
 		if json.Unmarshal(extra[typeMarker], &marker) != nil || json.Unmarshal(item["type"], &kind) != nil {
 			return library.Invalid
 		}
-		switch marker {
-		case "preprint", "story", "comment", "news":
+		if library.PortableKind(marker) != "" {
 			if portableType(marker) != kind {
 				return library.Invalid
 			}

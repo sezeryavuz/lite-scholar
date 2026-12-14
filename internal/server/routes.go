@@ -803,7 +803,7 @@ func (s *Server) importFile(r *http.Request, p *Principal, b []byte) (int, M) {
 		if err != nil {
 			return errResult(err)
 		}
-		out, e = s.Store.CSL(library.JSON(rows), m.Rights)
+		out, e = s.Store.ImportBibliography(info.Format, library.JSON(rows), m.Rights)
 	case "csl":
 		out, e = s.Store.CSL(body, m.Rights)
 	default:

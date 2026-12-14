@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -244,7 +243,7 @@ func (s *Store) Import(inputs []Input) (result []Edition, err error) {
 		// Capture time and renewal of the same permission are observations.
 		// Source, version, rights scope and hashes remain part of the identity.
 		identity.Retrieved = ""
-		if identity.Source == "local" || identity.Source == "csl" || identity.Announcement != nil {
+		if one(identity.Source, "local", "csl", "ris", "bibtex") || identity.Announcement != nil {
 			identity.Rights.Reviewed = ""
 		}
 		fingerprint := Digest(identity)
@@ -363,58 +362,4 @@ func (s *Store) Expire() error {
 		}
 	}
 	return nil
-}
-func (s *Store) CSL(b []byte, r Rights) ([]Edition, error) {
-	if len(b) > 64*MiB {
-		return nil, Invalid
-	}
-	var entries []json.RawMessage
-	if Decode(b, &entries) != nil || len(entries) > 10000 {
-		return nil, Invalid
-	}
-	items := make([]Input, 0, len(entries))
-	for _, raw := range entries {
-		var c struct {
-			ID                                                 json.Number
-			Title, Abstract, Type, DOI, URL, Language, Version string
-			Issued                                             struct {
-				Parts [][]int `json:"date-parts"`
-			}
-		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(raw, &fields) != nil {
-			return nil, Invalid
-		}
-		var id string
-		if json.Unmarshal(fields["id"], &id) != nil {
-			var n json.Number
-			if json.Unmarshal(fields["id"], &n) == nil {
-				id = n.String()
-			}
-		}
-		delete(fields, "id")
-		if json.Unmarshal(JSON(fields), &c) != nil || c.Title == "" {
-			return nil, Invalid
-		}
-		if id == "" {
-			id = Digest(raw)
-		}
-		date := ""
-		if len(c.Issued.Parts) > 0 {
-			for i, n := range c.Issued.Parts[0] {
-				if i > 0 {
-					date += "-"
-					if n < 10 {
-						date += "0"
-					}
-				}
-				date += string(JSON(n))
-			}
-		}
-		if c.URL != "" && !SafeLink(c.URL) {
-			return nil, errors.New("unsafe_link")
-		}
-		items = append(items, Input{Meta: Edition{Title: c.Title, Abstract: c.Abstract, Version: c.Version, Language: c.Language, Kind: c.Type, Date: date, DOI: c.DOI, Link: c.URL, Native: id, Source: "csl", Rights: r, CSL: raw}})
-	}
-	return s.Import(items)
 }
