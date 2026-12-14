@@ -103,6 +103,7 @@ module.exports=async function attachments(page,click,dir){
     await reader.locator('canvas[aria-label*="Physical page 4, printed 3"][aria-label*="Selected text: −2"]').waitFor()
     await page.waitForFunction(()=>document.querySelector('#reader canvas')?.width>1000)
     await within(reader)
+    await require('./page_view.cjs').denyOther(page)
     await previous()
     console.log('Attached digital PDF · physical page 4, printed 3 and signed value')
   }else{

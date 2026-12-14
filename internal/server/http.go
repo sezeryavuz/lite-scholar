@@ -206,10 +206,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/app.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/app.css":
-			typ := map[string]string{"/": "text/html", "/app.js": "text/javascript", "/strategy.js": "text/javascript", "/compare.js": "text/javascript", "/options.js": "text/javascript", "/discovery.js": "text/javascript", "/attachments.js": "text/javascript", "/announcements.js": "text/javascript", "/findings.js": "text/javascript", "/bibliography.js": "text/javascript", "/app.css": "text/css"}[path]
-			if path == "/" {
-				path = "/index.html"
+		case "/", "/app.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
+			typ := "text/javascript"
+			switch path {
+			case "/":
+				path, typ = "/index.html", "text/html"
+			case "/app.css":
+				typ = "text/css"
 			}
 			b, e := assets.ReadFile("web" + path)
 			if e != nil {

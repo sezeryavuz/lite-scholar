@@ -355,7 +355,8 @@ async function main(){
       await page.getByLabel('Unique literal').fill('−2')
       const located=page.waitForResponse(r=>r.url().includes('/passages?section=Results&start='))
       await click('Inspect bytes')
-      const [a,z]=(await (await located).json()).locator.utf8_bytes
+      const {locator}=await (await located).json()
+      const [a,z]=locator.utf8_bytes
       await page.getByLabel('Unique literal').fill('')
       await page.getByLabel('Start byte',{exact:true}).fill(String(a))
       await page.getByLabel('End byte',{exact:true}).fill(String(z+Buffer.byteLength('\r\nNegative values indicate cooling.')))
@@ -365,7 +366,7 @@ async function main(){
       await page.getByLabel('Start byte',{exact:true}).fill('')
       await page.getByLabel('End byte',{exact:true}).fill('')
       await page.getByLabel('Unique literal').fill('−2')
-      await click('Inspect bytes')
+      await require('./page_view.cjs')(page,click,locator.box)
       await page.locator('canvas[aria-label*="Selected text: −2"]').waitFor()
       await page.waitForFunction(()=>document.querySelector('canvas')?.width>1000)
       await page.locator('#reader').evaluate(node=>node.scrollIntoView({block:'start'}))
@@ -416,7 +417,16 @@ async function main(){
       })
     })
     assert.ok(contrast.every(value=>value>=4.5),'selected text contrast '+contrast.join(','))
-    await page.locator('#reader').evaluate(node=>node.scrollIntoView({block:'start'}))
+    if(fs.existsSync('bin/lite-pdf')){
+      await page.locator('#reader canvas').waitFor()
+      await page.locator('#reader').getByText('· this passage only',{exact:true}).waitFor()
+      assert.doesNotMatch(await page.locator('#reader').innerText(),/visual review required|check the page before confirming/)
+      await page.getByRole('button',{name:'Enlarge region'}).press('Enter')
+      await page.locator('#reader mark').evaluate(node=>{
+        node.closest('blockquote').previousElementSibling.scrollIntoView({block:'start'})
+        scrollBy(0,-16)
+      })
+    }
     await shot('narrow')
     await page.focus('#query')
     await page.keyboard.press('Tab')

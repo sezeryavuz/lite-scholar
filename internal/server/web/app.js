@@ -83,6 +83,10 @@ async function request(path,body,method,signal,expected) {
     problem.status=r.status
     throw problem
   }
+  if(/^editions\/[^/]+\/page\?number=\d+$/.test(path)){
+    if(r.headers.get('Content-Type')!=='image/png')throw Error('The page has an unexpected format.')
+    return createImageBitmap(await r.blob())
+  }
   const value=await r.json()
   if(path.endsWith('/review-state')){
     const revision=r.headers.get('X-Review-Revision')
@@ -376,7 +380,9 @@ async function inspect(h,jump,evidenceID,target){
     out.append(button('Preview thread context',()=>threadPreview('thread',m.native)))
   if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
   if(m.doi)out.append(el('p','DOI · '+m.doi))
-  if(m.note)out.append(el('p',m.note))
+  const reviewHint=' · visual review required'
+  const pdfNote=m.source==='local'&&m.media==='application/pdf'&&m.tool?.startsWith('PDFium ')&&m.note?.endsWith(reviewHint)
+  if(m.note)out.append(el('p',pdfNote?'PDF extraction at import · '+m.note.slice(0,-reviewHint.length):m.note))
   savedAnnouncement(out,m)
   academicDetails(out,h)
   editionCopy(out,h,m)
@@ -430,9 +436,10 @@ async function inspect(h,jump,evidenceID,target){
           return
         }
       }
-      const label=verified?'Verified quotation · '+verified.reviewer:'Passage candidate'
+      const label=el('small',verified?'Verified quotation · '+verified.reviewer:'Passage candidate')
+      const heading=m.media==='application/pdf'?row(label,el('small',verified?'· this passage only':'· check the page before confirming')):label
       const loc=p.locator
-      span.replaceChildren(el('small',label),quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
+      span.replaceChildren(heading,quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
         detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),el('pre',(p.before||'')+p.quote+(p.after||'')))
       if(loc.reading){
         const map=loc.reading
@@ -446,23 +453,7 @@ async function inspect(h,jump,evidenceID,target){
       }
       let confirm,region
       if(m.media==='application/pdf') {
-        const canvas=el('canvas')
-        const img=new Image()
-        canvas.setAttribute('aria-label','Physical page '+loc.page+', printed '+(loc.printed||'unknown')+'. Selected text: '+p.quote)
-        img.onload=()=>{
-          if(confirm)confirm.disabled=false
-          canvas.width=img.width;canvas.height=img.height
-          const c=canvas.getContext('2d')
-          c.drawImage(img,0,0)
-          for(const [x,y,r,b] of loc.boxes||[loc.box]){
-            const region=[x*img.width-6,y*img.height-6,(r-x)*img.width+12,(b-y)*img.height+12]
-            c.lineWidth=3;c.strokeStyle='#b94f00';c.strokeRect(...region)
-            c.fillStyle='#ffc11344';c.fillRect(...region)
-          }
-        }
-        img.onerror=()=>showError(Error('Page unavailable. Check the helper and current rights.'))
-        img.src='/v1/editions/'+m.id+'/page?number='+loc.page
-        span.append(el('p','Printed '+(loc.printed||'unknown')+' · original SHA-256'),el('code',m.original),canvas)
+        drawPassage(span,m,p,()=>ticket===inspection&&sequence===latestRead,()=>{if(confirm)confirm.disabled=false})
         if(loc.boxes?.length)span.append(el('p',loc.boxes.length+' highlighted regions. Compare each line and the reading order before confirming.','warning'))
         const table=detail('Table cell · describe a printed value',
           el('p','Copy the full single-line caption and labels, including the table number and unit. Confirm the sign against the page. Keep your own note separate from the exact printed footnote.'))
@@ -487,18 +478,7 @@ async function inspect(h,jump,evidenceID,target){
             else span.append(el('p','A linked cell has been revised. Review its history before relying on this table.','warning'))
           }
         }else if(!verified)span.append(table)
-        const page=field('Jump to physical page')
-        page.input.type='number';page.input.min=1;page.input.max=200;page.input.value=loc.page
-        const adjacent=el('div')
-        span.append(detail('Inspect another page',page.label,button('Open page',()=>{
-          const n=Number(page.value)
-          if(!Number.isInteger(n)||n<1||n>200)throw Error('Choose a physical page from 1 to 200.')
-          const image=el('img')
-          image.alt='Physical page '+n+'. Visual comparison only.'
-          image.onerror=()=>adjacent.replaceChildren(el('p','No page available. Check the number or permissions.'))
-          image.src='/v1/editions/'+m.id+'/page?number='+n
-          adjacent.replaceChildren(image)
-        }),adjacent))
+        compareOtherPage(span,m,loc)
       }
       if(!verified){
         const scope=field('Scope for a cited summary (optional)')
@@ -556,6 +536,7 @@ async function inspect(h,jump,evidenceID,target){
   }
   if(m.checked)out.append(el('p','Last status check · '+m.checked))
   out.append(detail('Status and rights',el('p','Edition ID · '+m.id),el('p','Current permission · '+m.rights.basis),el('p',m.rights.limits||''),
+    ...(pdfNote?[el('p','PDF extraction · '+m.tool),el('p','Import note · '+m.note)]:[]),
     row(button('Record notice',()=>notice(m)),button('Review withdrawal',()=>withdraw(m)))))
   out.append(rankExplanation(h,m))
   if(ticket===inspection&&jump&&innerWidth<760)out.focus()
@@ -1086,9 +1067,12 @@ if(accessUpdates)accessUpdates.onmessage=({data})=>{
     return
   }
   if(!csrf)return
+  hideInaccessibleResearch('Source rights changed in another tab.')
+}
+function hideInaccessibleResearch(reason){
   const id=run?.id||$('runs').value
   resetVisibleResearch()
-  const notice=el('p','Source rights changed in another tab. This view and its unsaved drafts were cleared.','warning')
+  const notice=el('p',reason+' This view and its unsaved drafts were cleared.','warning')
   $('message').replaceChildren(notice)
   if(id){
     const reopen=button('Reopen snapshot',()=>openRun(id))
