@@ -607,3 +607,16 @@ func TestFeedExtension(t *testing.T) {
 		t.Fatal(result.Coverage)
 	}
 }
+
+func TestProviderJSONGuard(t *testing.T) {
+	template := fixtureTemplate(t, "crossref", "search")
+	for _, payload := range []string{
+		`{"status":"ok","message":{"items":[{"DOI":"10.0000/field","title":["Sensor\ud800"]}]}}`,
+		`{"status":"ok","message":{"total-results":0,"items":[],"\u017fource":"old","source":"new"}}`,
+		`{"status":"ok","message":{"total-results":0,"items":[]},"extra":[` + strings.Repeat("0,", 2000000) + `0]}`,
+	} {
+		if _, e := parseJSON(template, []byte(payload)); e == nil {
+			t.Error("ambiguous provider record accepted")
+		}
+	}
+}

@@ -80,32 +80,8 @@ var key = regexp.MustCompile(`^[\pL\pN\pM:_./+-]{1,200}$`)
 
 func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// Bound object overhead in addition to the byte limit. Count separators
-// outside strings before building a potentially large tree.
-func structured(b []byte, limit int) bool {
-	quoted := false
-	for i := 0; i < len(b); i++ {
-		switch b[i] {
-		case '"':
-			quoted = !quoted
-		case '\\':
-			if quoted {
-				i++
-			}
-		case '[', '{', ',', ':':
-			if !quoted {
-				limit--
-				if limit < 0 {
-					return false
-				}
-			}
-		}
-	}
-	return !quoted
-}
-
 func csl(data []byte) ([]json.RawMessage, error) {
-	if !structured(data, 2_000_000) {
+	if !library.JSONWithin(data, 2_000_000) {
 		return nil, library.Invalid
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -157,7 +133,7 @@ func validDate(s string) bool {
 func citation(raw json.RawMessage) (Citation, error) {
 	var c Citation
 	var fields map[string]json.RawMessage
-	if len(raw) > maxField || !structured(raw, maxFields*16) || !library.ValidJSONEscapes(raw) || library.Decode(raw, &fields) != nil || fields == nil || len(fields) > maxFields {
+	if len(raw) > maxField || !library.JSONWithin(raw, maxFields*16) || !library.ValidJSONEscapes(raw) || library.Decode(raw, &fields) != nil || fields == nil || len(fields) > maxFields {
 		return c, library.Invalid
 	}
 	// Numeric citation keys and edition numbers use decimal strings in
@@ -315,7 +291,7 @@ func Decode(format string, data []byte, side *Sidecar) ([]json.RawMessage, error
 
 func ReadSidecar(data []byte, trusted string) (*Sidecar, error) {
 	var s Sidecar
-	if len(data) == 0 || len(data) > maxBytes || !structured(data, 3_000_000) || !library.ValidJSONEscapes(data) ||
+	if len(data) == 0 || len(data) > maxBytes || !library.JSONWithin(data, 3_000_000) || !library.ValidJSONEscapes(data) ||
 		library.Decode(data, &s) != nil || !bytes.Equal(library.Canonical(s), data) {
 		return nil, library.Invalid
 	}

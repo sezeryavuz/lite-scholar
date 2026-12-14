@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -86,10 +85,11 @@ func Decode(b []byte, v any) error {
 				if tok == json.Delim('{') {
 					k, e := dec.Token()
 					s, ok := k.(string)
-					if e != nil || !ok || keys[strings.ToLower(s)] {
+					name := jsonField(s)
+					if e != nil || !ok || keys[name] {
 						return Invalid
 					}
-					keys[strings.ToLower(s)] = true
+					keys[name] = true
 				}
 				if visit(depth+1) != nil {
 					return Invalid

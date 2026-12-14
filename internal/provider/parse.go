@@ -146,7 +146,7 @@ func Parse(t Template, b []byte) (Page, error) {
 func parseJSON(t Template, b []byte) (Page, error) {
 	q := t.Query
 	var raw any
-	if library.Decode(b, &raw) != nil {
+	if !library.ValidJSONEscapes(b) || !library.JSONWithin(b, 2_000_000) || library.Decode(b, &raw) != nil {
 		return Page{}, library.Invalid
 	}
 	m := dict(raw)

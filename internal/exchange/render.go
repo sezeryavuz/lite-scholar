@@ -242,7 +242,7 @@ func EncodeWithTrail(format string, rows []json.RawMessage, trail *Trail) ([]byt
 	side.Checksum = library.Digest(side)
 	b := library.Canonical(side)
 	// Never promise a sidecar that the reader cannot consume.
-	if len(b) > maxBytes || !structured(b, 3_000_000) || library.Decode(b, &Sidecar{}) != nil {
+	if len(b) > maxBytes || !library.JSONWithin(b, 3_000_000) || library.Decode(b, &Sidecar{}) != nil {
 		return nil, side, library.Invalid
 	}
 	return file, side, nil

@@ -134,7 +134,7 @@ func gitHubWindow(h http.Header, now time.Time, x *policy.Result) bool {
 // client when an authoritative reset time is unavailable.
 func stackWindow(data []byte, now time.Time, x *policy.Result) bool {
 	var body any
-	if library.Decode(data, &body) != nil || dict(body) == nil {
+	if !library.ValidJSONEscapes(data) || !library.JSONWithin(data, 2_000_000) || library.Decode(data, &body) != nil || dict(body) == nil {
 		return false
 	}
 	m := dict(body)

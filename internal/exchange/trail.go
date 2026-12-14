@@ -82,7 +82,7 @@ func (t *Trail) valid(rows []Citation) bool {
 }
 
 func Evidence(data []byte, trusted string) ([]json.RawMessage, *Trail, error) {
-	if !digest(trusted) || !structured(data, 3_000_000) {
+	if !digest(trusted) || !library.JSONWithin(data, 3_000_000) {
 		return nil, nil, library.Invalid
 	}
 	if _, e := library.VerifyBytes(data, trusted); e != nil {

@@ -418,6 +418,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(b) == 0 {
 		b = []byte("{}")
 	}
+	// For multipart input b contains only the metadata declaration.
+	if !library.ValidJSONEscapes(b) {
+		fail(w, 422, "invalid_json")
+		return
+	}
 	if strings.HasPrefix(path, "/v1/owner/") {
 		s.owner(w, r, p, key, b)
 		return

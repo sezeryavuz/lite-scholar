@@ -141,3 +141,26 @@ func TestMultipartFieldsAndKey(t *testing.T) {
 		t.Fatal("changed under same key")
 	}
 }
+
+func TestInputEscapeChecks(t *testing.T) {
+	s := setup(t).app
+	owner := manage(t, s)
+	for _, text := range []string{
+		`{"original":"Study\ud800"}`, `{"original":"Study\udc00"}`,
+		`{"original":"Study\u0000"}`,
+		`{"original":"Study","sources":[],"\u017fources":["crossref"]}`,
+	} {
+		w := owner.request("POST", "searches", "input-checks", strings.NewReader(text))
+		if w.Code != 422 {
+			t.Fatal("ambiguous question", w.Code)
+		}
+	}
+	valid := `{"original":"İzmir \ud834\udd1e","query":"İzmir","language":"tr"}`
+	if got := owner.request("POST", "searches", "input-checks", strings.NewReader(valid)); got.Code != 201 {
+		t.Fatal("failed question after rejection", got.Code)
+	}
+	rows, err := s.Store.Questions()
+	if err != nil || len(rows) == 0 || rows[0].Original != "İzmir 𝄞" || rows[0].Query != "İzmir" {
+		t.Fatal("question changed", err)
+	}
+}
