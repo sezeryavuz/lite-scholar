@@ -15,7 +15,7 @@ import (
 )
 
 type Grant struct {
-	expectedHash                                   string
+	expectedHash, approvedObject                   string
 	feed                                           library.FeedStamp
 	releaseModified                                time.Time
 	Rights, Freshness                              string
@@ -25,6 +25,7 @@ type Grant struct {
 	Manual, Probe, File, ReviewedContact           bool
 }
 type Response struct {
+	HasBalance bool
 	// A local hit carries the original capture time and cannot attest to a new status check.
 	CacheCapture string
 	Original     []byte
@@ -130,7 +131,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 	c.Status = "unavailable"
 	c.Checkpoint = "unchanged"
 	tries := 3
-	if g.File || g.Probe || t.Query.Op == "feed" {
+	if _, connected := b.Transport.(dispatch); connected || g.File || g.Probe || t.Query.Op == "feed" {
 		tries = 1
 	}
 	pause := b.Wait
@@ -248,6 +249,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			if t.Query.Provider == "openalex" {
 				policyMismatch = !openAlexUnits(res.Header, v.Credits, &x, now)
 				c.Credits += x.ExtraCredits
+				out.HasBalance = !policyMismatch && x.Remaining != nil && *x.Remaining > 0
 			}
 			if t.Query.Provider == "github" {
 				policyMismatch = !gitHubWindow(res.Header, now, &x)
@@ -340,6 +342,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				c.Reason = "decoded or wire limit"
 			default:
 				p, err := g.parseVerified(t, data)
+				if wire, ok := b.Transport.(dispatch); ok && wire.reflects(data, p) {
+					err = library.Denied
+				}
 				if err != nil {
 					x.Status = "invalid"
 					c.Reason = "schema or rights"

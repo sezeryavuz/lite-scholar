@@ -1,4 +1,4 @@
-// Package provider contains closed, static request templates. No adapter dials a host.
+// Package provider contains closed, static request templates. Only an explicitly enabled, admitted connection can dial.
 package provider
 
 import (
@@ -273,6 +273,11 @@ func Translate(q Query) (Template, error) {
 		dir := "references"
 		if q.Op == "incoming" {
 			dir = "citations"
+		}
+		if q.Tag == "count" {
+			dir = strings.TrimSuffix(dir, "s") + "-count"
+		} else if q.Tag != "" {
+			return t, library.Invalid
 		}
 		t.Path += dir + "/doi:" + library.DOI(id)
 	case "github":

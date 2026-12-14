@@ -69,6 +69,9 @@ func limitsFor(p Profile, op string) OperationLimits {
 // broker can provide the caller, operation and transport checks at dispatch.
 func (t Template) Admission(g Grant) policy.Request {
 	a := policy.Request{Run: g.Run, Host: t.Host, Route: t.Query.Provider, Start: g.Start, Max: g.Limits, RouteCap: t.Cap, Bytes: t.MaxBytes, Credits: t.Credits, Interval: t.Cadence, Manual: g.Manual, Feed: t.Query.Op == "feed", File: g.File, Confirmed: g.File, Probe: g.Probe, Free: true, ReviewedContact: g.ReviewedContact}
+	if g.approvedObject != "" && g.File && t.Query.Provider == "pmc_cloud" {
+		a.RouteCap = 2
+	}
 	if g.Probe {
 		a.Bytes = min(a.Bytes, 64<<10)
 		a.RouteCap = 1

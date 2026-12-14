@@ -193,7 +193,7 @@ func (p cachePlan) age(now time.Time) string {
 	return " · age " + strconv.FormatInt(max(0, int64(now.Sub(p.stored)/time.Second)), 10) + "s"
 }
 
-var fixtureValidator = regexp.MustCompile(`^"ls-[0-9a-f]{64}"$`)
+var fixtureValidator = regexp.MustCompile(`^"(ls-[0-9a-f]{64}|[0-9a-f]{32}|[0-9a-f]{64})"$`)
 
 // The only admitted HTTP cache dialect is the authored fixture dialect.
 // Unsupported directives and ambiguous freshness metadata prohibit reuse.

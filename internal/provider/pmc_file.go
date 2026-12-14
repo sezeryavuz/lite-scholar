@@ -28,6 +28,9 @@ func (g Grant) allowsFile(t Template) bool {
 	if !t.File {
 		return g.expectedHash == ""
 	}
+	if g.approvedObject != "" {
+		return g.Manual && !g.Probe && g.approvedObject == t.Query.ID && pmcID.MatchString(t.Query.ID) && shaPattern.MatchString(g.expectedHash) && (t.Query.Op == "pdf" || t.Query.Op == "jats")
+	}
 	return g.expectedHash != "" && (g.expectedHash == pmcFileApproval(t, false) || g.expectedHash == pmcFileApproval(t, true))
 }
 func (g Grant) parseVerified(t Template, b []byte) (Page, error) {

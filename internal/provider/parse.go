@@ -67,6 +67,17 @@ func Parse(t Template, b []byte) (Page, error) {
 	if len(b) == 0 || len(b) > t.MaxBytes {
 		return Page{}, library.Invalid
 	}
+	if t.Query.Provider == "opencitations" && t.Query.Tag == "count" {
+		var data []struct{ Count any }
+		if library.Decode(b, &data) != nil || len(data) != 1 {
+			return Page{}, library.Invalid
+		}
+		n, ok := countValue(str(data[0].Count))
+		if !ok {
+			return Page{}, library.Invalid
+		}
+		return Page{Status: "ok", Total: &n}, nil
+	}
 	if t.Query.Op == "pdf" {
 		if !bytes.HasPrefix(b, []byte("%PDF-")) {
 			return Page{}, library.Invalid
@@ -308,8 +319,8 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		case "opencitations":
 			r.ID = str(a["oci"])
 			r.Type = "citation"
-			r.Parent = str(a["citing"])
-			r.Related = []string{str(a["cited"])}
+			r.Parent = edgeDOI(str(a["citing"]))
+			r.Related = []string{edgeDOI(str(a["cited"]))}
 			r.Date = str(a["creation"])
 		case "github":
 			if q.Op == "since" {

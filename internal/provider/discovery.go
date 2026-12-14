@@ -824,6 +824,9 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 		return x.run, err
 	}
 	x.reconcileHN()
+	return x.rank(q, "simulated ")
+}
+func (x *simulationState) rank(q library.Question, label string) (library.Run, error) {
 	ids := []string{}
 	omitted := false
 	candidates := map[string]library.Hit{}
@@ -849,7 +852,7 @@ func (x *simulationState) finish(q library.Question) (library.Run, error) {
 				return x.run, err
 			}
 			ids = append(ids, h.Edition)
-			current := library.HitFor(m, "simulated "+h.Source, "", x.now())
+			current := library.HitFor(m, label+h.Source, "", x.now())
 			if family := x.hnFamilies[h.Edition]; family != "" {
 				current.Family = family
 			}

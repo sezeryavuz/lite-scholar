@@ -12,7 +12,8 @@ func validEditionLink(m Edition) bool {
 	if m.Link == "" || SafeLink(m.Link) {
 		return true
 	}
-	if m.Source != "fixture" || m.Kind != "comment" && m.Kind != "story" || len(m.Native) == 0 || len(m.Native) > 16 || m.Native[0] == '0' || m.Link != "https://example.org/hn/item?id="+m.Native {
+	permalink := m.Source == "fixture" && m.Link == "https://example.org/hn/item?id="+m.Native || (m.Source == "hn_search" || m.Source == "hn_official") && m.Link == "https://news.ycombinator.com/item?id="+m.Native
+	if !permalink || m.Kind != "comment" && m.Kind != "story" || len(m.Native) == 0 || len(m.Native) > 16 || m.Native[0] == '0' {
 		return false
 	}
 	for _, n := range m.Native {
