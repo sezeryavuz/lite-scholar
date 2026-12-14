@@ -526,9 +526,12 @@ async function inspect(h,jump,evidenceID,target){
     }
   } else if(!m.abstract)out.append(el('p','Metadata only · no permitted text attached.'))
   if(ticket!==inspection)return
-  out.append(el('hr'),row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>editFinding(h,m))))
-  if(hits.length>1)out.append(button('Review links',()=>recordLink(h)))
-  attachmentDetails(out,m)
+  const actions=row(button('Record decision',()=>decision(h),true),button('Add interpretation',()=>editFinding(h,m)))
+  actions.setAttribute('role','group')
+  actions.setAttribute('aria-label','Edition actions')
+  if(hits.length>1)actions.append(button('Review links',()=>recordLink(h)))
+  attachmentDetails(actions,m)
+  out.append(el('hr'),actions)
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
   for(const v of related.filter(v=>v.kind==='notice')){
     out.append(el('p',[v.action,v.reporter,v.occurred||v.at].filter(Boolean).join(' · '),'warning'))

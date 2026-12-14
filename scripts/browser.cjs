@@ -300,6 +300,13 @@ async function main(){
     await page.locator('#reader mark').filter({hasText:'3 C in plot A'}).waitFor()
     await page.locator('#reader').getByText(/Current · superseded/).waitFor()
     assert.equal(await page.locator('#reader').getByText(/Verified quotation/).count(),0)
+    const alternate=page.locator('#list button[aria-pressed=false]').first()
+    await alternate.hover()
+    const selected=page.locator('#list button[aria-pressed=true]')
+    assert.equal(await selected.count(),1)
+    const selectionStyle=button=>getComputedStyle(button).boxShadow
+    assert.notEqual(await selected.evaluate(selectionStyle),await alternate.evaluate(selectionStyle))
+    await page.mouse.move(0,0)
     await page.focus('#runs')
     await page.evaluate(()=>scrollTo(0,0))
     await shot('superseded')
@@ -405,6 +412,12 @@ async function main(){
     }
     await page.setViewportSize({width:320,height:760})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=320),'narrow overflow')
+    const actions=page.getByRole('group',{name:'Edition actions'})
+    await actions.getByRole('button',{name:'Record decision'}).waitFor()
+    assert.ok(await actions.evaluate(node=>{
+      const rects=Array.from(node.children,b=>b.getBoundingClientRect())
+      return rects.every((a,i)=>rects.slice(i+1).every(b=>b.left>=a.right+4||b.top>=a.bottom+4))
+    }),'Keep gaps between edition actions')
     await page.emulateMedia({colorScheme:'dark'})
     const contrast=await page.locator('#list button[aria-pressed=true]').evaluate(button=>{
       const luminance=rgb=>rgb.match(/[0-9]+/g).slice(0,3).map(x=>Number(x)/255)
