@@ -300,6 +300,40 @@ cannot regenerate it. Recheck current rights and create a new preview.
 | 503 | Check readiness and saved coverage. A failed hits page can carry a diagnostic snapshot. |
 | 507 | Review the projected space. Preserve research and current recovery copies. |
 
+### Include a bibliography
+
+Leave `format` out for canonical evidence JSON. For a [study ZIP](interchange.md),
+add one of `bibtex`, `ris` or `csl` to the request. For example, after
+loading the untouched synthetic study send the following to `POST /v1/exports`.
+
+```json
+{"run":"s1","revision":15,"audience":"local","format":"bibtex"}
+```
+
+Inspect `bibliography.losses`, the record count, coverage, evidence digest,
+file and sidecar digests, omissions and archive size. Preserve the **top-level**
+`digest` separately. It covers the exact ZIP. The evidence digest is the
+same as for a separate export at that audience and revision. Use a new
+idempotency key for each operation. A creation retry returns its preview
+even after confirmation. Changing formats under that key returns 409.
+
+Post the top-level digest as the only field of a JSON object to
+`/v1/exports/{id}/confirm`. A successful archive confirmation returns the
+preview with `confirmed` set to true. A confirmed `GET /v1/exports/{id}`
+returns `application/zip`. Before confirmation it returns only the JSON
+preview. Check the downloaded bytes against the approved digest before
+opening anything. A withdrawal, changed permissions, mismatched selection
+or expired receipt blocks access. Default JSON confirmation still returns
+the approved evidence directly. The read-only stream remains JSON only.
+
+New imports distinguish RIS, BibTeX and CSL even when they normalize to
+the same fields. A persistent citation key may differ from the record ID.
+In the browser, choose the explicit format under **Import**. Supply local
+permission for that bibliography independently. This imports metadata,
+without restoring study decisions from a companion file. To restore exact
+citation fields first [compare the file pair](interchange.md#try-the-converter-offline).
+Keep the original study for replay.
+
 ## Compare, acknowledge and reopen
 
 `GET /v1/runs/s1/diff?base=s0` compares the two saved snapshots. For an

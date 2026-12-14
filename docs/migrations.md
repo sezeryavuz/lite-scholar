@@ -136,3 +136,31 @@ claim has no verified passage links on its card. Check the original snapshot
 and revise the finding under its own reviewer. If no run was recorded, enter
 a new, independent finding in the intended snapshot. A missing run cannot be
 reconstructed from matching words alone. No upgrade rewrites these events.
+
+## Bibliography files
+
+Earlier imports normalized RIS and BibTeX under the CSL source label.
+Versions through `aa4d6ac` could round long numeric IDs during local
+export or include differently cased duplicates of DOI and URL keys.
+Check the original bibliography, source and exact citation identifiers
+before using such a file. Re-export from the verified library. If the
+original format is material, import the authorized source separately
+and compare both editions. Preserve the earlier record and its history.
+A new import under its own format may have a different edition ID.
+Never move a citation automatically.
+
+Older `bibliography/1` companions could carry an altered alias or edition
+without changing the text bibliography. A failed write could also leave an
+unrelated companion. Preserve both files. Require the **old preview digest**
+retained separately, or another independent SHA-256 of the complete old
+companion. Use it with `--sidecar-sha256` and the old companion with
+`--sidecar`. The new reader checks the earlier serialization before
+proposing a new pairing. If the hash is unavailable or the safe reader
+rejects the data, return to the original authorized metadata. Never
+substitute a newly computed value from the suspect file.
+
+The current [format and verification procedure](interchange.md) includes
+new field comparisons and bindings. It cannot reconstruct omitted
+information from a text bibliography alone. Keep the reviewed binary for
+exact replay of a study ZIP. A changed serializer may produce different
+bytes from the same evidence. Never overwrite an earlier copy.

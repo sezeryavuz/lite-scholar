@@ -72,6 +72,11 @@ In **Findings**, follow the plot A quotation back to the highlighted bytes. Chec
 
 For an optional local reading aid, start a fresh example with `serve --example --briefs --data "$(mktemp -d)"`. Open **Findings → Review cited summary**. Inspect the passage behind `ev1` and review the contrary abstract separately. [Check the scope and current rights](docs/science.md#review-a-cited-summary) before using a claim.
 
+For a citation manager, choose **Export → Include a bibliography**.
+[Review the BibTeX, RIS or CSL-JSON fields](docs/interchange.md) and keep
+the JSON sidecar with the exact evidence file. The browser verifies the ZIP
+before saving. You can check it again offline with `bin/lite-scholar verify`.
+
 ## Screen the opposite result
 
 ![The screening queue places the contrary abstract beside the highlighted minus two cell on physical page four of the fictional PDF.](docs/assets/table.png)

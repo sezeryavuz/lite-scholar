@@ -10,6 +10,9 @@
   manual calendar simulations and a separate citation suggestion pool.
 - Added the scoped v1 interface, disposable client, optional blinded screening,
   contained PDF inspection, optional local transcription and bibliography sidecars.
+- Added field-level conversion previews and deterministic study ZIPs with
+  citation keys, evidence links, and offline archive verification. Preserved
+  numeric IDs on export. See the [compatibility notes](docs/migrations.md#bibliography-files).
 - Added separate local file comparisons with permission review, digest
   checks, unranked selection history and a return to the earlier snapshot.
 - Added private announcement pointers with a distinct clock for the event.
