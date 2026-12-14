@@ -342,7 +342,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				x.Status = "invalid"
 				c.Reason = "decoded or wire limit"
 			default:
-				p, err := g.parseVerified(t, data)
+				parseTemplate := t
+				_, parseTemplate.connected = b.Transport.(dispatch)
+				p, err := g.parseVerified(parseTemplate, data)
 				if wire, ok := b.Transport.(dispatch); ok && wire.reflects(data, p) {
 					err = library.Denied
 				}
@@ -360,7 +362,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 						instituteReceipt(t, c, p.Items)
 					}
 					if t.Query.Op == "feed" {
-						feedReceipt(c, t, p.Items)
+						feedReceipt(c, parseTemplate, p.Items)
 					}
 					if t.Query.Provider == "pubmed" && t.Query.Op == "search" {
 						c.Translated = p.Translation

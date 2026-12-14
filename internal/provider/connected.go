@@ -154,7 +154,12 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 			}
 			if p.Resume {
 				for _, a := range old.Sources {
-					if a.Status == "ok" || a.Status == "empty" {
+					if a.Status == "ok" || a.Status == "empty" || a.Checkpoint == "next_page" && a.Next != "" {
+						if a.Checkpoint == "next_page" {
+							a.Status = "ok"
+							a.Reason = ""
+						}
+						a.Attempts, a.Bytes, a.Credits, a.Receipts = 0, 0, 0, nil
 						if a.Next != "" {
 							until, err := time.Parse(time.RFC3339, a.NextExpiry)
 							if err != nil || !now().Before(until) {
@@ -186,7 +191,7 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 	var location Record
 	balance := false
 	seen := map[string]bool{}
-
+	pages := map[Query]int{}
 	for len(routes) > 0 {
 		t := routes[0]
 		routes = routes[1:]
@@ -243,6 +248,8 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 			continue
 		}
 		var resp Response
+		initial := a
+		initial.Page, initial.Cursor = 0, ""
 		old, keep := prior[key]
 		// An earlier balance, count or file check never grants new authority.
 		if keep && (a.Provider == "opencitations" && a.Tag == "count" || a.Provider == "openalex" && t.Credits == 0) {
@@ -252,6 +259,7 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 			resp.Coverage = old
 			resp.Page.Next = old.Next
 		} else {
+			pages[initial]++
 			resp = b.Call(ctx, g, t)
 			if e.Progress != nil {
 				e.Progress()
@@ -320,9 +328,15 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 		}
 		if resp.Page.Next != "" {
 			follow, err := Follow(t, resp.Page.Next)
-			if err != nil || a.Page+1 >= p.Pages || seen[follow.URL()] {
+			if err != nil || seen[follow.URL()] {
 				cov.Status = "partial"
-				cov.Reason = "page cap or invalid continuation"
+				cov.Reason = "absolute page cap or invalid continuation"
+			} else if pages[initial] >= p.Pages {
+				if cov.Status == "ok" {
+					cov.Status = "partial"
+					cov.Checkpoint = "next_page"
+					cov.Reason = "page allowance reached · preview continuation"
+				}
 			} else {
 				next = append(next, follow)
 			}

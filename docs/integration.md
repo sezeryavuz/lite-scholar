@@ -117,7 +117,7 @@ Do not automatically repeat a dispatch after an ambiguous failure.
    `/runs/{id}` and `/runs/{id}/coverage` before interpreting results. A failed
    hits request can return HTTP 503. Never convert this to a negative finding.
 4. Use `/runs/{id}/hits?limit=25` and return the opaque `next_cursor` as
-   URL-encoded `cursor` with the same filters. Inspect `/editions/{id}`,
+   URL-encoded `cursor` with the same filters, such as `lane=discussion`. Inspect `/editions/{id}`,
    `/editions/{id}/passages?section=Results` and `/runs/{id}/review-state`
    as authorized. Citation pointers in observations, DOI notices and human
    judgments have different meanings. An edge does not establish agreement.

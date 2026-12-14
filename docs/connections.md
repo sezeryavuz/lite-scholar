@@ -68,7 +68,9 @@ requires its own authorization. Nothing silently changes provider.
   144 and 36 MiB per UTC day. Automatic work and tests share 96 and 24 MiB
   within that total. Two confirmed files per day, 25 MiB each. At most two
   active hosts and one outstanding request per host. Use up to 12 explicit
-  routes and one to four pages each, subject to smaller per-route caps.
+  routes and one to four new pages each per confirmation. A saved page
+  boundary can be continued under a fresh approval within the cursor
+  lifetime, up to four pages in total or a smaller source cap.
   Metadata is limited to 1 MiB wire and decoded per response, tests to
   64 KiB. A 60 s discovery window reserves the final response interval.
   Actual starts and remaining allowance are recalculated on dispatch.

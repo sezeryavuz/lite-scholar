@@ -92,6 +92,7 @@ type Query struct {
 	Language       string `json:"language,omitempty"`
 }
 type Template struct {
+	connected  bool          // only set on the parser copy after network admission
 	Mapper     string        `json:"mapper,omitempty"`
 	Query      Query         `json:"query,omitempty"`
 	Host       string        `json:"host,omitempty"`

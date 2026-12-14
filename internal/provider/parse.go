@@ -324,7 +324,7 @@ func parseJSON(t Template, b []byte) (Page, error) {
 			r.Date = str(a["creation"])
 		case "github":
 			if q.Op == "since" {
-				keep, e := projectDateFilter(q, a)
+				keep, e := projectDateFilter(q, a, t.connected)
 				if e != nil {
 					return Page{}, e
 				}

@@ -2,6 +2,7 @@
 package provider
 
 import (
+	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"io"
 	"net/http"
 	"strings"
@@ -27,6 +28,13 @@ func TestConnectedOperations(t *testing.T) {
 					names += ",pmc_cloud"
 				}
 				e, q, _ := connectedFixture(t, names)
+				if src.ID == "trt" {
+					var err error
+					q, err = e.Store.Save(library.Question{Original: "Temperature in cities", Query: "shade", Turkish: "gölge"})
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
 				if NeedsInput(src.ID) {
 					e.Inputs[src.ID] = []byte("public@example.org")
 				}
@@ -78,12 +86,18 @@ func TestConnectedOperations(t *testing.T) {
 				attempts := 0
 				for _, c := range run.Sources {
 					attempts += c.Attempts
+					if op == "feed" && c.Skipped+len(run.Observations) != c.Observed {
+						t.Error("feed selection counted twice", c.Skipped, c.Observed, len(run.Observations))
+					}
 					if c.Status != "ok" && c.Status != "empty" && c.Status != "partial" && !(op == "pdf" && c.Status == "denied" && strings.Contains(c.Reason, "contained reader")) {
 						t.Errorf("%s %s %s %d", c.Operation, c.Status, c.Reason, c.HTTP)
 					}
 				}
 				if src.ID == "opencitations" && (count != 2 || len(run.Observations) != 1) {
 					t.Fatal("missing edge")
+				}
+				if len(run.Observations) == 0 && op != "recent" {
+					t.Errorf("no permitted metadata for %s/%s", src.ID, op)
 				}
 				if attempts != count {
 					t.Fatalf("receipts %d, requests %d", attempts, count)

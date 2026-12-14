@@ -16,7 +16,8 @@ func feedKey(t Template, id string) string {
 func feedReceipt(c *library.Coverage, t Template, items []Record) {
 	for _, r := range items {
 		c.FeedKeys = append(c.FeedKeys, feedKey(t, r.ID))
-		if r.Feed == nil || r.Feed.Match == "" {
+		// A connected run applies its own private question once, after parsing.
+		if !t.connected && (r.Feed == nil || r.Feed.Match == "") {
 			c.Skipped++
 		}
 	}

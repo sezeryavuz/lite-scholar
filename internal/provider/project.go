@@ -256,7 +256,7 @@ func projectRecord(q Query, a obj) (Record, error) {
 	return r, nil
 }
 
-func projectDateFilter(q Query, row obj) (bool, error) {
+func projectDateFilter(q Query, row obj, connected bool) (bool, error) {
 	if row == nil || row["repository_url"] != "https://api.github.com/repos/"+q.ID || row["private"] != nil && row["private"] != false || row["visibility"] != nil && row["visibility"] != "public" {
 		return false, library.Denied
 	}
@@ -274,7 +274,7 @@ func projectDateFilter(q Query, row obj) (bool, error) {
 	if !ok || !factText(title, 512) {
 		return false, library.Invalid
 	}
-	return changed[:10] <= q.To && (q.ID != demoProject || strings.Contains(strings.ToLower(title), "sensor")), nil
+	return changed[:10] <= q.To && (connected || strings.Contains(strings.ToLower(title), "sensor")), nil
 }
 
 func keepProject(m *library.Edition, r Record) {

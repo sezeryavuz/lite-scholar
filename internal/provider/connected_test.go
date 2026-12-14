@@ -200,3 +200,26 @@ func TestConnectedCopiesAndRevocation(t *testing.T) {
 		t.Fatal("revoked")
 	}
 }
+
+func TestConnectedResumePageAllowance(t *testing.T) {
+	e, q, _ := connectedFixture(t, "crossref")
+	first, second := 0, 0
+	e.Connections.wire = round(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Query().Get("cursor") == "*" {
+			first++
+		} else {
+			second++
+		}
+		return Fixture{TwoPages: true}.RoundTrip(r)
+	})
+	p := Plan{Question: q.ID, Mode: "connected", Pages: 1, Routes: []Query{{Provider: "crossref", Op: "search", Terms: "shade"}}}
+	r, err := e.Discover(t.Context(), p, q)
+	if err != nil || r.Complete || first != 1 || second != 0 || len(r.Hits) != 50 || r.Sources[0].Checkpoint != "next_page" {
+		t.Fatal(err, len(r.Hits), r.Sources)
+	}
+	p.Resume, p.Base = true, r.ID
+	r, err = e.Discover(t.Context(), p, q)
+	if err != nil || !r.Complete || first != 1 || second != 1 || len(r.Hits) != 51 || !r.Sources[0].Preserved || r.Sources[0].Attempts != 0 || r.Sources[1].Attempts != 1 {
+		t.Fatal(err, first, second, len(r.Hits), r.Sources)
+	}
+}
