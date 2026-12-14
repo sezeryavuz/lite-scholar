@@ -1,0 +1,42 @@
+name: Incorrect evidence link
+description: Reproduce an edition, passage or warning mismatch safely.
+title: "[Evidence] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use the authored example or synthetic input only.
+        Do not attach a PDF, actual quotation, manuscript, private question, key,
+        raw metadata or log. For a security issue read SECURITY.md first.
+  - type: input
+    id: revision
+    attributes:
+      label: LiteScholar commit and platform
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What went wrong?
+      options:
+        - Wrong edition or superseded version
+        - Wrong byte range, physical page or table cell
+        - Missing correction or retraction warning
+        - Replay or export differs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Synthetic steps, expected locator and observed result
+      description: Use a bundled ID such as e2. Supply only fictional offsets, hashes and labels.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Public input check
+      options:
+        - label: This report is reproducible without real research material or personal data.
+          required: true

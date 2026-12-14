@@ -1,0 +1,88 @@
+name: Candidate rehearsal
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+env:
+  GOTELEMETRY: 'off'
+  GOTOOLCHAIN: local
+jobs:
+  gate:
+    if: github.repository == 'sezeryavuz/lite-scholar' && github.ref_protected && !github.event.deleted
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require the protected tag to match a verified main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_TYPE" == tag ]] || exit 1
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          repository=repos/sezeryavuz/lite-scholar
+          test "$(gh api "$repository/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          result=$(gh api -X GET "$repository/actions/workflows/verify.yml/runs" -f head_sha="$GITHUB_SHA" -f event=push -f branch=main -f per_page=1 --jq '.workflow_runs[0].conclusion')
+          test "$result" = success
+  native:
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - run: python3 -B scripts/audit.py --history --require-clean
+      - run: go mod download && go -C tools/checks mod download
+      - run: helpers/pdf/build.sh
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 -B scripts/tool_inventory.py
+      - run: scripts/scan.sh
+      - run: make check race
+        env:
+          GOPROXY: 'off'
+          REQUIRE_PDF: '1'
+      - run: scripts/cells.sh && python3 scripts/client.py && npm test
+      - run: python3 -B scripts/private_values.py
+      - run: python3 -B scripts/study.py
+      - run: python3 -B scripts/interchange.py
+      - run: python3 -B scripts/intake.py
+      - run: scripts/smoke.sh
+      - run: node scripts/workflow_test.cjs
+      - run: python3 -B scripts/recovery.py
+      - run: python3 -B scripts/cost.py
+      - run: python3 -B scripts/review.py --self-test
+      - run: python3 -B scripts/ranking.py --self-test
+      - run: node scripts/page_review.cjs
+      - run: python3 -B scripts/docs.py
+      - run: node scripts/readme.cjs
+      - run: python3 -B scripts/candidate.py --observe
+  container:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go mod download
+      - run: scripts/container.sh

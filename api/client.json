@@ -1,0 +1,52 @@
+{
+  "service": "LiteScholar",
+  "api_major": 1,
+  "assistant": {"transport": "stdio", "versions": ["2025-11-25", "2025-06-18"], "profiles": ["read","research","discovery"], "result_bytes": 49152, "remote_mcp": false},
+  "minimum_version": "1.1.0",
+  "discover": "/v1/info",
+  "contract": "/v1/openapi.json",
+  "liveness": "/healthz",
+  "readiness": "/readyz",
+  "scope_field": "x-permission",
+  "authorization": "Bearer",
+  "modes": {
+    "snapshot": {"pin": ["library", "run"], "can_execute": false},
+    "operational": {
+      "pin": ["library"],
+      "required": ["records:read", "search:local"],
+      "max_minutes": 60,
+      "dependencies": {
+        "export:create": ["review:read", "passages:read"],
+        "search:public": ["discovery:run"],
+        "monitor:run": ["monitor:read","discovery:run"]
+      }
+    }
+  },
+  "operations": {
+    "inventory": ["identity", "contract", "session", "capabilities", "catalog", "usage", "capacity"],
+    "local": ["saveQuestion", "localPreview", "run", "job"],
+    "external": ["discover", "job", "cancelJob"],
+    "inspect": ["snapshot", "hits", "coverage", "compare", "edition", "passage", "reviewState", "subscriptions"],
+    "export": ["streamPreview", "streamBundle"],
+    "revoke": ["logout"]
+  },
+  "connected": {
+    "default": false,
+    "requires": ["owner_review", "exact_plan", "client_preview", "explicit_confirmation"],
+    "confirm_field": "confirm",
+    "preview_field": "digest",
+    "preview_seconds": 300,
+    "max_jobs_per_grant": 1,
+    "max_seconds": 60,
+    "forward_question": false,
+    "follow_outbound_links": false,
+    "automatic_retry": false,
+    "automatic_fallback": false
+  },
+  "retry": {"header": "Idempotency-Key", "same_operation_same_payload_only": true, "conflict": 409},
+  "statuses": {"preview": 200, "accepted": 202, "unauthenticated": 401, "denied": 403},
+  "paging": {"next": "next_cursor", "parameter": "cursor"},
+  "partial": {"field": "coverage_complete", "value": false, "infer_absence": false},
+  "errors": "application/problem+json",
+  "offline_example": "examples/research.py"
+}

@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Cite LiteScholar with the exact Git commit used. Cite original sources and editions separately."
+title: "LiteScholar"
+type: software
+authors:
+  - name: "LiteScholar contributors"
+repository-code: "https://github.com/sezeryavuz/lite-scholar"
+license: Apache-2.0
+keywords:
+  - scholarly search
+  - reproducible research
+  - evidence review

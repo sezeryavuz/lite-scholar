@@ -1,0 +1,19 @@
+version = 1
+
+[[annotations]]
+path = ["cmd/**", "helpers/**", "internal/**", "scripts/**", "examples/**", "tools/**", "api/**", ".github/workflows/**", "go.*", "package*.json", "Makefile", "Dockerfile", ".dockerignore", ".gitignore"]
+precedence = "closest"
+SPDX-FileCopyrightText = "LiteScholar contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["*.md", "docs/**", "CITATION.cff", "testdata/bench/README.md", "testdata/document/README.md", ".github/ISSUE_TEMPLATE/**", ".github/pull_request_template.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = "LiteScholar contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["testdata/document/layout-labels.json", "testdata/document/SHA256SUMS", "testdata/bench/*.json", "testdata/bench/SHA256SUMS", "internal/library/example.go", "internal/provider/fixture.go", "internal/provider/pubmed_fixture.go", "internal/provider/deposit_fixture.go", "internal/provider/paper.go"]
+precedence = "override"
+SPDX-FileCopyrightText = "LiteScholar contributors"
+SPDX-License-Identifier = "CC0-1.0"

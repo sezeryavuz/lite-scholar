@@ -1,0 +1,86 @@
+name: Verify
+on:
+  pull_request:
+  push:
+    branches: [main, 'codex/**']
+permissions:
+  contents: read
+env:
+  GOTELEMETRY: 'off'
+  GOTOOLCHAIN: local
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: python3 -B scripts/audit.py --require-clean
+      - run: node scripts/workflow_test.cjs
+      - run: go mod download && go -C tools/checks mod download
+      - if: runner.os == 'Linux'
+        run: scripts/scan.sh
+      - run: helpers/pdf/build.sh
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 -B scripts/tool_inventory.py
+      - run: make check race
+        env:
+          GOPROXY: 'off'
+          REQUIRE_PDF: '1'
+      - if: runner.os == 'macOS'
+        run: sh scripts/provider_offline.sh
+      - run: scripts/cells.sh
+        env:
+          GOPROXY: 'off'
+      - run: python3 -B scripts/client.py
+      - run: python3 -B examples/research.py
+      - run: python3 -B scripts/bridge.py
+      - run: python3 -B scripts/private_values.py
+      - run: python3 -B scripts/study.py
+      - run: python3 -B scripts/interchange.py
+      - run: python3 -B scripts/intake.py
+      - run: scripts/smoke.sh
+      - run: node scripts/browser.cjs --consumer
+      - run: npm test
+      - run: python3 -B scripts/recovery.py
+      - run: python3 -B scripts/cost.py
+      - run: python3 -B scripts/review.py --self-test
+      - run: python3 -B scripts/ranking.py --self-test
+      - run: node scripts/page_review.cjs
+      - run: python3 -B scripts/docs.py
+      - run: node scripts/readme.cjs
+      - run: python3 -B scripts/candidate.py --observe
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go mod download
+      - run: scripts/container.sh
+      - run: GOPROXY=off make build && python3 -B scripts/private_smoke.py
+  required:
+    if: always()
+    needs: [native, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: All mandatory jobs completed
+        env:
+          NATIVE: ${{ needs.native.result }}
+          PACKAGE: ${{ needs.package.result }}
+        run: test "$NATIVE" = success && test "$PACKAGE" = success

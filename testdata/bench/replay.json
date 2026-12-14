@@ -1,0 +1,1796 @@
+[
+ {
+  "graph": {
+   "T1-00": {
+    "incoming": [
+     "T1-10",
+     "T1-02"
+    ],
+    "outgoing": [
+     "T1-09",
+     "T1-01",
+     "T1-08"
+    ],
+    "related": [
+     "T1-03",
+     "T1-06"
+    ]
+   },
+   "T1-01": {
+    "incoming": [
+     "T1-03",
+     "T1-04"
+    ],
+    "outgoing": [
+     "T1-00",
+     "T1-09",
+     "T1-07"
+    ],
+    "related": [
+     "T1-08",
+     "T1-16"
+    ]
+   },
+   "T1-04": {
+    "incoming": [
+     "T1-09",
+     "T1-11"
+    ],
+    "outgoing": [
+     "T1-00",
+     "T1-06",
+     "T1-08"
+    ],
+    "related": [
+     "T1-01",
+     "T1-12"
+    ]
+   }
+  },
+  "id": "1",
+  "page_size": 6,
+  "providers": [
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T1-04",
+      "T1-00",
+      "T1-01",
+      "T1-10",
+      "T1-07",
+      "T1-03"
+     ],
+     [
+      "T1-05",
+      "T1-02",
+      "T1-06",
+      "T1-15",
+      "T1-20",
+      "T1-19"
+     ]
+    ],
+    "source": "broad"
+   },
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T1-04",
+      "T1-00",
+      "T1-01",
+      "T1-10",
+      "T1-07",
+      "T1-03"
+     ],
+     [
+      "T1-05",
+      "T1-02",
+      "T1-06",
+      "T1-15",
+      "T1-20",
+      "T1-19"
+     ]
+    ],
+    "source": "mirror"
+   },
+   {
+    "host": "regional.example.org",
+    "origin": "regional",
+    "pages": [
+     [
+      "T1-08",
+      "T1-06",
+      "T1-16",
+      "T1-00",
+      "T1-04",
+      "T1-02"
+     ],
+     [
+      "T1-24",
+      "T1-18"
+     ]
+    ],
+    "source": "regional"
+   },
+   {
+    "host": "specialist.example.org",
+    "origin": "specialist",
+    "pages": [
+     [
+      "T1-01",
+      "T1-09",
+      "T1-03",
+      "T1-11",
+      "T1-05",
+      "T1-07"
+     ],
+     [
+      "T1-27",
+      "T1-21"
+     ]
+    ],
+    "source": "specialist"
+   }
+  ],
+  "roots": [
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D1-00",
+    "lang": "en",
+    "source": "forum",
+    "title": "shade · canopy temperature · measurement protocol"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D1-01",
+    "lang": "tr",
+    "source": "forum",
+    "title": "gölge · gezinme dizini"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D1-02",
+    "lang": "en",
+    "source": "community",
+    "title": "shade net · canopy temperature · conflicting control"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D1-03",
+    "lang": "tr",
+    "source": "community",
+    "title": "gölgeleme · yaprak sıcaklığı · araç sınırı"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D1-04",
+    "lang": "en",
+    "source": "forum",
+    "title": "canopy temperature · historical aside"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D1-05",
+    "lang": "tr",
+    "source": "forum",
+    "title": "gölge ağı · yaprak sıcaklığı · satış duyurusu"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D1-06",
+    "lang": "en",
+    "source": "community",
+    "title": "shade · canopy temperature · measurement protocol"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D1-07",
+    "lang": "tr",
+    "source": "community",
+    "title": "gölge · gezinme dizini"
+   },
+   {
+    "day": 9,
+    "host": "forum.example.org",
+    "id": "D1-08",
+    "lang": "en",
+    "source": "forum",
+    "title": "shade net · canopy temperature · instrument limit"
+   },
+   {
+    "day": 10,
+    "host": "forum.example.org",
+    "id": "D1-09",
+    "lang": "tr",
+    "source": "forum",
+    "title": "gölgeleme · yaprak sıcaklığı · farklı kontrol grubu"
+   },
+   {
+    "day": 11,
+    "host": "community.example.org",
+    "id": "D1-10",
+    "lang": "en",
+    "source": "community",
+    "title": "canopy temperature · historical aside"
+   },
+   {
+    "day": 12,
+    "host": "community.example.org",
+    "id": "D1-11",
+    "lang": "tr",
+    "source": "community",
+    "title": "gölge ağı · yaprak sıcaklığı · ölçüm yöntemi"
+   },
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D1-12",
+    "lang": "en",
+    "source": "forum",
+    "title": "shade · navigation index"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D1-13",
+    "lang": "tr",
+    "source": "forum",
+    "title": "gölge · yaprak sıcaklığı · araç sınırı"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D1-14",
+    "lang": "en",
+    "source": "community",
+    "title": "shade net · canopy temperature · sponsor promotion"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D1-15",
+    "lang": "tr",
+    "source": "community",
+    "title": "gölgeleme · yaprak sıcaklığı · farklı kontrol grubu"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D1-16",
+    "lang": "en",
+    "source": "forum",
+    "title": "shading · canopy temperature · conflicting control"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D1-17",
+    "lang": "tr",
+    "source": "forum",
+    "title": "gölge ağı · gezinme dizini"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D1-18",
+    "lang": "en",
+    "source": "community",
+    "title": "canopy temperature · historical aside"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D1-19",
+    "lang": "tr",
+    "source": "community",
+    "title": "gölge · yaprak sıcaklığı · satış duyurusu"
+   }
+  ]
+ },
+ {
+  "graph": {
+   "T2-00": {
+    "incoming": [
+     "T2-09",
+     "T2-11"
+    ],
+    "outgoing": [
+     "T2-00",
+     "T2-06",
+     "T2-08"
+    ],
+    "related": [
+     "T2-01",
+     "T2-12"
+    ]
+   },
+   "T2-01": {
+    "incoming": [
+     "T2-10",
+     "T2-02"
+    ],
+    "outgoing": [
+     "T2-09",
+     "T2-01",
+     "T2-08"
+    ],
+    "related": [
+     "T2-03",
+     "T2-06"
+    ]
+   },
+   "T2-10": {
+    "incoming": [
+     "T2-03",
+     "T2-04"
+    ],
+    "outgoing": [
+     "T2-00",
+     "T2-09",
+     "T2-07"
+    ],
+    "related": [
+     "T2-08",
+     "T2-16"
+    ]
+   }
+  },
+  "id": "2",
+  "page_size": 6,
+  "providers": [
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T2-00",
+      "T2-01",
+      "T2-10",
+      "T2-07",
+      "T2-03",
+      "T2-05"
+     ],
+     [
+      "T2-02",
+      "T2-06",
+      "T2-15",
+      "T2-20",
+      "T2-19",
+      "T2-04"
+     ]
+    ],
+    "source": "broad"
+   },
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T2-00",
+      "T2-01",
+      "T2-10",
+      "T2-07",
+      "T2-03",
+      "T2-05"
+     ],
+     [
+      "T2-02",
+      "T2-06",
+      "T2-15",
+      "T2-20",
+      "T2-19",
+      "T2-04"
+     ]
+    ],
+    "source": "mirror"
+   },
+   {
+    "host": "regional.example.org",
+    "origin": "regional",
+    "pages": [
+     [
+      "T2-06",
+      "T2-16",
+      "T2-00",
+      "T2-04",
+      "T2-02",
+      "T2-24"
+     ],
+     [
+      "T2-18",
+      "T2-08"
+     ]
+    ],
+    "source": "regional"
+   },
+   {
+    "host": "specialist.example.org",
+    "origin": "specialist",
+    "pages": [
+     [
+      "T2-09",
+      "T2-03",
+      "T2-11",
+      "T2-05",
+      "T2-07",
+      "T2-27"
+     ],
+     [
+      "T2-21",
+      "T2-01"
+     ]
+    ],
+    "source": "specialist"
+   }
+  ],
+  "roots": [
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D2-00",
+    "lang": "tr",
+    "source": "forum",
+    "title": "uç cihazlar · gezinme dizini"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D2-01",
+    "lang": "en",
+    "source": "forum",
+    "title": "embedded board · response time · instrument limit"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D2-02",
+    "lang": "tr",
+    "source": "community",
+    "title": "uç cihazlar · gecikme · satış duyurusu"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D2-03",
+    "lang": "en",
+    "source": "community",
+    "title": "embedded board · response time · measurement protocol"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D2-04",
+    "lang": "tr",
+    "source": "forum",
+    "title": "uç cihazlar · gecikme · farklı kontrol grubu"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D2-05",
+    "lang": "en",
+    "source": "forum",
+    "title": "embedded board · navigation index"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D2-06",
+    "lang": "tr",
+    "source": "community",
+    "title": "uç cihazlar · gecikme · ölçüm yöntemi"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D2-07",
+    "lang": "en",
+    "source": "community",
+    "title": "embedded board · response time · conflicting control"
+   },
+   {
+    "day": 9,
+    "host": "forum.example.org",
+    "id": "D2-08",
+    "lang": "tr",
+    "source": "forum",
+    "title": "uç cihazlar · gecikme · araç sınırı"
+   },
+   {
+    "day": 10,
+    "host": "forum.example.org",
+    "id": "D2-09",
+    "lang": "en",
+    "source": "forum",
+    "title": "response time · historical aside"
+   },
+   {
+    "day": 11,
+    "host": "community.example.org",
+    "id": "D2-10",
+    "lang": "tr",
+    "source": "community",
+    "title": "uç cihazlar · gecikme · satış duyurusu"
+   },
+   {
+    "day": 12,
+    "host": "community.example.org",
+    "id": "D2-11",
+    "lang": "en",
+    "source": "community",
+    "title": "response time · historical aside"
+   },
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D2-12",
+    "lang": "tr",
+    "source": "forum",
+    "title": "uç cihazlar · gecikme · farklı kontrol grubu"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D2-13",
+    "lang": "en",
+    "source": "forum",
+    "title": "embedded board · response time · measurement protocol"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D2-14",
+    "lang": "tr",
+    "source": "community",
+    "title": "uç cihazlar · gezinme dizini"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D2-15",
+    "lang": "en",
+    "source": "community",
+    "title": "embedded board · response time · sponsor promotion"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D2-16",
+    "lang": "tr",
+    "source": "forum",
+    "title": "uç cihazlar · gecikme · araç sınırı"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D2-17",
+    "lang": "en",
+    "source": "forum",
+    "title": "embedded board · navigation index"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D2-18",
+    "lang": "tr",
+    "source": "community",
+    "title": "uç cihazlar · gecikme · farklı kontrol grubu"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D2-19",
+    "lang": "en",
+    "source": "community",
+    "title": "embedded board · navigation index"
+   }
+  ]
+ },
+ {
+  "graph": {
+   "T3-01": {
+    "incoming": [
+     "T3-09",
+     "T3-11"
+    ],
+    "outgoing": [
+     "T3-00",
+     "T3-06",
+     "T3-08"
+    ],
+    "related": [
+     "T3-01",
+     "T3-12"
+    ]
+   },
+   "T3-07": {
+    "incoming": [
+     "T3-03",
+     "T3-04"
+    ],
+    "outgoing": [
+     "T3-00",
+     "T3-09",
+     "T3-07"
+    ],
+    "related": [
+     "T3-08",
+     "T3-16"
+    ]
+   },
+   "T3-10": {
+    "incoming": [
+     "T3-10",
+     "T3-02"
+    ],
+    "outgoing": [
+     "T3-09",
+     "T3-01",
+     "T3-08"
+    ],
+    "related": [
+     "T3-03",
+     "T3-06"
+    ]
+   }
+  },
+  "id": "3",
+  "page_size": 6,
+  "providers": [
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T3-01",
+      "T3-10",
+      "T3-07",
+      "T3-03",
+      "T3-05",
+      "T3-02"
+     ],
+     [
+      "T3-06",
+      "T3-15",
+      "T3-20",
+      "T3-19",
+      "T3-04",
+      "T3-00"
+     ]
+    ],
+    "source": "broad"
+   },
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T3-01",
+      "T3-10",
+      "T3-07",
+      "T3-03",
+      "T3-05",
+      "T3-02"
+     ],
+     [
+      "T3-06",
+      "T3-15",
+      "T3-20",
+      "T3-19",
+      "T3-04",
+      "T3-00"
+     ]
+    ],
+    "source": "mirror"
+   },
+   {
+    "host": "regional.example.org",
+    "origin": "regional",
+    "pages": [
+     [
+      "T3-16",
+      "T3-00",
+      "T3-04",
+      "T3-02",
+      "T3-24",
+      "T3-18"
+     ],
+     [
+      "T3-08",
+      "T3-06"
+     ]
+    ],
+    "source": "regional"
+   },
+   {
+    "host": "specialist.example.org",
+    "origin": "specialist",
+    "pages": [
+     [
+      "T3-03",
+      "T3-11",
+      "T3-05",
+      "T3-07",
+      "T3-27",
+      "T3-21"
+     ],
+     [
+      "T3-01",
+      "T3-09"
+     ]
+    ],
+    "source": "specialist"
+   }
+  ],
+  "roots": [
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D3-00",
+    "lang": "en",
+    "source": "forum",
+    "title": "urban heat island · night · sponsor promotion"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D3-01",
+    "lang": "tr",
+    "source": "forum",
+    "title": "kentsel ısınma · geceleri · farklı kontrol grubu"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D3-02",
+    "lang": "en",
+    "source": "community",
+    "title": "night · historical aside"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D3-03",
+    "lang": "tr",
+    "source": "community",
+    "title": "kentsel ısınma · gezinme dizini"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D3-04",
+    "lang": "en",
+    "source": "forum",
+    "title": "urban heat island · night · conflicting control"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D3-05",
+    "lang": "tr",
+    "source": "forum",
+    "title": "kentsel ısınma · geceleri · ölçüm yöntemi"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D3-06",
+    "lang": "en",
+    "source": "community",
+    "title": "night · historical aside"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D3-07",
+    "lang": "tr",
+    "source": "community",
+    "title": "kentsel ısınma · geceleri · araç sınırı"
+   },
+   {
+    "day": 9,
+    "host": "forum.example.org",
+    "id": "D3-08",
+    "lang": "en",
+    "source": "forum",
+    "title": "urban heat island · night · instrument limit"
+   },
+   {
+    "day": 10,
+    "host": "forum.example.org",
+    "id": "D3-09",
+    "lang": "tr",
+    "source": "forum",
+    "title": "kentsel ısınma · gezinme dizini"
+   },
+   {
+    "day": 11,
+    "host": "community.example.org",
+    "id": "D3-10",
+    "lang": "en",
+    "source": "community",
+    "title": "urban heat island · night · measurement protocol"
+   },
+   {
+    "day": 12,
+    "host": "community.example.org",
+    "id": "D3-11",
+    "lang": "tr",
+    "source": "community",
+    "title": "kentsel ısınma · gezinme dizini"
+   },
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D3-12",
+    "lang": "en",
+    "source": "forum",
+    "title": "urban heat island · night · sponsor promotion"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D3-13",
+    "lang": "tr",
+    "source": "forum",
+    "title": "kentsel ısınma · geceleri · ölçüm yöntemi"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D3-14",
+    "lang": "en",
+    "source": "community",
+    "title": "urban heat island · night · conflicting control"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D3-15",
+    "lang": "tr",
+    "source": "community",
+    "title": "kentsel ısınma · geceleri · satış duyurusu"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D3-16",
+    "lang": "en",
+    "source": "forum",
+    "title": "urban heat island · navigation index"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D3-17",
+    "lang": "tr",
+    "source": "forum",
+    "title": "kentsel ısınma · geceleri · farklı kontrol grubu"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D3-18",
+    "lang": "en",
+    "source": "community",
+    "title": "night · historical aside"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D3-19",
+    "lang": "tr",
+    "source": "community",
+    "title": "kentsel ısınma · geceleri · araç sınırı"
+   }
+  ]
+ },
+ {
+  "graph": {
+   "T4-00": {
+    "incoming": [
+     "T4-10",
+     "T4-02"
+    ],
+    "outgoing": [
+     "T4-09",
+     "T4-01",
+     "T4-08"
+    ],
+    "related": [
+     "T4-03",
+     "T4-06"
+    ]
+   },
+   "T4-01": {
+    "incoming": [
+     "T4-03",
+     "T4-04"
+    ],
+    "outgoing": [
+     "T4-00",
+     "T4-09",
+     "T4-07"
+    ],
+    "related": [
+     "T4-08",
+     "T4-16"
+    ]
+   },
+   "T4-04": {
+    "incoming": [
+     "T4-09",
+     "T4-11"
+    ],
+    "outgoing": [
+     "T4-00",
+     "T4-06",
+     "T4-08"
+    ],
+    "related": [
+     "T4-01",
+     "T4-12"
+    ]
+   }
+  },
+  "id": "4",
+  "page_size": 6,
+  "providers": [
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T4-04",
+      "T4-00",
+      "T4-01",
+      "T4-10",
+      "T4-07",
+      "T4-03"
+     ],
+     [
+      "T4-05",
+      "T4-02",
+      "T4-06",
+      "T4-15",
+      "T4-20",
+      "T4-19"
+     ]
+    ],
+    "source": "broad"
+   },
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T4-04",
+      "T4-00",
+      "T4-01",
+      "T4-10",
+      "T4-07",
+      "T4-03"
+     ],
+     [
+      "T4-05",
+      "T4-02",
+      "T4-06",
+      "T4-15",
+      "T4-20",
+      "T4-19"
+     ]
+    ],
+    "source": "mirror"
+   },
+   {
+    "host": "regional.example.org",
+    "origin": "regional",
+    "pages": [
+     [
+      "T4-08",
+      "T4-06",
+      "T4-16",
+      "T4-00",
+      "T4-04",
+      "T4-02"
+     ],
+     [
+      "T4-24",
+      "T4-18"
+     ]
+    ],
+    "source": "regional"
+   },
+   {
+    "host": "specialist.example.org",
+    "origin": "specialist",
+    "pages": [
+     [
+      "T4-01",
+      "T4-09",
+      "T4-03",
+      "T4-11",
+      "T4-05",
+      "T4-07"
+     ],
+     [
+      "T4-27",
+      "T4-21"
+     ]
+    ],
+    "source": "specialist"
+   }
+  ],
+  "roots": [
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D4-00",
+    "lang": "tr",
+    "source": "forum",
+    "title": "sulak alan · gezinme dizini"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D4-01",
+    "lang": "en",
+    "source": "forum",
+    "title": "marsh · silt · measurement protocol"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D4-02",
+    "lang": "tr",
+    "source": "community",
+    "title": "sulak alan · tortu · farklı kontrol grubu"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D4-03",
+    "lang": "en",
+    "source": "community",
+    "title": "marsh · silt · sponsor promotion"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D4-04",
+    "lang": "tr",
+    "source": "forum",
+    "title": "sulak alan · tortu · araç sınırı"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D4-05",
+    "lang": "en",
+    "source": "forum",
+    "title": "silt · historical aside"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D4-06",
+    "lang": "tr",
+    "source": "community",
+    "title": "sulak alan · gezinme dizini"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D4-07",
+    "lang": "en",
+    "source": "community",
+    "title": "marsh · silt · conflicting control"
+   },
+   {
+    "day": 9,
+    "host": "forum.example.org",
+    "id": "D4-08",
+    "lang": "tr",
+    "source": "forum",
+    "title": "sulak alan · tortu · ölçüm yöntemi"
+   },
+   {
+    "day": 10,
+    "host": "forum.example.org",
+    "id": "D4-09",
+    "lang": "en",
+    "source": "forum",
+    "title": "marsh · silt · conflicting control"
+   },
+   {
+    "day": 11,
+    "host": "community.example.org",
+    "id": "D4-10",
+    "lang": "tr",
+    "source": "community",
+    "title": "sulak alan · tortu · araç sınırı"
+   },
+   {
+    "day": 12,
+    "host": "community.example.org",
+    "id": "D4-11",
+    "lang": "en",
+    "source": "community",
+    "title": "silt · historical aside"
+   },
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D4-12",
+    "lang": "tr",
+    "source": "forum",
+    "title": "sulak alan · tortu · satış duyurusu"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D4-13",
+    "lang": "en",
+    "source": "forum",
+    "title": "marsh · silt · measurement protocol"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D4-14",
+    "lang": "tr",
+    "source": "community",
+    "title": "sulak alan · gezinme dizini"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D4-15",
+    "lang": "en",
+    "source": "community",
+    "title": "silt · historical aside"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D4-16",
+    "lang": "tr",
+    "source": "forum",
+    "title": "sulak alan · tortu · araç sınırı"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D4-17",
+    "lang": "en",
+    "source": "forum",
+    "title": "marsh · silt · sponsor promotion"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D4-18",
+    "lang": "tr",
+    "source": "community",
+    "title": "sulak alan · gezinme dizini"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D4-19",
+    "lang": "en",
+    "source": "community",
+    "title": "marsh · silt · conflicting control"
+   }
+  ]
+ },
+ {
+  "graph": {
+   "T5-00": {
+    "incoming": [
+     "T5-09",
+     "T5-11"
+    ],
+    "outgoing": [
+     "T5-00",
+     "T5-06",
+     "T5-08"
+    ],
+    "related": [
+     "T5-01",
+     "T5-12"
+    ]
+   },
+   "T5-01": {
+    "incoming": [
+     "T5-10",
+     "T5-02"
+    ],
+    "outgoing": [
+     "T5-09",
+     "T5-01",
+     "T5-08"
+    ],
+    "related": [
+     "T5-03",
+     "T5-06"
+    ]
+   },
+   "T5-10": {
+    "incoming": [
+     "T5-03",
+     "T5-04"
+    ],
+    "outgoing": [
+     "T5-00",
+     "T5-09",
+     "T5-07"
+    ],
+    "related": [
+     "T5-08",
+     "T5-16"
+    ]
+   }
+  },
+  "id": "5",
+  "page_size": 6,
+  "providers": [
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T5-00",
+      "T5-01",
+      "T5-10",
+      "T5-07",
+      "T5-03",
+      "T5-05"
+     ],
+     [
+      "T5-02",
+      "T5-06",
+      "T5-15",
+      "T5-20",
+      "T5-19",
+      "T5-04"
+     ]
+    ],
+    "source": "broad"
+   },
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T5-00",
+      "T5-01",
+      "T5-10",
+      "T5-07",
+      "T5-03",
+      "T5-05"
+     ],
+     [
+      "T5-02",
+      "T5-06",
+      "T5-15",
+      "T5-20",
+      "T5-19",
+      "T5-04"
+     ]
+    ],
+    "source": "mirror"
+   },
+   {
+    "host": "regional.example.org",
+    "origin": "regional",
+    "pages": [
+     [
+      "T5-06",
+      "T5-16",
+      "T5-00",
+      "T5-04",
+      "T5-02",
+      "T5-24"
+     ],
+     [
+      "T5-18",
+      "T5-08"
+     ]
+    ],
+    "source": "regional"
+   },
+   {
+    "host": "specialist.example.org",
+    "origin": "specialist",
+    "pages": [
+     [
+      "T5-09",
+      "T5-03",
+      "T5-11",
+      "T5-05",
+      "T5-07",
+      "T5-27"
+     ],
+     [
+      "T5-21",
+      "T5-01"
+     ]
+    ],
+    "source": "specialist"
+   }
+  ],
+  "roots": [
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D5-00",
+    "lang": "en",
+    "source": "forum",
+    "title": "bicycle · vibration · instrument limit"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D5-01",
+    "lang": "tr",
+    "source": "forum",
+    "title": "salınım · tarihçe"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D5-02",
+    "lang": "en",
+    "source": "community",
+    "title": "bicycle · navigation index"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D5-03",
+    "lang": "tr",
+    "source": "community",
+    "title": "bisiklet kadrosu · salınım · ölçüm yöntemi"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D5-04",
+    "lang": "en",
+    "source": "forum",
+    "title": "bicycle · vibration · conflicting control"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D5-05",
+    "lang": "tr",
+    "source": "forum",
+    "title": "bisiklet kadrosu · gezinme dizini"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D5-06",
+    "lang": "en",
+    "source": "community",
+    "title": "bicycle · vibration · sponsor promotion"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D5-07",
+    "lang": "tr",
+    "source": "community",
+    "title": "bisiklet kadrosu · salınım · satış duyurusu"
+   },
+   {
+    "day": 9,
+    "host": "forum.example.org",
+    "id": "D5-08",
+    "lang": "en",
+    "source": "forum",
+    "title": "bicycle · vibration · instrument limit"
+   },
+   {
+    "day": 10,
+    "host": "forum.example.org",
+    "id": "D5-09",
+    "lang": "tr",
+    "source": "forum",
+    "title": "bisiklet kadrosu · salınım · farklı kontrol grubu"
+   },
+   {
+    "day": 11,
+    "host": "community.example.org",
+    "id": "D5-10",
+    "lang": "en",
+    "source": "community",
+    "title": "vibration · historical aside"
+   },
+   {
+    "day": 12,
+    "host": "community.example.org",
+    "id": "D5-11",
+    "lang": "tr",
+    "source": "community",
+    "title": "bisiklet kadrosu · salınım · satış duyurusu"
+   },
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D5-12",
+    "lang": "en",
+    "source": "forum",
+    "title": "bicycle · vibration · measurement protocol"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D5-13",
+    "lang": "tr",
+    "source": "forum",
+    "title": "bisiklet kadrosu · salınım · araç sınırı"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D5-14",
+    "lang": "en",
+    "source": "community",
+    "title": "bicycle · navigation index"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D5-15",
+    "lang": "tr",
+    "source": "community",
+    "title": "bisiklet kadrosu · gezinme dizini"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D5-16",
+    "lang": "en",
+    "source": "forum",
+    "title": "bicycle · vibration · conflicting control"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D5-17",
+    "lang": "tr",
+    "source": "forum",
+    "title": "bisiklet kadrosu · salınım · araç sınırı"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D5-18",
+    "lang": "en",
+    "source": "community",
+    "title": "vibration · historical aside"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D5-19",
+    "lang": "tr",
+    "source": "community",
+    "title": "bisiklet kadrosu · salınım · ölçüm yöntemi"
+   }
+  ]
+ },
+ {
+  "graph": {
+   "T6-01": {
+    "incoming": [
+     "T6-09",
+     "T6-11"
+    ],
+    "outgoing": [
+     "T6-00",
+     "T6-06",
+     "T6-08"
+    ],
+    "related": [
+     "T6-01",
+     "T6-12"
+    ]
+   },
+   "T6-07": {
+    "incoming": [
+     "T6-03",
+     "T6-04"
+    ],
+    "outgoing": [
+     "T6-00",
+     "T6-09",
+     "T6-07"
+    ],
+    "related": [
+     "T6-08",
+     "T6-16"
+    ]
+   },
+   "T6-10": {
+    "incoming": [
+     "T6-10",
+     "T6-02"
+    ],
+    "outgoing": [
+     "T6-09",
+     "T6-01",
+     "T6-08"
+    ],
+    "related": [
+     "T6-03",
+     "T6-06"
+    ]
+   }
+  },
+  "id": "6",
+  "page_size": 6,
+  "providers": [
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T6-01",
+      "T6-10",
+      "T6-07",
+      "T6-03",
+      "T6-05",
+      "T6-02"
+     ],
+     [
+      "T6-06",
+      "T6-15",
+      "T6-20",
+      "T6-19",
+      "T6-04",
+      "T6-00"
+     ]
+    ],
+    "source": "broad"
+   },
+   {
+    "host": "broad.example.org",
+    "origin": "broad",
+    "pages": [
+     [
+      "T6-01",
+      "T6-10",
+      "T6-07",
+      "T6-03",
+      "T6-05",
+      "T6-02"
+     ],
+     [
+      "T6-06",
+      "T6-15",
+      "T6-20",
+      "T6-19",
+      "T6-04",
+      "T6-00"
+     ]
+    ],
+    "source": "mirror"
+   },
+   {
+    "host": "regional.example.org",
+    "origin": "regional",
+    "pages": [
+     [
+      "T6-16",
+      "T6-00",
+      "T6-04",
+      "T6-02",
+      "T6-24",
+      "T6-18"
+     ],
+     [
+      "T6-08",
+      "T6-06"
+     ]
+    ],
+    "source": "regional"
+   },
+   {
+    "host": "specialist.example.org",
+    "origin": "specialist",
+    "pages": [
+     [
+      "T6-03",
+      "T6-11",
+      "T6-05",
+      "T6-07",
+      "T6-27",
+      "T6-21"
+     ],
+     [
+      "T6-01",
+      "T6-09"
+     ]
+    ],
+    "source": "specialist"
+   }
+  ],
+  "roots": [
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D6-00",
+    "lang": "tr",
+    "source": "forum",
+    "title": "sözcük hatırlama · tarihçe"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D6-01",
+    "lang": "en",
+    "source": "forum",
+    "title": "classroom sound · lexical memory · sponsor promotion"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D6-02",
+    "lang": "tr",
+    "source": "community",
+    "title": "oda gürültüsü · gezinme dizini"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D6-03",
+    "lang": "en",
+    "source": "community",
+    "title": "classroom sound · lexical memory · measurement protocol"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D6-04",
+    "lang": "tr",
+    "source": "forum",
+    "title": "oda gürültüsü · sözcük hatırlama · araç sınırı"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D6-05",
+    "lang": "en",
+    "source": "forum",
+    "title": "classroom sound · lexical memory · conflicting control"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D6-06",
+    "lang": "tr",
+    "source": "community",
+    "title": "oda gürültüsü · sözcük hatırlama · ölçüm yöntemi"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D6-07",
+    "lang": "en",
+    "source": "community",
+    "title": "classroom sound · navigation index"
+   },
+   {
+    "day": 9,
+    "host": "forum.example.org",
+    "id": "D6-08",
+    "lang": "tr",
+    "source": "forum",
+    "title": "oda gürültüsü · sözcük hatırlama · satış duyurusu"
+   },
+   {
+    "day": 10,
+    "host": "forum.example.org",
+    "id": "D6-09",
+    "lang": "en",
+    "source": "forum",
+    "title": "lexical memory · historical aside"
+   },
+   {
+    "day": 11,
+    "host": "community.example.org",
+    "id": "D6-10",
+    "lang": "tr",
+    "source": "community",
+    "title": "oda gürültüsü · sözcük hatırlama · farklı kontrol grubu"
+   },
+   {
+    "day": 12,
+    "host": "community.example.org",
+    "id": "D6-11",
+    "lang": "en",
+    "source": "community",
+    "title": "classroom sound · lexical memory · instrument limit"
+   },
+   {
+    "day": 1,
+    "host": "forum.example.org",
+    "id": "D6-12",
+    "lang": "tr",
+    "source": "forum",
+    "title": "oda gürültüsü · gezinme dizini"
+   },
+   {
+    "day": 2,
+    "host": "forum.example.org",
+    "id": "D6-13",
+    "lang": "en",
+    "source": "forum",
+    "title": "classroom sound · lexical memory · instrument limit"
+   },
+   {
+    "day": 3,
+    "host": "community.example.org",
+    "id": "D6-14",
+    "lang": "tr",
+    "source": "community",
+    "title": "oda gürültüsü · sözcük hatırlama · farklı kontrol grubu"
+   },
+   {
+    "day": 4,
+    "host": "community.example.org",
+    "id": "D6-15",
+    "lang": "en",
+    "source": "community",
+    "title": "classroom sound · navigation index"
+   },
+   {
+    "day": 5,
+    "host": "forum.example.org",
+    "id": "D6-16",
+    "lang": "tr",
+    "source": "forum",
+    "title": "oda gürültüsü · sözcük hatırlama · satış duyurusu"
+   },
+   {
+    "day": 6,
+    "host": "forum.example.org",
+    "id": "D6-17",
+    "lang": "en",
+    "source": "forum",
+    "title": "classroom sound · lexical memory · measurement protocol"
+   },
+   {
+    "day": 7,
+    "host": "community.example.org",
+    "id": "D6-18",
+    "lang": "tr",
+    "source": "community",
+    "title": "oda gürültüsü · sözcük hatırlama · farklı kontrol grubu"
+   },
+   {
+    "day": 8,
+    "host": "community.example.org",
+    "id": "D6-19",
+    "lang": "en",
+    "source": "community",
+    "title": "lexical memory · historical aside"
+   }
+  ]
+ }
+]

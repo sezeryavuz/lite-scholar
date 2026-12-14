@@ -1,0 +1,360 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-@script@'; style-src 'sha256-@style@'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page comparison · LiteScholar</title>
+<style>
+:root{color-scheme:light dark;--ink:#152d2a;--dim:#48605b;--edge:#a7bcb6;--bg:#f3f6f2;--paper:white;--main:#005542;--on:white;--focus:#af4500}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+@media(prefers-color-scheme:dark){:root{--ink:#f0f6f3;--dim:#bbcdc7;--edge:#567069;--bg:#152320;--paper:#22332e;--main:#99e8cd;--on:#0b3529;--focus:#ffac7b}}
+main{max-width:78rem;margin:auto;padding:clamp(.65rem,2vw,1.75rem)}
+h1,h2,p,blockquote{margin:.55rem 0}
+h1{font-size:clamp(1.4rem,3vw,1.85rem);letter-spacing:-.03em}
+h2{font-size:1.08rem}
+small,.meta,details{font-size:.89rem;color:var(--dim)}
+code{font-size:.86rem}
+blockquote{font:1.5rem/1.35 Georgia,serif;border-left:3px solid var(--main);padding-left:.8rem}
+.line{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.pages{margin-top:.45rem}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(19rem,1fr);gap:1.1rem;align-items:start}
+@media(max-width:49rem){.grid{display:flex;flex-direction:column;align-items:stretch;gap:0}}
+section,aside{padding:clamp(.6rem,2vw,1.15rem);border:1px solid var(--edge);border-radius:.55rem;background:var(--paper);margin-top:.8rem}
+button,select,textarea,input{max-width:100%;padding:.55rem .68rem;border:1px solid var(--edge);border-radius:.35rem;background:var(--paper);color:var(--ink);font:inherit;min-height:2.75rem}
+button,summary,select{cursor:pointer}
+button.primary{background:var(--main);color:var(--on);font-weight:600;border-color:var(--main)}
+button:disabled{cursor:default;opacity:.65}
+button:hover:not(:disabled),summary:hover{text-decoration:underline}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+label{display:block;margin:.7rem 0 .22rem;font-weight:600}
+select,textarea{display:block;width:100%}
+textarea{resize:vertical;margin-bottom:.6rem}
+#surface{background:#e1e8e4;border:1px solid var(--edge);overflow:auto;margin-top:.7rem;max-height:68vh;min-height:14rem}
+svg{display:block;width:100%;height:auto;background:white}
+svg.large{width:76.5rem}
+#tip{min-height:1.5rem;font-weight:550}
+details{margin:.85rem 0}
+summary{font-weight:650}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header class="line spread">
+<div><small>LiteScholar &nbsp; / &nbsp; Offline evidence review</small>
+<h1>Find the passage on the page</h1></div>
+<strong id="count">0 of 80 recorded</strong>
+</header>
+<p class="meta">Synthetic field notes · Edition 2 · No automatic saving. Use a private alias and download your worksheet before closing.</p>
+<noscript>Open the original PDFs for manual comparison. This worksheet needs local JavaScript.</noscript>
+<details id="storage" hidden>
+<summary>Save or resume a worksheet</summary>
+<label for="alias">Assigned alias</label>
+<div class="line">
+<input id="alias" type="text" minlength="2" maxlength="24" autocomplete="off" spellcheck="false" placeholder="reviewer-a" aria-describedby="rules">
+<button id="save" class="primary">Save worksheet</button>
+</div>
+<p id="rules">Use 2–24 lowercase letters, digits or hyphens. Only recorded cases are included. Keep the file private.</p>
+<label for="restore">Resume on an empty worksheet</label>
+<input type="file" accept=".json,application/json" id="restore" autocomplete="off">
+<p>Packet SHA-256<br><code id="digest">@digest@</code></p>
+</details>
+<p role="status" id="tip">Checking the exercise…</p>
+<div id="work" hidden>
+<div class="line spread">
+<div class="line"><button id="back">Earlier case</button><strong id="index"></strong>
+<button id="ahead">Later case</button></div>
+<button id="next">Next unrecorded case</button>
+</div>
+<p id="ref" class="meta"></p>
+<blockquote id="phrase"></blockquote>
+<div class="grid">
+<section aria-labelledby="photo">
+<div class="line spread">
+<h2 id="photo" aria-live="polite">Physical page</h2>
+<button id="zoom" aria-pressed="false">Enlarge</button>
+</div>
+<div class="line pages">
+<button id="prev">Previous page</button>
+<button id="more">Next page</button>
+</div>
+<div id="surface" tabindex="0" role="region" aria-label="Page image. Use the arrow keys to scroll.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1224 1584" role="img" aria-labelledby="description" hidden>
+<title id="description">Synthetic page</title>
+<image id="page" width="1224" height="1584"/>
+<rect id="outline" fill="#ffd440" fill-opacity=".3" stroke="#ad3200" stroke-width="4" hidden/>
+</svg>
+</div>
+<p class="meta" id="visible">No proposed region shown.</p>
+</section>
+<aside aria-label="Observation">
+<div id="first">
+<h2>1 &nbsp; Find these words or this signed value</h2>
+<p>Check the ten physical pages. Note where you found the text before inspecting the proposed location. Printed numbers may differ.</p>
+<div class="line">
+<button class="primary" id="choose">Use this page</button>
+<button id="absent">Unable to locate</button>
+</div>
+</div>
+<div id="second" hidden>
+<h2 id="judge" tabindex="-1">2 &nbsp; Compare with the proposed region</h2>
+<p id="observation"></p>
+<p id="suggestion"></p>
+<div class="line">
+<button id="show">Return to proposed page</button>
+<button id="toggle" aria-pressed="true">Hide outline</button>
+</div>
+<p id="cell"></p>
+<details>
+<summary>Check bytes, characters and hashes</summary>
+<p id="location"></p>
+<p>Source PDF<br><code id="binary"></code></p>
+<p>Extracted UTF-8<br><code id="extracted"></code></p>
+<p>Selected bytes<br><code id="quoted"></code></p>
+</details>
+<label for="region">Page, quoted text, sign and outline</label>
+<select id="region" autocomplete="off"><option value="">Choose an assessment</option>
+<option value="matches">Match</option><option value="differs">Differ</option><option value="uncertain">Uncertain</option></select>
+<div id="table" hidden>
+<label for="labels">Row, column, unit, caption and footnote</label>
+<select id="labels" autocomplete="off"><option value="">Choose an assessment</option>
+<option value="matches">Match</option><option value="differs">Differ</option><option value="uncertain">Uncertain</option></select>
+</div>
+<label for="reason">Reason or limitation</label>
+<small>Use up to 500 characters. Leave out names and private information.</small>
+<textarea id="reason" rows="3" maxlength="500" autocomplete="off" spellcheck="false"></textarea>
+<button id="record" class="primary">Record and continue</button>
+</div>
+<p class="meta">Review the original file and surrounding argument separately. This form cannot verify a citation or grant approval.</p>
+</aside>
+</div>
+</div>
+</main>
+<script type="application/json" id="assignment">@packet@</script>
+<script type="application/octet-stream" id="images">@images@</script>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+const put = (id, text) => { el(id).textContent = text }
+const tell = message => put('tip', message)
+const must = test => { if (!test) throw new Error('Invalid data') }
+const pin = el('digest').textContent
+const hash = async data => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)),
+  byte => byte.toString(16).padStart(2, '0')).join('')
+const svg = document.querySelector('svg')
+const drafts = new Map(), recorded = new Map()
+let items, sources, images, current, sheet, source
+let index = 0, number = 1, generation = 0, failed = false, busy = false
+const choice = value => ['matches', 'differs', 'uncertain'].includes(value)
+const alias = name => typeof name === 'string' && /^[a-z0-9-]{2,24}$/.test(name)
+const fields = (row, names) => Object.keys(row).sort().join(' ') === names
+function valid(row, item) {
+  return fields(row, 'case first_page labels reason region') && row.case === item.case &&
+    Number.isInteger(row.first_page) && row.first_page >= 0 && row.first_page <= 10 &&
+    choice(row.region) && (item.table ? choice(row.labels) : row.labels === 'na') &&
+    typeof row.reason === 'string' && row.reason.trim() && row.reason.length <= 500 &&
+    !/[\p{C}\p{Z}]/u.test(row.reason.replace(/[ \n]/g, ''))
+}
+function stop() {
+  failed = true
+  el('work').hidden = true
+  el('restore').disabled = true
+  tell('Unable to verify the exercise or page image. Stop and check the original files.')
+}
+function count() {
+  put('count', recorded.size + ' of ' + items.length + ' recorded')
+  el('next').disabled = recorded.size === items.length
+  el('restore').disabled = !!drafts.size || busy
+}
+function paint() {
+  const marker = el('outline')
+  const visible = sheet && current.page === number && el('toggle').getAttribute('aria-pressed') === 'true'
+  marker.toggleAttribute('hidden', !visible)
+  if (visible) {
+    const [x, y, right, bottom] = current.box
+    const rect = {x: x*1224-3, y: y*1584-3, width: (right-x)*1224+6, height: (bottom-y)*1584+6}
+    for (const [attribute, value] of Object.entries(rect)) marker.setAttribute(attribute, value)
+  }
+  const help = visible ? 'Outlined area marks the proposed text.' : 'No proposed region shown.'
+  put('visible', help)
+  put('description', 'Synthetic study ' + source.id + ', physical page ' + number + '. ' + help)
+}
+async function page(n) {
+  if (failed || n < 1 || n > 10) return
+  const seq = ++generation
+  number = n
+  el('choose').disabled = el('record').disabled = true
+  put('visible', 'Checking the page image…')
+  el('prev').disabled = n === 1
+  el('more').disabled = n === 10
+  svg.setAttribute('hidden', '')
+  put('photo', 'Physical page ' + n + ' of 10')
+  try {
+    const value = images[(Number(source.id)-1)*10+n-1]
+    const raw = Uint8Array.from(atob(value), ch => ch.charCodeAt(0))
+    const expected = source.images[n-1]
+    must(await hash(raw) === expected)
+    const pic = new Image()
+    pic.src = 'data:image/png;base64,' + value
+    await pic.decode()
+    must(pic.width === 1224 && pic.height === 1584)
+    if (seq !== generation) return
+    el('page').setAttribute('href', pic.src)
+    paint()
+    svg.removeAttribute('hidden')
+    el('surface').scrollTo(0, 0)
+    el('choose').disabled = el('record').disabled = false
+  } catch { stop() }
+}
+function visit(i, message) {
+  if (failed || busy || i < 0 || i >= items.length) return
+  current = items[i]
+  index = i
+  source = sources[Number(current.source)-1]
+  sheet = drafts.get(current.case)
+  el('back').disabled = i === 0
+  el('ahead').disabled = i === items.length-1
+  put('index', 'Case ' + (i+1) + ' of ' + items.length)
+  put('phrase', current.text)
+  put('ref', 'Source ' + source.id + '.pdf · Edition ' + source.edition + ' · Case ' + current.case)
+  el('first').hidden = !!sheet
+  el('second').hidden = !sheet
+  el('zoom').setAttribute('aria-pressed', 'false')
+  svg.classList.remove('large')
+  put('zoom', 'Enlarge')
+  for (const id of ['region','labels','reason']) el(id).value = sheet?.[id] || ''
+  for (const id of ['observation','suggestion','location','cell','binary','extracted','quoted']) put(id, '')
+  el('second').querySelector('details').open = false
+  if (sheet) {
+    const t = current.table
+    el('table').hidden = !t
+    put('observation', 'First observation · ' + (sheet.first_page ? 'page ' + sheet.first_page : 'unable to locate'))
+    put('suggestion', 'Proposed · physical page ' + current.page + ', printed ' + current.printed + ', ' + current.section)
+    put('location', 'UTF-8 bytes [' + current.utf8_bytes.join(', ') + ') in the complete text. Page characters [' +
+        current.glyphs.join(', ') + '). Normalized bounds ' + current.box.map(x => x.toFixed(6)).join(', ') + '.')
+    put('binary', source.pdf_sha256)
+    put('extracted', source.text_sha256)
+    put('quoted', current.quote_sha256)
+    put('cell', t ? [t.caption, t.row, t.column, 'Unit ' + t.unit, t.footnote].join(' · ') : '')
+    put('toggle', 'Hide outline')
+    el('toggle').setAttribute('aria-pressed', 'true')
+  }
+  count()
+  tell(message || (recorded.has(current.case) ? 'Already recorded. Editing reopens this case.' :
+      sheet ? 'Comparison in progress.' : 'Identify the physical page first.'))
+  page(sheet ? current.page : 1)
+}
+function observe(n) {
+  if (sheet || failed || busy) return
+  drafts.set(current.case, {case: current.case, first_page: n, region: '', labels: current.table ? '' : 'na', reason: ''})
+  visit(index)
+  el('judge').focus()
+}
+function next() {
+  for (let step=1; step<=items.length; step++) {
+    const i = (index+step)%items.length
+    if (!recorded.has(items[i].case)) {
+      visit(i)
+      el('phrase').setAttribute('tabindex','-1')
+      el('phrase').focus()
+      return
+    }
+  }
+  tell('All cases recorded. Download the worksheet and retain it for review.')
+  el('storage').open = true
+  el('alias').focus()
+}
+el('back').onclick = () => visit(index-1)
+el('ahead').onclick = () => visit(index+1)
+el('next').onclick = next
+el('prev').onclick = () => page(number-1)
+el('more').onclick = () => page(number+1)
+el('choose').onclick = () => observe(number)
+el('absent').onclick = () => observe(0)
+el('show').onclick = () => page(current.page)
+el('toggle').onclick = () => {
+  const on = el('toggle').getAttribute('aria-pressed') !== 'true'
+  el('toggle').setAttribute('aria-pressed', String(on))
+  put('toggle', on ? 'Hide outline' : 'Show outline')
+  paint()
+}
+el('zoom').onclick = () => {
+  const on = svg.classList.toggle('large')
+  el('zoom').setAttribute('aria-pressed', String(on))
+  put('zoom', on ? 'Fit width' : 'Enlarge')
+  el('surface').scrollTo(0, 0)
+}
+for (const id of ['region','labels','reason']) el(id).oninput = () => {
+  if (!sheet || busy) return
+  sheet[id] = el(id).value
+  recorded.delete(current.case)
+  tell('Unrecorded changes. Record to include this observation.')
+  count()
+}
+el('record').onclick = () => {
+  if (!sheet || failed || busy) return
+  if (!valid(sheet, current)) return tell('Choose each assessment and give a short reason in ordinary text.')
+  recorded.set(current.case, sheet)
+  count()
+  next()
+}
+el('save').onclick = () => {
+  if (!recorded.size || busy) return tell('Record a case before saving.')
+  const reviewer = el('alias').value
+  if (!alias(reviewer)) return tell('Check the assigned alias.')
+  const data = {schema: 'page-votes/1', reviewer, packet_sha256: pin, rows: Array.from(recorded.values())}
+  const link = document.createElement('a')
+  link.download = 'lite-scholar-page-review.json'
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}))
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 3000)
+  el('alias').readOnly = true
+  tell('Download requested for ' + recorded.size + ' recorded cases. Unrecorded observations stay in this tab.')
+}
+el('restore').onchange = async () => {
+  if (failed || busy || drafts.size) return
+  busy = true
+  el('work').hidden = true
+  try {
+    const file = el('restore').files[0]
+    must(file && file.size <= 256*1024)
+    const raw = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer())
+    const data = JSON.parse(raw)
+    must(JSON.stringify(data) === raw && fields(data, 'packet_sha256 reviewer rows schema') &&
+         data.schema === 'page-votes/1' && alias(data.reviewer) && data.packet_sha256 === pin &&
+         Array.isArray(data.rows) && data.rows.length > 0 && data.rows.length <= items.length)
+    const checked = new Map()
+    for (const row of data.rows) {
+      const item = items.find(it => it.case === row.case)
+      must(item && !checked.has(row.case) && valid(row, item))
+      checked.set(row.case, row)
+    }
+    for (const [id, row] of checked) { drafts.set(id, row); recorded.set(id, row) }
+    el('alias').value = data.reviewer
+    el('alias').readOnly = true
+    busy = false
+    const open = items.findIndex(it => !recorded.has(it.case))
+    visit(Math.max(0,open), 'Resumed ' + recorded.size + ' recorded cases.')
+  } catch { tell('Worksheet refused. Check the exact download and packet digest.') }
+  finally { busy = false; el('restore').value = ''; el('work').hidden = failed }
+}
+async function start() {
+  const raw = el('assignment').textContent
+  must(await hash(new TextEncoder().encode(raw)) === pin)
+  const data = JSON.parse(raw)
+  items = data.items
+  sources = data.sources
+  images = el('images').textContent.split('\n')
+  must(items.length === 80 && sources.length === 50 && images.length === 500)
+  el('storage').hidden = false
+  el('work').hidden = false
+  visit(0)
+}
+start().catch(stop)
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="268" viewBox="0 0 1040 268" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: CC-BY-4.0 · LiteScholar contributors -->
+<title id="title">LiteScholar data flow</title><desc id="desc">Local imports, practice data and approved provider records enter a private library. Inspect an edition, review a citation and replay the saved bytes offline.</desc>
+<rect x="0" y="0" width="1040" height="268" rx="18" fill="#f7f6f2" stroke="none" stroke-width="1.5"/>
+<rect x="24" y="34" width="260" height="88" rx="12" fill="#ffffff" stroke="#aabbb7" stroke-width="1.5"/>
+<text x="44" y="73" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="24" letter-spacing="0" fill="#192627">Local files</text>
+<text x="44" y="100" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="17" letter-spacing="0" fill="#465859">UTF-8 · CSL · PDF</text>
+<rect x="24" y="144" width="260" height="88" rx="12" fill="#ffffff" stroke="#aabbb7" stroke-width="1.5"/>
+<text x="44" y="183" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="24" letter-spacing="0" fill="#192627">Reviewed sources</text>
+<text x="44" y="210" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="17" letter-spacing="0" fill="#465859">Preview · consent · limits</text>
+<path d="M284 78h28q16 0 16 16v24q0 16 16 16h39M284 188h28q16 0 16-16v-22q0-16 16-16" fill="none" stroke="#244c49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(383 134)">
+<path d="M-8 -7 0 0-8 7" fill="none" stroke="#244c49" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="395" y="44" width="266" height="180" rx="14" fill="#e7eeec" stroke="#244c49" stroke-width="1.5"/>
+<text x="417" y="79" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#244c49">PRIVATE LIBRARY</text>
+<text x="417" y="121" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="29" letter-spacing="0" fill="#192627">SQLite FTS5</text>
+<text x="417" y="154" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="18" letter-spacing="0" fill="#465859">Editions and passages</text>
+<text x="417" y="183" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="18" letter-spacing="0" fill="#465859">Decisions and gaps</text>
+<path d="M661 134h95" fill="none" stroke="#244c49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(756 134)">
+<path d="M-8 -7 0 0-8 7" fill="none" stroke="#244c49" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="768" y="44" width="248" height="180" rx="14" fill="#ffffff" stroke="#aabbb7" stroke-width="1.5"/>
+<text x="790" y="79" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="15" letter-spacing="1.7" fill="#244c49">OFFLINE</text>
+<text x="790" y="121" font-family="Georgia, Times New Roman, serif" font-weight="400" font-size="27" letter-spacing="0" fill="#192627">Read and replay</text>
+<text x="790" y="154" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="18" letter-spacing="0" fill="#465859">Browser or REST</text>
+<text x="790" y="183" font-family="Arial, Helvetica, sans-serif" font-weight="400" font-size="18" letter-spacing="0" fill="#465859">Verified export</text>
+</svg>
