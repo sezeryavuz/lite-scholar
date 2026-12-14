@@ -10,11 +10,11 @@ COPY internal internal
 COPY Makefile LICENSE NOTICE ./
 COPY LICENSES/Go-BSD-3-Clause.txt bin/
 RUN --network=none make build && cp LICENSE NOTICE bin/ \
-    && install -d -m 0755 /runtime/opt /runtime/etc/ssl/certs \
-    && install -m 0644 /etc/ssl/certs/ca-certificates.crt /runtime/etc/ssl/certs/ \
+    && install -d -m 0755 /runtime/opt \
+    && install -m 0644 /etc/ssl/certs/ca-certificates.crt bin/ \
     && install -m 0644 /usr/share/doc/ca-certificates/copyright bin/CA-COPYRIGHT \
     && install -m 0644 /usr/share/common-licenses/MPL-2.0 bin/MPL-2.0 \
-    && test -s /runtime/etc/ssl/certs/ca-certificates.crt \
+    && test -s bin/ca-certificates.crt \
     && install -d -o 10001 -g 10001 -m 0700 /runtime/data \
     && cp -a bin /runtime/opt/lite \
     && find /runtime -exec touch -h -d '@0' {} +
@@ -32,6 +32,6 @@ FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af6
 # Build-time command mounts and scratch directories remain in earlier stages.
 COPY --from=offline-check /runtime/ /
 USER 10001:10001
-ENV HOME=/data GOMEMLIMIT=384MiB GOMAXPROCS=4
+ENV HOME=/data GOMEMLIMIT=384MiB GOMAXPROCS=4 SSL_CERT_FILE=/opt/lite/ca-certificates.crt
 ENTRYPOINT ["/opt/lite/lite-scholar"]
 CMD ["serve","--data","/data"]

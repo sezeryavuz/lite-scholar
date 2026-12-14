@@ -152,7 +152,7 @@ def verify():
     runtime = docker.rsplit(" AS runtime\n", 1)[-1]
     require([line for line in runtime.splitlines() if line and not line.startswith("#")] == [
         "COPY --from=offline-check /runtime/ /", "USER 10001:10001",
-        "ENV HOME=/data GOMEMLIMIT=384MiB GOMAXPROCS=4",
+        "ENV HOME=/data GOMEMLIMIT=384MiB GOMAXPROCS=4 SSL_CERT_FILE=/opt/lite/ca-certificates.crt",
         'ENTRYPOINT ["/opt/lite/lite-scholar"]', 'CMD ["serve","--data","/data"]',
     ], "unexpected final stage")
     allow = Path(".dockerignore").read_text().splitlines()
