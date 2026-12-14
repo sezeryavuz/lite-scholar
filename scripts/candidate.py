@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -92,6 +93,31 @@ def build(folder, observe=False):
         subprocess.run([sys.executable, "-B", "scripts/observe.py", artifact, digest], check=True)
 
 
+def mac_linkage(name, data):
+    # Bound the diagnostic to numeric Mach-O metadata and section hashes.
+    magic, _, _, _, count, length, _, _ = struct.unpack_from("<8I", data)
+    require(magic == 0xfeedfacf and count < 512 and length <= len(data)-32, "unexpected Mach-O")
+    at = 32
+    for _ in range(count):
+        kind, size = struct.unpack_from("<II", data, at)
+        require(size >= 8 and at + size <= 32 + length, "load command boundary")
+        if kind == 0x32:  # LC_BUILD_VERSION
+            _, minimum, sdk = struct.unpack_from("<III", data, at+8)
+            def version(n):
+                return f"{n >> 16}.{(n >> 8) & 255}.{n & 255}"
+            print(name, "minOS", version(minimum), "SDK", version(sdk))
+        if kind == 0x19:  # LC_SEGMENT_64
+            sections, = struct.unpack_from("<I", data, at+64)
+            require(size == 72 + 80*sections, "malformed segments")
+            for index in range(sections):
+                pos = at + 72 + 80*index
+                if data[pos:pos+16].rstrip(bytes(1)) == b"__text":
+                    n, offset = struct.unpack_from("<QI", data, pos+40)
+                    require(0 < n <= len(data)-offset, "invalid code section")
+                    print(name, "text SHA-256", hashlib.sha256(data[offset:offset+n]).hexdigest())
+        at += size
+
+
 def package(folder, sha, epoch):
     target = "-".join(subprocess.check_output(["go", "env", "GOOS", "GOARCH"], text=True).split())
     require(target in PDF, "unsupported platform")
@@ -128,6 +154,13 @@ def package(folder, sha, epoch):
             scan(component.name, payload, target)
             files[component.relative_to(root).as_posix()] = payload
     print("Native files SHA-256", file_set_digest(files))
+    print("Native compiler", cc)
+    bins = {"lite-scholar", "lite-pdf", "libpdfium." + PDF[target][0]}
+    for member in sorted(bins):
+        print(member, "SHA-256", hashlib.sha256(files[member]).hexdigest())
+        if target == "darwin-arm64" and member.startswith("lite-"):
+            mac_linkage(member, files[member])
+    print("Other files SHA-256", file_set_digest({k: v for k, v in files.items() if k not in bins}))
     print("Verified native runtime, upstream binary and notice contents.")
     output = folder / (name + ".tar.gz")
     archive(root, output, epoch)

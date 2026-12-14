@@ -53,6 +53,12 @@ builds and deliberately retain an incomplete composition.
   The report pairs installed versions with the source package, source
   version and a hash of each [copyright file](https://www.debian.org/doc/debian-policy/ch-docs.html).
   Some packages from the same source use one shared attribution file.
+  For HTTPS, the container copies the public CA bundle from the pinned
+  builder with its Debian attribution (CA-COPYRIGHT) and MPL-2.0 text.
+  See the [Debian sources](https://sources.debian.org/src/ca-certificates/)
+  and [Mozilla certificate data](https://searchfox.org/mozilla-central/source/security/nss/lib/ckfw/builtins).
+  The runtime inventory hashes these files separately. No private trust
+  material from the checkout or developer machine enters the image.
   Inspect the actual terms, corresponding sources, patches and license
   obligations before considering redistribution.
 - **Development tools.** Go checker modules and Playwright bundles are

@@ -10,7 +10,11 @@ COPY internal internal
 COPY Makefile LICENSE NOTICE ./
 COPY LICENSES/Go-BSD-3-Clause.txt bin/
 RUN --network=none make build && cp LICENSE NOTICE bin/ \
-    && install -d -m 0755 /runtime/opt \
+    && install -d -m 0755 /runtime/opt /runtime/etc/ssl/certs \
+    && install -m 0644 /etc/ssl/certs/ca-certificates.crt /runtime/etc/ssl/certs/ \
+    && install -m 0644 /usr/share/doc/ca-certificates/copyright bin/CA-COPYRIGHT \
+    && install -m 0644 /usr/share/common-licenses/MPL-2.0 bin/MPL-2.0 \
+    && test -s /runtime/etc/ssl/certs/ca-certificates.crt \
     && install -d -o 10001 -g 10001 -m 0700 /runtime/data \
     && cp -a bin /runtime/opt/lite \
     && find /runtime -exec touch -h -d '@0' {} +

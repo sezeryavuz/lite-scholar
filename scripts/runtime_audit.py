@@ -28,7 +28,7 @@ NATIVE = {
     "linux-arm64": "6399757af9b335e39d5b8ca366535b99313916af12ef86dc0a376ad5536916d8",
 }
 NOTICES = set(NOTICE_GROUPS)
-EXPECTED = {"opt/lite/licenses/" + name for name in NOTICES} | {
+EXPECTED = {"etc/ssl/certs/ca-certificates.crt", "opt/lite/CA-COPYRIGHT", "opt/lite/MPL-2.0"} | {"opt/lite/licenses/" + name for name in NOTICES} | {
     "opt/lite/" + name for name in ("lite-scholar", "lite-pdf", "libpdfium.so",
                                     "LICENSE", "NOTICE", "Go-BSD-3-Clause.txt", "PDFIUM-LICENSE")
 }
@@ -74,7 +74,7 @@ def layer(data, directories=None, evidence=None):
             name = safe_name(f.name)
             check_content(json.dumps(f.pax_headers).encode())
             if f.isdir():
-                require(name in (".", "opt", "opt/lite", "opt/lite/licenses", "data"),
+                require(name in (".", "opt", "opt/lite", "opt/lite/licenses", "data", "etc", "etc/ssl", "etc/ssl/certs"),
                         "unexpected runtime directory")
                 if directories is not None:
                     require(name not in directories, "duplicate runtime directory")
@@ -150,6 +150,12 @@ def inspect(stream, output=None):
     report = image_report(target, sha(metadata[manifest["Config"]]), config["rootfs"]["diff_ids"],
                           evidence[0], layers[order[1]][1])
     runtime = layers[order[1]][1]
+    roots = runtime["etc/ssl/certs/ca-certificates.crt"]
+    require(roots.count(b"-----BEGIN CERTIFICATE-----") >= 100 and
+            re.fullmatch(rb"(?:-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+-----END CERTIFICATE-----\n)+", roots),
+            "expected only public TLS roots")
+    require(b"Mozilla" in runtime["opt/lite/CA-COPYRIGHT"] and b"Mozilla Public License" in runtime["opt/lite/MPL-2.0"],
+            "missing trust store attribution")
     test_notices(target, runtime["opt/lite/PDFIUM-LICENSE"],
                  {name: runtime["opt/lite/licenses/" + name] for name in NOTICES})
     report_hash = save_report(report, output)
