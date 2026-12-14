@@ -40,6 +40,8 @@ acceptance. A package rehearsal is distinct from deployed verification.
 | Manual test isolation | ce23a43 | failed | A test build overlay did not replace the production transport. Two attempts used a public example search without credentials. A Crossref HTTP 200 response failed validation. Its raw body was not retained and the cause is unknown. This is a live compatibility gap, with no acceptance credit. |
 | Response copy coverage | 2e5c35d | failed | The complete provider suite exposed a reflection failure in the independent-copy check for a new unexported position field. Keep the field available to the check and exclude it from serialized data. |
 | Mixed deposits | 2e5c35d | passed | The [offline regression](../internal/provider/connected_test.go) initially lost all three synthetic rows. With networking denied it retained valid ranks 1 and 3, marked one omission and refused invalid envelopes, false totals and an all-invalid response. No further live test. |
+| Local test confinement | b205e75 | failed | Blanket network denial prevented a loopback test listener. Applying a second macOS sandbox around PDFium also caused five top-level document tests to fail during containment setup. |
+| Separated checks | b205e75 | passed | Clean macOS arm64 checkout. Nine packages with loopback only, then the document package separately with the native helper containment check active. In total 410 top-level passes, 12 optional skips, zero remaining failures. The provider race suite with outbound networking restricted to loopback passed 185 top-level tests including the independent-copy regression, with five skips. No provider request. |
 
 ## Development scope at d366b0a
 
