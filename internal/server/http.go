@@ -3,9 +3,9 @@ package server
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/subtle"
 	"database/sql"
 	"embed"
 	"encoding/base64"
@@ -55,23 +55,26 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
-	cache         provider.MetadataCache
-	flights       provider.Flights
-	VolumeOK      func() bool
-	generation    uint64
-	pending       map[string]chan struct{}
-	Lab           bool
-	Announcements bool
-	Briefs        bool
-	Store         *library.Store
-	Ledger        *policy.Ledger
-	Origin        string
-	Bootstrap     string
-	signing       []byte
-	sessions      map[string]*Principal
-	mu            sync.Mutex
-	clients       chan struct{}
-	uploads       chan struct{}
+	ownerKey       ed25519.PublicKey
+	challenge      string
+	challengeUntil time.Time
+	cache          provider.MetadataCache
+	flights        provider.Flights
+	VolumeOK       func() bool
+	generation     uint64
+	pending        map[string]chan struct{}
+	Lab            bool
+	Announcements  bool
+	Briefs         bool
+	Store          *library.Store
+	Ledger         *policy.Ledger
+	Origin         string
+	Bootstrap      string
+	signing        []byte
+	sessions       map[string]*Principal
+	mu             sync.Mutex
+	clients        chan struct{}
+	uploads        chan struct{}
 }
 
 func New(st *library.Store, l *policy.Ledger, origin string) *Server {
@@ -140,8 +143,26 @@ func (s *Server) auth(r *http.Request) (*Principal, string) {
 	}
 	return p, key
 }
+
+type problemWriter struct{ http.ResponseWriter }
+
 func send(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if body, ok := v.(M); ok && status >= 400 && body["error"] != nil {
+		target := w
+		if observed, ok := w.(*responseStatus); ok {
+			target = observed.ResponseWriter
+		}
+		if _, ok := target.(problemWriter); ok {
+			out := maps.Clone(body)
+			out["type"] = "about:blank"
+			out["title"] = http.StatusText(status)
+			out["status"] = status
+			out["instance"] = "urn:litescholar:" + requestID(w)
+			w.Header().Set("Content-Type", "application/problem+json")
+			v = out
+		}
+	}
 	w.WriteHeader(status)
 	w.Write(library.Canonical(v))
 }
@@ -173,6 +194,9 @@ func failure(w http.ResponseWriter, e error) {
 	}
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.EqualFold(r.Header.Get("Accept"), "application/problem+json") {
+		w = problemWriter{w}
+	}
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
@@ -232,6 +256,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "unsupported_version_or_route")
 		return
 	}
+	if path == "/v1/info" {
+		send(w, 200, s.identity())
+		return
+	}
 	if path == "/v1/openapi.json" {
 		send(w, 200, OpenAPI())
 		return
@@ -261,7 +289,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer clear(b)
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if !s.mounted() || r.Context().Err() != nil || e != nil || s.Bootstrap == "" || subtle.ConstantTimeCompare([]byte(s.Bootstrap), b) != 1 {
+		if !s.mounted() || r.Context().Err() != nil || e != nil || !s.login(b) {
 			fail(w, 401, "login")
 			return
 		}

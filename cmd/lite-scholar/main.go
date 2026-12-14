@@ -35,6 +35,9 @@ func run() error {
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
 	}
+	if cmd == "owner-new" || cmd == "owner-code" {
+		return signIn(cmd, os.Args[2:])
+	}
 	if cmd == "verify" {
 		return verify(os.Args[2:])
 	}
@@ -63,6 +66,7 @@ func run() error {
 	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
 	example := flags.Bool("example", false, "load the synthetic study in an empty directory")
+	owner := flags.String("owner-key", "", "Ed25519 owner public key for unattended startup")
 	host := flags.Bool("hosted", false, "require verified volume and runtime authentication")
 	fresh := flags.Bool("init-hosted", false, "initialize a new hosted volume once")
 	volume := flags.String("volume-id", "", "expected non-secret mount marker")
@@ -83,6 +87,11 @@ func run() error {
 	if *briefs && (*host || cmd != "serve") {
 		return fmt.Errorf("briefs require a local server")
 	}
+	if *owner != "" {
+		if _, e = publicKey(*owner); e != nil || cmd != "serve" {
+			return badOwner
+		}
+	}
 	if cmd == "restore" {
 		var revocations []string
 		if *denied != "" {
@@ -100,7 +109,7 @@ func run() error {
 		if e != nil {
 			return e
 		}
-		if cmd == "serve" {
+		if cmd == "serve" && *owner == "" {
 			bootstrap, e = loginCode()
 			if e != nil {
 				return e
@@ -115,7 +124,7 @@ func run() error {
 			return fmt.Errorf("provider usage history missing. Keep this library intact and restore a verified backup to a new directory")
 		}
 	}
-	if (cmd == "backup" || cmd == "check" || cmd == "storage" || cmd == "policy") && before != nil {
+	if (cmd == "backup" || cmd == "check" && !(*host && *fresh) || cmd == "storage" || cmd == "policy") && before != nil {
 		return fmt.Errorf("library missing")
 	}
 	st, e := library.Open(*root, *host)
@@ -197,7 +206,16 @@ func run() error {
 		}
 		app.VolumeOK = guard
 		app.Bootstrap = bootstrap
-	} else {
+	}
+	if *owner != "" {
+		key, _ := publicKey(*owner)
+		if err := app.SetOwnerKey(key); err != nil {
+			return badOwner
+		}
+		if !*host {
+			fmt.Println("Open", origin)
+		}
+	} else if !*host {
 		fmt.Printf("Open %s\nOne-time local code: %s\n", origin, app.Bootstrap)
 	}
 	srv := http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192, ErrorLog: log.New(io.Discard, "", 0)}

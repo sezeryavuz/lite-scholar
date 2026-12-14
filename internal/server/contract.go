@@ -18,6 +18,7 @@ const (
 )
 
 var operations = []operation{
+	{"GET", "/info", "identity", "public", "", "identity", "200", "Discover API version, health links and the current owner login method without credentials."},
 	{"GET", "/openapi.json", "contract", "public", "", "object", "200", "Read this interface without accessing a library."},
 	{"POST", "/session", "login", "bootstrap", "code", "session", "200", "Exchange one local code with the exact Origin header."},
 	{"GET", "/session", "session", "session", "", "session", "200", "Inspect the current identity, scopes and review revision."},

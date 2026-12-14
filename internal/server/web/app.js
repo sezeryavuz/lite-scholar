@@ -145,7 +145,7 @@ $('login').onsubmit=act(async()=>{
   const code=$('code').value.trim()
   $('code').value=''
   const r=await fetch('/v1/session',{method:'POST',body:code,redirect:'error'})
-  if(!r.ok) throw Error('Sign-in failed. Check the one-time code or restart the local service.')
+  if(!r.ok){await signInHelp();throw Error('Sign-in failed. Check the code or sign the current challenge again.')}
   await start()
 })
 $('logout').onclick=act(async()=>{await request('session',{},'DELETE');accessUpdates?.postMessage('logout');location.reload()})
@@ -844,7 +844,13 @@ $('locale').onclick=act(async()=>{
   for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['findings','Findings','Bulgular'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
   $('heading').textContent=question?(language==='tr'&&question.turkish?question.turkish:question.original):(language==='tr'?'Neyi araştırıyorsunuz?':'What are you investigating?')
 })
-start().catch(()=>{ $('code').focus() })
+async function signInHelp(){
+  const info=await request('info')
+  if(info.authentication==='ed25519'){
+    $('login-help').replaceChildren('Use owner-code with this trusted origin and challenge. Paste the signature below. Never enter your signing seed. ',el('code',info.origin+' '+info.challenge))
+  }
+}
+start().catch(()=>{ $('code').focus();signInHelp().catch(()=>{}) })
 function showOperations(x){
   const v=x.operations,u=x.storage,wrap=$('panel')
   const notices=[]

@@ -129,6 +129,8 @@ func models() M {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
+		"identity":    "service=string version=string contract=string health=string ready=string authentication=string credentials=string payable_usd=integer challenge?=string expires?=string origin?=string",
+		"problem":     "type=string title=string status=integer instance=string request_id?=string error=errorDetail",
 		"session":     "library=string csrf?=string announcements?=boolean briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
 		"client":      "run=string role?=string passages?=boolean alias?=string",
 		"clientGrant": "token=string actor=string expires=string scopes=string[] role=string run=string",
@@ -245,6 +247,7 @@ func describeOperation(op operation) M {
 		spec["parameters"] = params
 	}
 	responses := M{"default": M{"description": "Denied, invalid or unavailable. Inspect the HTTP status and error code.", "content": M{"application/json": M{"schema": schema("failure")}}}}
+	responses["default"].(M)["content"].(M)["application/problem+json"] = M{"schema": schema("problem")}
 	for _, code := range strings.Fields(op.Status) {
 		media := "application/json"
 		result := schema(outputFor(op, code))
@@ -285,7 +288,7 @@ func OpenAPI() M {
 	}
 	return M{
 		"openapi":    "3.1.0",
-		"info":       M{"title": "LiteScholar local research API", "version": "1.0.0", "description": "Local snapshots and controlled simulations only. Browser writes need the exact Origin and X-CSRF. Owner controls require a browser. Bearer clients have a single library, snapshot, expiry and limited scopes. Ordinary writes require an 8–128 byte Idempotency-Key for 24 hours. Use a fresh operation ID for each secret-management action."},
+		"info":       M{"title": "LiteScholar local research API", "version": apiVersion, "description": "Local snapshots and controlled simulations only. Browser writes need the exact Origin and X-CSRF. Owner controls require a browser. Bearer clients have a single library, snapshot, expiry and limited scopes. Ordinary writes require an 8–128 byte Idempotency-Key for 24 hours. Use a fresh operation ID for each secret-management action."},
 		"servers":    []M{{"url": "/v1"}},
 		"security":   []M{{"browser": []string{}}, {"client": []string{}}},
 		"components": M{"securitySchemes": M{"browser": M{"type": "apiKey", "in": "cookie", "name": "lite"}, "client": M{"type": "http", "scheme": "bearer"}}, "schemas": models()},

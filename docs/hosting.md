@@ -83,6 +83,55 @@ real operational review.
 ## Start and verify
 
 Mount identity and origin are deployment-specific public configuration.
+The examples below use a reserved domain.
+
+### Unattended restarts
+
+Use a dedicated Ed25519 owner key on a trusted workstation. The server
+receives only the public verification key. One installation gets its own
+pair. An operator who controls the executable or the public key can still
+take over the service. Treat changes to the startup command as privileged.
+
+For example, with a configured local password manager supporting the
+`pass` CLI, provision a **new unused entry** once on the workstation.
+The command on the left writes the private seed only to a pipe and prints
+the public key separately. Keep the encrypted credential and its recovery
+copy off the server. Never use this key as a provider or client credential.
+
+```sh
+bin/lite-scholar owner-new | pass insert --multiline litescholar/owner
+```
+
+On a fresh, verified mount run `check --hosted --init-hosted` once with
+the same data, volume and origin flags as below. Check the exit status.
+Then use the following permanent start command. Substitute the public
+key, actual HTTPS origin and recorded marker. Set PORT at runtime.
+
+```sh
+/opt/lite/lite-scholar serve --hosted --data /data \
+  --origin https://library.example.org --volume-id fixture-volume-1 \
+  --owner-key PUBLIC_VERIFICATION_KEY
+```
+
+No terminal is required. Open the private site and check the exact origin
+against your own configuration. On the trusted workstation, sign the fresh
+challenge shown by the login form. Never sign an unsolicited challenge.
+
+```sh
+pass show litescholar/owner | bin/lite-scholar owner-code \
+  --origin https://library.example.org --challenge CHALLENGE_FROM_LOGIN
+```
+
+Paste only the resulting signature into the one-time code field. It is
+valid for at most five minutes and one successful sign-in. Signing in
+again replaces the previous owner session. A restart discards the
+challenge, sessions and provider bindings. To rotate or recover a lost
+key, stop the instance, provision a new entry, replace the public key,
+restart and verify access. Never send the private seed to the service.
+Without the public key flag the original bootstrap remains available.
+
+### Pipe bootstrap
+
 The example below uses a reserved domain. An approved runtime supervisor
 must supply the one-time owner code **on standard input** and close the
 pipe. Generate a new high-entropy value for each start, 32–128 printable ASCII

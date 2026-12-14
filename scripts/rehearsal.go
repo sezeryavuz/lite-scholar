@@ -6,6 +6,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/sezeryavuz/lite-scholar/internal/library"
@@ -87,10 +89,23 @@ func call(path string, data any, want int) []byte {
 	return body
 }
 func obj(b []byte) M { var v M; must(json.Unmarshal(b, &v)); return v }
+
+var ownerSigningKey ed25519.PrivateKey
+
 func start() {
 	bootstrap := library.ID("one-time")
 	cmd = exec.Command(executable, "serve", "--hosted", "--data", "/data", "--origin", site, "--volume-id", "fixture-volume-1")
-	cmd.Stdin = strings.NewReader(bootstrap)
+	unattended := ownerSigningKey != nil
+	if unattended {
+		public := ownerSigningKey.Public().(ed25519.PublicKey)
+		cmd.Args = append(cmd.Args, "--owner-key", base64.RawURLEncoding.EncodeToString(public))
+	} else {
+		cmd.Stdin = strings.NewReader(bootstrap)
+		_, key, e := ed25519.GenerateKey(nil)
+		must(e)
+		ownerSigningKey = key
+		canaries = append(canaries, key, []byte(base64.RawURLEncoding.EncodeToString(key.Seed())))
+	}
 	logCapture.Reset()
 	cmd.Stdout, cmd.Stderr = &logCapture, &logCapture
 	canaries = append(canaries, []byte(bootstrap))
@@ -112,7 +127,20 @@ func start() {
 		time.Sleep(10 * time.Millisecond)
 	}
 	call("/v1/runs/s1/hits", nil, 401)
+	if unattended {
+		info := obj(call("/v1/info", nil, 200))
+		if info["origin"] != site || info["authentication"] != "ed25519" {
+			panic("unattended sign-in")
+		}
+		msg := library.JSON([]string{"LiteScholar owner sign-in v1", site, info["challenge"].(string)})
+		bootstrap = base64.RawURLEncoding.EncodeToString(ed25519.Sign(ownerSigningKey, msg))
+		canaries = append(canaries, []byte(bootstrap))
+	}
 	csrf = obj(call("/v1/session", bootstrap, 200))["csrf"].(string)
+	if unattended {
+		call("/v1/session", bootstrap, 401)
+		fmt.Println("Public key startup without stdin and one-use signature verified")
+	}
 }
 func checkPrivate(b []byte) {
 	for _, marker := range canaries {
