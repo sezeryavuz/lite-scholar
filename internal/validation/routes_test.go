@@ -62,6 +62,7 @@ func (m metrics) record(t *testing.T, q prompt, mode string, list []library.Hit,
 		m[name] = new(scores)
 	}
 	p, r := m[name].add(list, keys)
+	traceRanking(t, q.ID, mode, list, p, r)
 	if mode == "unfiltered-recent" || mode == "fusion" || mode == "discussions" || strings.HasPrefix(mode, "candidate-") {
 		t.Logf("%s %s P@10 %d/10 R@20 %d/10", q.ID, mode, p, r)
 	}

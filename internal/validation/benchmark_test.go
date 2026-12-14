@@ -239,6 +239,7 @@ func TestRetrieval(t *testing.T) {
 						metrics[key] = &scores{}
 					}
 					a, b := metrics[key].add(list, judged)
+					traceRanking(t, q.ID, mode, list, a, b)
 					if mode == "fusion" {
 						t.Logf("%s P@10 %d/10 R@20 %d/10 · study units %d", q.ID, a, b, len(units))
 					}
