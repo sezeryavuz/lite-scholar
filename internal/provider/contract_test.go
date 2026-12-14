@@ -296,6 +296,19 @@ func TestInterruptedSecondPage(t *testing.T) {
 	}
 }
 
+type timedFixture struct {
+	fixture Fixture
+	advance func(context.Context, time.Duration) error
+	delay   time.Duration
+}
+
+func (f timedFixture) RoundTrip(r *http.Request) (*http.Response, error) {
+	if e := f.advance(r.Context(), f.delay); e != nil {
+		return nil, e
+	}
+	return f.fixture.RoundTrip(r)
+}
+
 func TestThirtyTimedTrials(t *testing.T) {
 	if os.Getenv("LITE_TIMING") != "1" {
 		t.Skip("set LITE_TIMING=1 for the simulated 30-run matrix")
@@ -303,8 +316,9 @@ func TestThirtyTimedTrials(t *testing.T) {
 	var first, total, finalization []time.Duration
 	var attempts, decoded int
 	for i := range 30 {
-		sc := Scenario{Sources: []string{"openalex", "crossref", "hn_search", "hn_official", "mit", "trt", "nasa", "datacite", "pmc_cloud", "pmc_id", "pmc"}, TwoPages: true, Copy: true, Bilingual: true, delay: 200 * time.Millisecond}
+		sc := Scenario{Sources: []string{"openalex", "crossref", "hn_search", "hn_official", "mit", "trt", "nasa", "datacite", "pmc_cloud", "pmc_id", "pmc"}, TwoPages: true, Copy: true, Bilingual: true}
 		st, l, c, q := simulator(t, sc.Sources)
+		sc.wrapFixture = func(f Fixture) http.RoundTripper { return timedFixture{f, c.advance, 200 * time.Millisecond} }
 		start := c.t
 		real := time.Now()
 		r, e := sc.Discover(t.Context(), st, l, q, c.now, c.advance)

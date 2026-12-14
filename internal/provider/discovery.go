@@ -55,7 +55,7 @@ type Scenario struct {
 	AttemptLimit  int      `json:"-"`
 	tick          *library.Tick
 	allowed       func() bool
-	delay         time.Duration
+	wrapFixture   func(Fixture) http.RoundTripper
 }
 
 func (sc Scenario) Preview() ([]Template, error) {
@@ -766,8 +766,8 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		}
 		return (sc.allowed == nil || sc.allowed()) && g.Actor == "fixture" && g.Project == "synthetic" && g.Library == st.Library && g.Plan == library.Digest(t)
 	}}
-	if sc.delay > 0 && sleep != nil {
-		b.Transport = timedFixture{fixture, sleep, sc.delay}
+	if sc.wrapFixture != nil {
+		b.Transport = sc.wrapFixture(fixture)
 	}
 	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, prior: map[string]library.Coverage{}, originals: map[string]library.Edition{}, checked: map[string]bool{}, run: library.Run{Tick: sc.tick, ID: library.ID("run"), Base: sc.Base, Created: now().UTC().Format(time.RFC3339), Mode: "simulation"}}
 	x.run.FixturePhase = "initial"
@@ -817,19 +817,6 @@ func (sc Scenario) Discover(ctx context.Context, st *library.Store, l *policy.Le
 		x.run.Sources = append(x.run.Sources, library.Coverage{Source: id, Status: "disabled", Reason: reason, Checkpoint: "unchanged"})
 	}
 	return x.finish(q)
-}
-
-type timedFixture struct {
-	fixture Fixture
-	advance func(context.Context, time.Duration) error
-	delay   time.Duration
-}
-
-func (f timedFixture) RoundTrip(r *http.Request) (*http.Response, error) {
-	if e := f.advance(r.Context(), f.delay); e != nil {
-		return nil, e
-	}
-	return f.fixture.RoundTrip(r)
 }
 
 func (x *simulationState) finish(q library.Question) (library.Run, error) {
