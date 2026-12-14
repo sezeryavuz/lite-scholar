@@ -85,10 +85,10 @@ func readInventory(root, expected string) (Inventory, error) {
 	var inv Inventory
 	path := filepath.Join(root, "inventory.json")
 	fi, e := os.Lstat(path)
-	if e != nil || !fi.Mode().IsRegular() || fi.Size() > 16*MiB || len(expected) != 64 {
+	if e != nil || !SingleFile(fi) || fi.Size() > 16*MiB || len(expected) != 64 {
 		return inv, Damaged
 	}
-	f, e := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, e := openSingle(path)
 	if e != nil {
 		return inv, Damaged
 	}
@@ -110,13 +110,13 @@ func copyFile(root, path, dest string) (string, error) {
 	if real, e := filepath.EvalSymlinks(source); e != nil || real != source {
 		return "", Damaged
 	}
-	in, e := os.OpenFile(source, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	in, e := openSingle(source)
 	if e != nil {
 		return "", e
 	}
 	defer in.Close()
 	fi, e := in.Stat()
-	if e != nil || !fi.Mode().IsRegular() || fi.Size() < 0 || (strings.HasPrefix(path, "objects/") && fi.Size() > 25*MiB) {
+	if e != nil || !SingleFile(fi) || fi.Size() < 0 || (strings.HasPrefix(path, "objects/") && fi.Size() > 25*MiB) {
 		return "", Damaged
 	}
 	if Free(dest)-fi.Size() < 512*MiB+65536 {
@@ -219,6 +219,9 @@ func (s *Store) Backup(dest string) (string, error) {
 			if h == "" {
 				continue
 			}
+			if len(h) != 64 {
+				return "", Damaged
+			}
 			key := "objects/sha256/" + h[:2] + "/" + h
 			if inventory.Files[key] != "" {
 				continue
@@ -286,7 +289,7 @@ func Restore(source, dest, expected string, revoked []string) error {
 			return Damaged
 		}
 		fi, e := os.Lstat(filepath.Join(root, k))
-		if e != nil || !fi.Mode().IsRegular() {
+		if e != nil || !SingleFile(fi) {
 			return Damaged
 		}
 		if Free(stage)-fi.Size() < 512*MiB {

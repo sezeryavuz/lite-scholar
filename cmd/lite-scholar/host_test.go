@@ -33,7 +33,7 @@ func TestUntrustedBootstrap(t *testing.T) {
 	}
 }
 func TestVolumeGuardLatchesAfterChange(t *testing.T) {
-	for _, item := range []string{"mount", "marker", "directory", ".volume-id", "library.sqlite", "admission.sqlite", "writer.lock", "objects", "objects/sha256", "staging", "cache", "diagnostics"} {
+	for _, item := range []string{"mount", "marker", "linked marker", "linked database", "directory", ".volume-id", "library.sqlite", "admission.sqlite", "writer.lock", "objects", "objects/sha256", "staging", "cache", "diagnostics"} {
 		t.Run(item, func(t *testing.T) {
 			base := t.TempDir()
 			root := filepath.Join(base, "volume")
@@ -60,6 +60,17 @@ func TestVolumeGuardLatchesAfterChange(t *testing.T) {
 			}
 			path := filepath.Join(root, item)
 			switch item {
+			case "linked marker", "linked database":
+				name := ".volume-id"
+				if item == "linked database" {
+					name = "library.sqlite"
+				}
+				if os.Link(filepath.Join(root, name), filepath.Join(base, "linked")) != nil {
+					t.Fatal("fixture link")
+				}
+				if _, err := volumeGuard(root, "example-volume", info); err == nil {
+					t.Fatal("shared file at startup")
+				}
 			case "mount":
 				write(info, "2"+mount)
 			case "marker":
@@ -78,6 +89,10 @@ func TestVolumeGuardLatchesAfterChange(t *testing.T) {
 				t.Fatal("failed open")
 			}
 			switch item {
+			case "linked marker", "linked database":
+				if os.Remove(filepath.Join(base, "linked")) != nil {
+					t.Fatal("restore fixture")
+				}
 			case "mount":
 				write(info, mount)
 			case "marker":

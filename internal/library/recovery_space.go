@@ -27,7 +27,7 @@ func (s *Store) validatePad() (os.FileInfo, error) {
 	if !ok || stat.Nlink != 1 || int(stat.Uid) != os.Geteuid() {
 		return nil, Damaged
 	}
-	f, e := os.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, e := openSingle(name)
 	if e != nil {
 		return nil, Damaged
 	}
@@ -113,7 +113,7 @@ func (s *Store) reserveWithdrawal() (func(), error) {
 		return nil, e
 	}
 	fi, e := os.Lstat(filepath.Join(s.Root, "library.sqlite"))
-	if e != nil || !fi.Mode().IsRegular() || fi.Size() > 1<<50 {
+	if e != nil || !SingleFile(fi) || fi.Size() > 1<<50 {
 		return nil, Damaged
 	}
 	journal := 2*fi.Size() + MiB

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
 
 var lostVolume = errors.New("data volume changed or unavailable, stop and verify before restarting")
@@ -67,7 +69,7 @@ func volumeIdentity(root, expected, infoPath string) (string, error) {
 	}
 	defer file.Close()
 	marker, err := file.Stat()
-	if err != nil || !marker.Mode().IsRegular() || marker.Size() > 128 {
+	if err != nil || !library.SingleFile(marker) || marker.Size() > 128 {
 		return "", lostVolume
 	}
 	value, err := io.ReadAll(io.LimitReader(file, 129))
@@ -89,7 +91,7 @@ func volumeGuard(root, expected, infoPath string) (func() bool, error) {
 		path := filepath.Join(root, name)
 		fi, err := os.Lstat(path)
 		dir := name == "." || name == "objects" || name == "objects/sha256" || name == "cache" || name == "diagnostics" || name == "staging"
-		if err != nil || dir && !fi.IsDir() || !dir && !fi.Mode().IsRegular() {
+		if err != nil || dir && !fi.IsDir() || !dir && !library.SingleFile(fi) {
 			return nil, lostVolume
 		}
 		pinned[path] = fi
@@ -106,7 +108,7 @@ func volumeGuard(root, expected, infoPath string) (func() bool, error) {
 		}
 		for path, original := range pinned {
 			current, err := os.Lstat(path)
-			if err != nil || !os.SameFile(original, current) {
+			if err != nil || !os.SameFile(original, current) || !original.IsDir() && !library.SingleFile(current) {
 				lost.Store(true)
 				return false
 			}

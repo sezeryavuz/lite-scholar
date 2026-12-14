@@ -37,13 +37,8 @@ func (s *Store) resolveIntake(h string) error {
 		return Damaged
 	}
 	path := filepath.Join(s.Root, "staging", "pending-"+h)
-	f, e := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, e := openSingle(path)
 	if e != nil {
-		return Damaged
-	}
-	info, e := f.Stat()
-	if e != nil || !info.Mode().IsRegular() {
-		f.Close()
 		return Damaged
 	}
 	data, e := io.ReadAll(io.LimitReader(f, 66))

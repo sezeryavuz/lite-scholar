@@ -75,7 +75,7 @@ func (s *Store) measure() (Footprint, error) {
 		if e != nil {
 			return e
 		}
-		if i.Mode()&os.ModeSymlink != 0 {
+		if !i.IsDir() && !SingleFile(i) {
 			return Damaged
 		}
 		if i.IsDir() {

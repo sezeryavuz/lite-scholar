@@ -179,19 +179,29 @@ func Open(root string, host bool) (s *Store, err error) {
 	if err != nil {
 		return nil, Damaged
 	}
-	// Reject links before opening SQLite or creating child directories.
+	// Reject symbolic and hard links before opening SQLite or creating child directories.
 	// The private root may be reached through a system alias such as /tmp.
 	if err = filepath.WalkDir(root, func(_ string, d os.DirEntry, err error) error {
-		if err != nil || d.Type()&os.ModeSymlink != 0 || !d.IsDir() && !d.Type().IsRegular() {
+		if err != nil || d.Type()&os.ModeSymlink != 0 {
 			return Damaged
+		}
+		if !d.IsDir() {
+			info, err := d.Info()
+			if err != nil || !SingleFile(info) {
+				return Damaged
+			}
 		}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
-	f, e := os.OpenFile(filepath.Join(root, "writer.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	f, e := os.OpenFile(filepath.Join(root, "writer.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 	if e != nil {
 		return nil, e
+	}
+	if fi, err := f.Stat(); err != nil || !SingleFile(fi) {
+		f.Close()
+		return nil, Damaged
 	}
 	if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
 		f.Close()
@@ -215,7 +225,7 @@ func Open(root string, host bool) (s *Store, err error) {
 		}
 	}
 	if !fresh {
-		if i, e := os.Lstat(name); e != nil || !i.Mode().IsRegular() {
+		if i, e := os.Lstat(name); e != nil || !SingleFile(i) {
 			return nil, Damaged
 		}
 	}
@@ -325,7 +335,7 @@ func (s *Store) Check() error {
 			if !inventoryName("objects/sha256/" + h[:min(2, len(h))] + "/" + h) {
 				return Damaged
 			}
-			f, e := os.OpenFile(filepath.Join(s.Root, "objects/sha256", h[:2], h), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+			f, e := openSingle(filepath.Join(s.Root, "objects/sha256", h[:2], h))
 			if e != nil {
 				return Damaged
 			}
@@ -347,7 +357,7 @@ func (s *Store) object(h string) ([]byte, error) {
 	if _, err := hex.DecodeString(h); err != nil {
 		return nil, Damaged
 	}
-	f, err := os.OpenFile(filepath.Join(s.Root, "objects/sha256", h[:2], h), os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	f, err := openSingle(filepath.Join(s.Root, "objects/sha256", h[:2], h))
 	if err != nil {
 		return nil, Damaged
 	}

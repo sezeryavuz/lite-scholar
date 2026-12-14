@@ -92,7 +92,7 @@ func Open(root string, now func() time.Time) (*Ledger, error) {
 	path := filepath.Join(root, "admission.sqlite")
 	fi, stat := os.Lstat(path)
 	fresh := os.IsNotExist(stat)
-	if !fresh && (stat != nil || !fi.Mode().IsRegular() || fi.Size() == 0) {
+	if !fresh && (stat != nil || !library.SingleFile(fi) || fi.Size() == 0) {
 		return nil, library.Damaged
 	}
 	u := url.URL{Scheme: "file", Path: path}
