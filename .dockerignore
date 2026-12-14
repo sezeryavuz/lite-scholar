@@ -19,6 +19,7 @@
 !internal/provider/profiles.tsv
 !internal/server/web/app.css
 !internal/server/web/app.js
+!internal/server/web/page.js
 !internal/server/web/strategy.js
 !internal/server/web/compare.js
 !internal/server/web/options.js

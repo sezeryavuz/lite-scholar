@@ -91,6 +91,32 @@ def negative_control():
     raise AssertionError("canary accepted")
 
 
+def build_inputs(rules, paths):
+    # Keep a closed list of exceptions. In particular, allowing the entire
+    # browser directory would also send stray files to the image builder.
+    require(rules and rules[0] == "**" and all(r == r.strip() for r in rules),
+            "context must exclude by default and use explicit patterns")
+    tracked = set(paths)
+    assets = {p for p in tracked if p.startswith("internal/server/web/")}
+    require(all(re.fullmatch(r"internal/server/web/[a-z-]+\.(?:css|html|js)", p) for p in assets),
+            "unapproved browser asset")
+    exact = {"LICENSE", "NOTICE", "LICENSES/Go-BSD-3-Clause.txt", "Makefile", "go.mod", "go.sum",
+             "helpers/pdf/main.c", "helpers/pdf/isolation.h", "helpers/pdf/build.sh",
+             "internal/provider/profiles.tsv", "api/openapi.json", "scripts/smoke.sh"}
+    exact.update("testdata/bench/"+name+".json" for name in ("corpus", "judgments", "replay", "replay-labels"))
+    packages = ["cmd/lite-scholar"]+["internal/"+name for name in
+                ("document", "exchange", "library", "policy", "provider", "server", "validation")]
+    expected = assets | exact | {directory+"/*.go" for directory in packages}
+    allowed = [line[1:] for line in rules if line.startswith("!")]
+    require(set(allowed) == expected and len(allowed) == len(expected) and exact <= tracked,
+            "missing or unexpected build input")
+    for directory in packages:
+        root = Path(directory)
+        require(root.is_dir() and not root.is_symlink() and
+                all(p.as_posix() in tracked and p.is_file() and not p.is_symlink()
+                    for p in root.glob("*.go")), "unreviewed Go input in build context")
+
+
 def verify():
     require(not sys.flags.optimize, "disable optimization during checks")
     negative_control()
@@ -130,7 +156,15 @@ def verify():
         'ENTRYPOINT ["/opt/lite/lite-scholar"]', 'CMD ["serve","--data","/data"]',
     ], "unexpected final stage")
     allow = Path(".dockerignore").read_text().splitlines()
-    require(allow[0] == "**" and "!**" not in allow and "!." not in allow, "unsafe context")
+    paths = git("ls-files", "-z").decode().rstrip("\0").split("\0")
+    build_inputs(allow, paths)
+    for unsafe in (allow + ["!internal/server/web/*"], allow + [" !local"],
+                   [line for line in allow if line != "!internal/server/web/page.js"]):
+        try:
+            build_inputs(unsafe, paths)
+        except ValueError:
+            continue
+        raise AssertionError("unreviewed or incomplete context accepted")
     require("COPY . " not in docker, "unbounded context copy")
     for yaml in Path(".github/workflows").glob("*.yml"):
         text = yaml.read_text()
@@ -140,7 +174,6 @@ def verify():
                 "checkout credentials could persist")
         require("pull_request_target" not in text and "secrets." not in text and "self-hosted" not in text,
                 "privileged workflow")
-    paths = git("ls-files", "-z").decode().rstrip("\0").split("\0")
     for name in paths:
         path = Path(name)
         require(not path.is_symlink() and path.is_file(), "unsupported tracked input")
@@ -155,7 +188,7 @@ def verify():
             require(path.suffix == ".png" and data.startswith(b"\x89PNG\r\n\x1a\n"), "unexpected binary")
             require(len(data) <= 512*1024 and all(tag not in data for tag in (b"tEXt", b"eXIf", b"iTXt", b"zTXt")),
                     "review image size or metadata")
-    print(f"Reviewed {len(paths)} tracked inputs and {len(LOCKED)} pinned files. Both negative controls rejected.")
+    print(f"Reviewed {len(paths)} tracked inputs and {len(LOCKED)} pinned files. Rejected two source and three build-context controls.")
     if "--history" in sys.argv:
         require(git("rev-parse", "--is-shallow-repository").strip() == b"false", "full clone required")
         seen = set()
