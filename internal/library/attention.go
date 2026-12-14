@@ -77,21 +77,36 @@ func timeline(r Run, editions map[string]Edition, events []Event) []TimeRow {
 	return out
 }
 
+type TopicOrigin struct {
+	Run     string `json:"run"`
+	Hash    string `json:"sha256,omitempty"`
+	Edition string `json:"edition"`
+	Source  string `json:"source"`
+	Lane    string `json:"lane"`
+	Date    string `json:"date"`
+}
+
 type Phrase struct {
-	Name      string `json:"phrase,omitempty"`
-	Previous  int    `json:"previous"`
-	Current   int    `json:"current"`
-	State     string `json:"state,omitempty"`
-	Candidate bool   `json:"candidate,omitempty"`
+	Name      string        `json:"phrase,omitempty"`
+	Previous  int           `json:"previous"`
+	Current   int           `json:"current"`
+	State     string        `json:"state,omitempty"`
+	Candidate bool          `json:"candidate,omitempty"`
+	Earlier   []TopicOrigin `json:"previous_examples,omitempty"`
+	Examples  []TopicOrigin `json:"current_examples,omitempty"`
 }
 type AttentionReport struct {
 	Version  string   `json:"version,omitempty"`
 	Previous int      `json:"previous_eligible"`
 	Current  int      `json:"current_eligible"`
+	Samples  int      `json:"current_snapshots"`
+	Prior    int      `json:"previous_snapshots"`
 	Unknown  int      `json:"undated"`
+	Boundary int      `json:"boundary_dates"`
 	From     string   `json:"from,omitempty"`
 	Through  string   `json:"through,omitempty"`
 	Reason   string   `json:"reason,omitempty"`
+	More     int      `json:"more_phrases"`
 	Phrases  []Phrase `json:"phrases,omitempty"`
 }
 
@@ -102,16 +117,32 @@ func observedAt(r Run) time.Time {
 	at, _ := time.Parse(time.RFC3339, r.Created)
 	return at
 }
-func comparable(a, b Run) bool {
-	if !a.Complete || !b.Complete || a.Lineage != b.Lineage || a.Mode != b.Mode || len(a.Sources) != len(b.Sources) {
+
+// A scheduler may change the order of reads. Compare the same multiset of
+// source, variant, page, connector and clock, never just the same result count.
+func sameSample(older, newer Run) bool {
+	if !older.Complete || !newer.Complete || older.Lineage != newer.Lineage || older.Question != newer.Question || older.Mode != newer.Mode || older.Recipe != newer.Recipe ||
+		len(older.Sources) == 0 || len(older.Sources) != len(newer.Sources) ||
+		(older.Tick == nil) != (newer.Tick == nil) || older.Tick != nil && (older.Tick.ID == "" || older.Tick.ID != newer.Tick.ID) ||
+		older.Manual != nil || newer.Manual != nil || older.Context != nil || newer.Context != nil || older.Graph != nil || newer.Graph != nil {
 		return false
 	}
-	if observedAt(b).Sub(observedAt(a)) != 7*24*time.Hour {
-		return false
+	type key struct {
+		source, operation, route, connector, clock, loss string
+		page                                             int
 	}
-	for i, old := range a.Sources {
-		n := b.Sources[i]
-		if n.Source != old.Source || n.Operation != old.Operation || n.Route != old.Route || n.Connector != old.Connector || n.Page != old.Page || n.Clock != old.Clock {
+	balance := map[key]int{}
+	for i, list := range [][]Coverage{older.Sources, newer.Sources} {
+		for _, c := range list {
+			if !one(c.Status, "ok", "empty") || c.Preserved || c.Skipped != 0 || len(c.Frontier) > 0 {
+				return false
+			}
+			k := key{c.Source, c.Operation, c.Route, c.Connector, c.Clock, c.Loss, c.Page}
+			balance[k] += 1 - 2*i
+		}
+	}
+	for _, n := range balance {
+		if n != 0 {
 			return false
 		}
 	}
@@ -125,32 +156,73 @@ var topics = map[string][]string{
 }
 
 type phraseCounts struct {
-	groups  map[string]bool
-	phrases map[string]map[string]bool
-	undated int
+	start, end                             time.Time
+	groups                                 map[string]bool
+	phrases                                map[string]map[string]int
+	examples                               []TopicOrigin
+	seen                                   map[[2]string]bool
+	undated, boundary, samples, titleBytes int
+	limited                                bool
 }
 
-// Count a story and its replies once. A dated news origin can likewise
-// contribute at most one observation per phrase and window.
+func topicWindow(end time.Time) phraseCounts {
+	end = end.UTC()
+	return phraseCounts{
+		start: end.AddDate(0, 0, -7), end: end, groups: map[string]bool{},
+		phrases: map[string]map[string]int{}, seen: map[[2]string]bool{},
+	}
+}
+
 func countTopics(r Run) phraseCounts {
-	count := phraseCounts{groups: map[string]bool{}, phrases: map[string]map[string]bool{}}
-	end := observedAt(r)
-	start := end.AddDate(0, 0, -7)
+	count := topicWindow(observedAt(r))
+	count.read(r, nil)
+	return count
+}
+
+// Newest observations come first. Count each title once, and never let ten
+// replies, successive edits or a repeatedly returned news item add ten roots.
+func (count *phraseCounts) read(r Run, removed map[[2]string]bool) {
+	count.samples++
 	for _, h := range r.Hits {
-		if !one(h.Lane, "discussion", "news") || h.Status == "deleted" || one(h.Source, "local", "neurips", "research_blog") || h.SelectedFile {
+		if !one(h.Lane, "discussion", "news") || one(h.Source, "local", "neurips", "research_blog") || h.SelectedFile {
 			continue
 		}
-		eligible := false
+		key := [2]string{h.Source, h.Native}
+		if h.Native == "" {
+			key[1] = h.Edition
+		}
+		if count.seen[key] || removed[key] {
+			continue
+		}
+		count.titleBytes += len(h.Title)
+		if len(count.seen) >= 4096 || count.titleBytes > 256*1024 {
+			count.limited = true
+			return
+		}
+		count.seen[key] = true
+		if one(h.Status, "deleted", "revoked", "absent") {
+			if removed != nil {
+				removed[key] = true
+			}
+			continue
+		}
 		if at, err := time.Parse(time.RFC3339, h.Date); err == nil {
-			eligible = !at.Before(start) && at.Before(end)
-		} else if _, err := time.Parse(time.DateOnly, h.Date); err == nil {
-			// Use only complete days. Keep the publication precision unchanged.
-			eligible = h.Date > start.Format(time.DateOnly) && h.Date < end.Format(time.DateOnly)
+			if at.Before(count.start) || !at.Before(count.end) {
+				continue
+			}
+		} else if day, err := time.Parse(time.DateOnly, h.Date); err == nil {
+			// A whole UTC date is usable only when all of it lies in the
+			// window. Never assign a publication time to a date-only item.
+			next := day.AddDate(0, 0, 1)
+			if !next.After(count.start) || !day.Before(count.end) {
+				continue
+			}
+			if day.Before(count.start) || next.After(count.end) {
+				count.boundary++
+				continue
+			}
 		} else {
 			count.undated++
-			continue
-		}
-		if !eligible {
 			continue
 		}
 		group := h.Lane + "/" + h.Family
@@ -158,11 +230,15 @@ func countTopics(r Run) phraseCounts {
 			group = h.Lane + "/" + h.Source
 		}
 		count.groups[group] = true
-		add := func(key string) {
-			if count.phrases[key] == nil {
-				count.phrases[key] = map[string]bool{}
+		pos := len(count.examples)
+		count.examples = append(count.examples, TopicOrigin{Run: r.ID, Edition: h.Edition, Source: h.Source, Lane: h.Lane, Date: h.Date, Hash: h.Hash})
+		add := func(name string) {
+			if count.phrases[name] == nil {
+				count.phrases[name] = map[string]int{}
 			}
-			count.phrases[key][group] = true
+			if _, ok := count.phrases[name][group]; !ok {
+				count.phrases[name][group] = pos
+			}
 		}
 		title := " " + titleKey(h.Title, h.Language) + " "
 		for key, variants := range topics {
@@ -184,43 +260,105 @@ func countTopics(r Run) phraseCounts {
 			}
 		}
 	}
-	return count
+}
+
+func (count *phraseCounts) contributors(name string) ([]string, []TopicOrigin) {
+	var groups []string
+	for group := range count.phrases[name] {
+		groups = append(groups, group)
+	}
+	slices.Sort(groups)
+	var examples []TopicOrigin
+	for _, group := range groups[:min(6, len(groups))] {
+		examples = append(examples, count.examples[count.phrases[name][group]])
+	}
+	return groups, examples
+}
+
+const trendGap = "Comparison suppressed. Coverage, routes, clocks or observation times differ, or the history has a gap."
+
+// Read at most 14 snapshots through the rights-aware store. A missed daily
+// step cannot substitute for a week. Compare only complete periods under the
+// same calendar. Manual and weekly pairs must be exactly seven days apart.
+func (s *Store) topicSamples(r Run) (phraseCounts, phraseCounts, string) {
+	end := observedAt(r)
+	current := topicWindow(end)
+	previous := topicWindow(current.start)
+	span := 1
+	if r.Tick != nil {
+		sub, e := s.readSubscription(r.Tick.ID)
+		if e != nil || sub.Lineage != r.Lineage || !one(sub.Period, "daily", "weekly") {
+			return countTopics(r), phraseCounts{}, trendGap
+		}
+		if sub.Period == "daily" {
+			span = 7
+		}
+	}
+	removed := map[[2]string]bool{}
+	step := 7 * 24 * time.Hour / time.Duration(span)
+	next := r
+	for i := range 2 * span {
+		if i > 0 {
+			older, e := s.Run(next.Base)
+			if e != nil || !sameSample(older, r) || observedAt(next).Sub(observedAt(older)) != step {
+				if current.samples < span {
+					current = countTopics(r)
+				}
+				reason := trendGap
+				if span == 7 {
+					reason = "Comparison suppressed. This calendar needs fourteen consecutive daily snapshots with complete, matching coverage."
+				}
+				return current, phraseCounts{}, reason
+			}
+			next = older
+		}
+		dest := &current
+		if i >= span {
+			dest = &previous
+		}
+		dest.read(next, removed)
+		if dest.limited {
+			return countTopics(r), phraseCounts{}, "Comparison suppressed. The window exceeds the title or item limit."
+		}
+	}
+	return current, previous, ""
 }
 
 func (s *Store) attention(r Run) AttentionReport {
-	end := observedAt(r)
-	report := AttentionReport{Version: "topics/1", From: end.AddDate(0, 0, -7).UTC().Format(time.RFC3339), Through: end.UTC().Format(time.RFC3339)}
-	base, e := s.Run(r.Base)
-	ok := e == nil && comparable(base, r)
-	if !ok {
-		report.Reason = "Different or incomplete coverage, language, sampling or observation windows. Comparison suppressed."
+	current, prev, reason := s.topicSamples(r)
+	report := AttentionReport{Version: "topics/2", From: current.start.Format(time.RFC3339), Through: current.end.Format(time.RFC3339),
+		Reason: reason, Current: len(current.groups), Previous: len(prev.groups), Samples: current.samples, Prior: prev.samples, Unknown: current.undated, Boundary: current.boundary}
+	if current.limited {
+		report.Reason = "Comparison suppressed. This snapshot exceeds 4,096 items or 256 KiB of titles. Counts are partial."
 	}
-	prev, current := countTopics(base), countTopics(r)
-	report.Previous = len(prev.groups)
-	report.Current = len(current.groups)
-	report.Unknown = current.undated
 	var names []string
 	for name, groups := range current.phrases {
-		_, known := topics[name]
-		if known || len(groups) >= 2 {
+		if _, known := topics[name]; known || len(groups) >= 2 {
 			names = append(names, name)
 		}
 	}
-	slices.Sort(names)
-	for _, name := range names {
-		if len(report.Phrases) == 24 {
-			break
+	slices.SortFunc(names, func(a, b string) int {
+		_, ka := topics[a]
+		_, kb := topics[b]
+		if ka != kb {
+			if ka {
+				return -1
+			}
+			return 1
 		}
-		var a, b []string
-		for id := range prev.phrases[name] {
-			a = append(a, id)
+		if n := len(current.phrases[b]) - len(current.phrases[a]); n != 0 {
+			return n
 		}
-		for id := range current.phrases[name] {
-			b = append(b, id)
-		}
-		metric := Attention(a, b, report.Current, ok)
+		return strings.Compare(a, b)
+	})
+	report.More = max(0, len(names)-24)
+	for _, name := range names[:min(len(names), 24)] {
+		a, earlier := prev.contributors(name)
+		b, examples := current.contributors(name)
+		metric := Attention(a, b, report.Current, reason == "" && !current.limited)
 		_, known := topics[name]
-		report.Phrases = append(report.Phrases, Phrase{name, metric.Previous, metric.Current, metric.State, !known})
+		report.Phrases = append(report.Phrases, Phrase{Name: name, Previous: metric.Previous, Current: metric.Current,
+			State: metric.State, Candidate: !known, Earlier: earlier, Examples: examples})
 	}
 	return report
 }

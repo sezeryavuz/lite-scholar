@@ -56,7 +56,7 @@ func (s *Store) Subscriptions(owner string) ([]Subscription, error) {
 	}
 	return out, rows.Err()
 }
-func (s *Store) Subscription(id, actor string) (Subscription, error) {
+func (s *Store) readSubscription(id string) (Subscription, error) {
 	var v Subscription
 	var data []byte
 	if s.DB.QueryRow("select content from checkpoint where k=? and substr(k,1,4)='sub_'", id).Scan(&data) != nil {
@@ -64,6 +64,14 @@ func (s *Store) Subscription(id, actor string) (Subscription, error) {
 	}
 	if json.Unmarshal(data, &v) != nil || v.Library != s.Library || v.ID != id {
 		return v, Damaged
+	}
+	return v, nil
+}
+
+func (s *Store) Subscription(id, actor string) (Subscription, error) {
+	v, err := s.readSubscription(id)
+	if err != nil {
+		return Subscription{}, err
 	}
 	if actor != v.Owner {
 		return Subscription{}, Missing
