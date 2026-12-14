@@ -98,7 +98,7 @@ async function request(path,body,method,signal,expected) {
   return value
 }
 function eraseInputs(root) {
-  for(const input of root.querySelectorAll('input[type="password"]'))input.value=''
+  for(const input of root.querySelectorAll('input[type="password"],input[data-sensitive]'))input.value=''
 }
 window.addEventListener('pagehide',()=>eraseInputs(document))
 function panel(name,...nodes) {
@@ -148,6 +148,7 @@ $('login').onsubmit=act(async()=>{
   if(!r.ok){await signInHelp();throw Error('Sign-in failed. Check the code or sign the current challenge again.')}
   await start()
 })
+$('public-search').onclick=act(connections)
 $('logout').onclick=act(async()=>{await request('session',{},'DELETE');accessUpdates?.postMessage('logout');location.reload()})
 $('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
 $('new').onclick=()=>{
@@ -257,11 +258,11 @@ async function openRun(id,target){
   if(ticket!==navigation)return
   run=snapshot;hits=items
   for(const b of $('tools').querySelectorAll('button'))b.disabled=false
-  $('mode').textContent=(run.mode==='attachment'?'Local file comparison':run.mode==='copy'?'Simulated copy inspection':run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
+  $('mode').textContent=(run.mode==='connected'?localize('Provider search','Sağlayıcı araması'):run.mode==='practice'?localize('Offline exercise','Çevrimdışı örnek'):run.mode==='attachment'?'Local file comparison':run.mode==='copy'?'Simulated copy inspection':run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base && $('runs').options.length<2
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
-  const coverage=gaps.length?'Partial coverage · '+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
+  const coverage=gaps.length?localize('Partial coverage · ','Kısmi kapsama · ')+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion'&&h.source!=='local'&&!h.selected_file).map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
@@ -292,6 +293,12 @@ async function openRun(id,target){
   attachmentCoverage(run,$('coverage'))
   if(run.mode==='simulation'&&!run.schedule)windowActions(run,question,$('coverage'))
   if(run.mode==='simulation'&&seeds.length)$('coverage').append(button('Trace citations',()=>pickGraph(seeds)))
+  if(run.discovery_plan&&run.mode==='connected'){
+    const current=run
+    const actions=row(button(localize('Preview public refresh','Dış yenilemeyi önizle'),()=>previewPublic({...current.discovery_plan,base:current.id,resume:false})))
+    if(!run.coverage_complete&&!run.discovery_plan.file_sha256)actions.append(button(localize('Preview missing routes','Eksik istekleri önizle'),()=>previewPublic({...current.discovery_plan,base:current.id,resume:true})))
+    $('coverage').append(actions)
+  }
   if(run.graph)$('coverage').append(drawGraph(run.graph))
   if(run.windows?.length) {
     const details=run.windows.map(p=>el('p',[p.source,p.basis,p.from,p.through,p.gap?'Gap · '+p.gap:p.checked?'Checked '+p.checked:'No recorded check time',p.high?'High water '+p.high+' · '+p.ties.length+' tied identifiers':'',p.cursor_expires?'Cursor expires '+p.cursor_expires:''].filter(Boolean).join(' · ')))
@@ -319,7 +326,7 @@ function filterLane(lane) {
   $('lanes').replaceChildren()
   $('list').replaceChildren()
   const matches=(h,k)=>k==='all'||h.lane===k||(k==='date review'&&h.date_review)
-  for(const k of ['all','research','data','discussion','news','date review']) {
+  for(const k of ['all','research','data','discussion','news','relationships','date review']) {
     const n=hits.filter(h=>matches(h,k)).length
     if(!n)continue
     const b=button(k[0].toUpperCase()+k.slice(1)+' '+n,()=>filterLane(k))
@@ -329,7 +336,7 @@ function filterLane(lane) {
   if(!hits.length){
     const location=run.coverage_complete&&run.mode==='simulation'&&run.sources.every(c=>c.operation==='locate')
     const checked=run.coverage_complete&&run.mode==='simulation'&&run.sources.every(c=>c.source==='pmc_id')
-    const message=checked?'Identifier check only':location?'Location check only':!run.coverage_complete?'No accessible results · incomplete coverage':run.mode==='simulation'?'No titles in the selected sample':'No local matches'
+    const message=checked?'Identifier check only':location?'Location check only':!run.coverage_complete?'No accessible results · incomplete coverage':run.mode==='connected'?'No matches in the selected sources':run.mode==='simulation'?'No titles in the selected sample':'No local matches'
     $('list').append(el('h2',message),el('p',checked?'See the archive check for version and manuscript status. This lookup adds no papers.':location?'Location checks add no papers. Start a search or import a permitted edition.':'Check the coverage details. Try fewer terms or import a permitted source.'))
   }
   for(const h of hits.filter(h=>matches(h,lane))){
@@ -828,12 +835,13 @@ $('settings').onclick=act(async()=>{
 })
 async function providers(){
   const x=await request('owner/providers')
-  panel('Settings → Providers',el('h2','Local only'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
+  panel('Settings → Providers',el('h2',x.profiles.network==='off'?'Local only':'Manual connections enabled'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
     el('p',!x.history_available?'Provider usage could not be verified. Simulations are paused. Check the clock and data volume. Keep the original library and restore a verified backup to a new directory if needed.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
     el('p',x.backup))
   if(!x.operations_available)$('panel').append(el('p','Operator status unavailable. Check integrity before scheduling work.','warning'))
   else showOperations(x)
   if(!x.history_available)return
+  $('panel').append(row(button(localize('Connections and inputs','Bağlantılar ve girdiler'),connections),button(localize('Application access','Uygulama erişimi'),()=>authorizeApp())))
   if(run)$('panel').append(button('Snapshot access',()=>manageReaders(x.lab)))
   providerControls(x)
 }
@@ -841,7 +849,7 @@ $('locale').onclick=act(async()=>{
   language=language==='en'?'tr':'en'
   document.documentElement.lang=language
   if($('first-search'))$('first-search').textContent=firstSearchHint()
-  for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['findings','Findings','Bulgular'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
+  for(const [id,en,tr] of [['public-search','Search sources','Kaynaklarda ara'],['simulate','Simulate discovery','Keşfi simüle et'],['updates','Updates','Güncellemeler'],['calendar','Calendar','Takvim'],['close','Close','Kapat'],['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['findings','Findings','Bulgular'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
   $('heading').textContent=question?(language==='tr'&&question.turkish?question.turkish:question.original):(language==='tr'?'Neyi araştırıyorsunuz?':'What are you investigating?')
 })
 async function signInHelp(){

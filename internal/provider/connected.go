@@ -136,6 +136,9 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 	}
 	start := now()
 	x := simulationState{store: st, now: now, lists: map[string][]library.Hit{}, originals: map[string]library.Edition{}, run: library.Run{ID: library.ID("run"), Mode: p.Mode, Base: p.Base, Created: st.Time(), DiscoveryDigest: p.Identity()}}
+	if p.Mode == "connected" && !p.Probe {
+		x.run.DiscoveryPlan = library.JSON(p)
+	}
 	prior := map[string]library.Coverage{}
 	if p.Base != "" {
 		err = e.Guard(func() error {

@@ -5,7 +5,7 @@ const {spawn,execFileSync}=require('node:child_process')
 const {chromium}=require('playwright')
 const {once}=require('node:events')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lite-scholar-test-'))
-const bin='bin/lite-scholar'
+const bin=process.env.LITE_BIN||'bin/lite-scholar'
 const briefs=process.argv.includes('--briefs'),announcements=process.argv.includes('--announcements')
 const app=spawn(bin,['serve','--lab',...(announcements?['--announcements']:[]),...(briefs?['--briefs']:[]),'--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
 const shots=process.env.CAPTURE
@@ -47,6 +47,35 @@ async function main(){
       finally{release()}
     }
     await page.locator('#workspace').waitFor()
+    if(process.argv.includes('--consumer')){
+      await click('Search sources')
+      await page.getByText(/First save a question/).waitFor()
+      await click('Close')
+      await page.fill('#query','shade canopy temperature')
+      await click('Search locally')
+      await page.locator('#tools').waitFor()
+      await click('Türkçe')
+      await click('Kaynaklarda ara')
+      await click('Çevrimdışı örneği önizle')
+      await page.getByText(/Dış istek yok/).waitFor()
+      await click('Çevrimdışı örneği çalıştır')
+      await page.locator('#coverage').getByText(/Kısmi kapsama/).waitFor()
+      assert.match(await page.locator('#mode').textContent(),/Çevrimdışı örnek/)
+      await click('Ayarlar')
+      await click('Uygulama erişimi')
+      await page.setViewportSize({width:360,height:800})
+      await click('Erişim ver')
+      const token=page.getByLabel('Tek seferlik gösterim')
+      assert.equal(await token.getAttribute('type'),'password')
+      assert.equal(await page.locator('dialog').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true)
+      await click('Bu istemciyi iptal et')
+      await page.getByText('Yetki kaldırıldı').waitFor()
+      assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0])
+      assert.equal(limited+external,0)
+      assert.deepEqual(errors,[])
+      console.log('Bilingual practice, partial coverage and revocation verified offline')
+      return
+    }
     if(process.argv.includes('--bibliography')){
       await require('./bibliography.cjs')(page,click,origin,shot)
       assert.equal(limited,0)

@@ -155,29 +155,30 @@ type ManualWindow struct {
 }
 
 type Run struct {
-	DiscoveryDigest string        `json:"discovery_digest,omitempty"`
-	Attachment      string        `json:"attachment,omitempty"`
-	CopyFrom        string        `json:"copy_from,omitempty"`
-	FixturePhase    string        `json:"fixture_phase,omitempty"`
-	Manual          *ManualWindow `json:"manual_window,omitempty"`
-	Graph           *Graph        `json:"graph,omitempty"`
-	Windows         []Progress    `json:"windows,omitempty"`
-	Tick            *Tick         `json:"schedule,omitempty"`
-	Context         *ThreadState  `json:"context,omitempty"`
-	ID              string        `json:"id,omitempty"`
-	Base            string        `json:"base,omitempty"`
-	Question        string        `json:"question,omitempty"`
-	Created         string        `json:"created,omitempty"`
-	Revision        int           `json:"revision,omitempty"`
-	Mode            string        `json:"mode,omitempty"`
-	Lineage         string        `json:"lineage,omitempty"`
-	Recipe          string        `json:"recipe,omitempty"`
-	Index           string        `json:"index_digest,omitempty"`
-	Status          string        `json:"status,omitempty"`
-	Complete        bool          `json:"coverage_complete"`
-	Sources         []Coverage    `json:"sources,omitempty"`
-	Hits            []Hit         `json:"hits"`
-	Observations    []Observation `json:"observations,omitempty"`
+	DiscoveryPlan   json.RawMessage `json:"discovery_plan,omitempty"`
+	DiscoveryDigest string          `json:"discovery_digest,omitempty"`
+	Attachment      string          `json:"attachment,omitempty"`
+	CopyFrom        string          `json:"copy_from,omitempty"`
+	FixturePhase    string          `json:"fixture_phase,omitempty"`
+	Manual          *ManualWindow   `json:"manual_window,omitempty"`
+	Graph           *Graph          `json:"graph,omitempty"`
+	Windows         []Progress      `json:"windows,omitempty"`
+	Tick            *Tick           `json:"schedule,omitempty"`
+	Context         *ThreadState    `json:"context,omitempty"`
+	ID              string          `json:"id,omitempty"`
+	Base            string          `json:"base,omitempty"`
+	Question        string          `json:"question,omitempty"`
+	Created         string          `json:"created,omitempty"`
+	Revision        int             `json:"revision,omitempty"`
+	Mode            string          `json:"mode,omitempty"`
+	Lineage         string          `json:"lineage,omitempty"`
+	Recipe          string          `json:"recipe,omitempty"`
+	Index           string          `json:"index_digest,omitempty"`
+	Status          string          `json:"status,omitempty"`
+	Complete        bool            `json:"coverage_complete"`
+	Sources         []Coverage      `json:"sources,omitempty"`
+	Hits            []Hit           `json:"hits"`
+	Observations    []Observation   `json:"observations,omitempty"`
 }
 type Assertion struct {
 	Raw        string `json:"raw"`

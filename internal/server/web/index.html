@@ -14,6 +14,7 @@
 <script defer src="/findings.js"></script>
 <script defer src="/bibliography.js"></script>
 <script defer src="/page.js"></script>
+<script defer src="/connect.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>
@@ -32,7 +33,7 @@
 </section>
 <section id="limited" hidden></section>
 <div id="workspace" hidden>
-<div class="row between"><small id="mode">Local library</small><div class="row"><button id="simulate">Simulate discovery</button><button id="sample">Open synthetic study</button><button id="new">New question</button></div></div>
+<div class="row between"><small id="mode">Local library</small><div class="row"><button id="public-search">Search sources</button><button id="simulate">Simulate discovery</button><button id="sample">Open synthetic study</button><button id="new">New question</button></div></div>
 <h1 id="heading">What are you investigating?</h1>
 <form id="search" autocomplete="off" spellcheck="false">
 <div class="searchbar"><input id="query" aria-label="Search question" placeholder="shade canopy temperature" required maxlength="1024"><select id="method" aria-label="Search method"><option value="ranked">BM25</option><option value="any">Any term</option><option value="literal">Literal</option><option value="identifier">Identifier</option></select><button class="primary" id="submit">Search locally</button></div>
@@ -91,5 +92,5 @@
 </div>
 </main>
 <dialog id="modal" aria-labelledby="panelTitle"><div class="row between"><small id="panelTitle"></small><button id="close">Close</button></div><div id="panel"></div><p id="error" role="alert"></p></dialog>
-<footer>LiteScholar · Local only · No provider connections</footer>
+<footer>LiteScholar · Local by default · Review every public search</footer>
 </body></html>
