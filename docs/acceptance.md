@@ -33,8 +33,10 @@ approve a release.
 | Daily and weekly attention | 02732f6 | passed | [Window, origin and withdrawal checks](science.md#inspect-an-attention-count), 14-step bilingual calendar with and without a day-four outage |
 | Timed discovery | 3a521ea | passed | [30 loopback studies and three interruptions](measurements.md#paced-discovery-on-loopback), 686 response debits. External providers untested |
 | Lab load | 8069bc7 | passed | [Ten-minute library and HTTP workloads](measurements.md#five-readers-and-a-writer), 5,995 reads and 600 writes |
-| Small host exercise | f40a710 | passed | [Six isolated traces](measurements.md#repeated-volume-exercise-at-f40a710), mount checks and [pricing assumptions](measurements.md#resource-cost-sensitivity) |
-| Native CI and local candidate | 22b15af | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49195807056) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49195810530). Unsigned archives only |
+| Small host exercise | 16615ba | passed | [Six isolated traces, restored usage and rejected grants](measurements.md#recovery-with-a-charged-ledger). Same-volume stand-in, no platform backup or service |
+| Native CI and local candidate | c999642 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49199594240) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49199597524). Unsigned archives only |
+| Linked files and recovery | 39f8193 | passed | [Synthetic file substitutions](security-review.md#linked-files-and-recovery), changed directories, hard-linked admission and inventory entries refused |
+| Local Shelf exercise | 39f8193 | passed | [Three installations on macOS arm64](measurements.md#recheck-after-file-isolation-changes), 20 fresh launches, 500 warm searches, 500 lookups and a restored result |
 | Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
 | Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
 | Page comparison | 2f75a5f | passed | [Offline exercise](science.md#check-a-proposed-pdf-location), 500 page images, 80 byte ranges, two mock votes per case. No human confirmation |
@@ -42,7 +44,7 @@ approve a release.
 | Independent scientific review | 4bb27da | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
 | Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
 | Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
-| Reference hardware | 6c007fa | untested | [Substitute measurements](measurements.md#shelf-10k-v1) |
+| Reference hardware | 39f8193 | untested | [Substitute measurements](measurements.md#shelf-10k-v1) |
 | Optional models | 6c007fa | blocked | No reviewed weights, resource margin or demonstrated improvement |
 | MCP | 6c007fa | blocked | Separate consumer and authorization required |
 | Confidential reports | 6c007fa | blocked | [Reporting channel](../SECURITY.md) needs verification |

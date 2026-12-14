@@ -60,6 +60,17 @@ snapshots before publishing a directory. Preserve the original on any error.
 An inventory that passes these checks says nothing about permission to
 distribute a paper. Review rights before retaining a backup.
 
+## Libraries with shared filesystem entries
+
+This reader refuses hard links at startup, including inside an otherwise
+private installation, and when reading backup files. A second name can
+preserve a withdrawn document or share a writable database. Keep an
+unexpected installation stopped. Have the operator confirm ownership,
+current rights and independent digests before restoring an authorized,
+separately copied snapshot. Do not change the original links. The
+[regression cases](security-review.md#linked-files-and-recovery) check
+both original bytes and the absence of a partial restoration.
+
 ## Rotated PDF pages
 
 The PDFium 8206 glyph map changed from version 1 to 2 for new extractions.

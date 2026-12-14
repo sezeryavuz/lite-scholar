@@ -50,6 +50,36 @@ go test -c -o "$out/measure" ./internal/validation
 TMPDIR="$out" LITE_SHELF=1 /usr/bin/time -l "$out/measure" -test.run '^TestShelf$' -test.v
 ```
 
+### Recheck after file isolation changes
+
+At `39f8193` on 2026-12-14 UTC the same macOS arm64 host repeated the
+full exercise with four scheduler threads. The library checked link counts
+and opened objects relative to the original directory descriptor. The
+measurement binary SHA-256 was
+`ea91b8df5c6674aa030759d2e9c428b60dea2d8d3146c5924990ee90dd210931`.
+Source paths and build flags can affect a test executable digest.
+
+| Operation | Count | p50 | p95 | Max |
+|---|---:|---:|---:|---:|
+| Clean import | 3 | 27.52 s | 30.22 s | 30.22 s |
+| Warm first 25 hits | 500 | 40.50 ms | 47.12 ms | 132.46 ms |
+| Linked passage | 500 | 1.055 ms | 5.937 ms | 34.719 ms |
+| Fresh process through first search | 20 | 781.47 ms | 856.62 ms | 1,449.06 ms |
+
+Imports took 24.75, 30.22 and 27.52 seconds. The 81 one-second samples
+observed up to 364,855,296 bytes during import, including up to 835,584
+transient bytes. The largest completed library used 366,678,016 bytes.
+Cold p95 was within one second. The maximum exceeded one second.
+Passage p95 increased from the earlier run and stayed under 150 ms.
+These two runs do not isolate the cause of that change.
+
+A stopped backup took 11.052 seconds. Restore through a verified read
+took 9.861 seconds with 10,000 editions and 100 saved snapshots. The full
+process took 158.55 seconds, including 45.14 user and 25.18 system CPU
+seconds. Peak RSS was 26,558,464 bytes in the parent and 19,365,888 bytes
+in a fresh child. No browser or document helper ran here. Target hardware
+and an independently witnessed run remain open.
+
 ## Interpretation
 
 The 100 warm variants run five times in order. Some individual searches
@@ -525,3 +555,97 @@ No browser, external connection or file helper was needed.
 After `make build`, run `python3 -B scripts/intake.py --trials 3`. This
 measures HTTP ingestion. The [Shelf](#shelf-10k-v1) workload also builds
 a collection of linked texts and saved searches.
+
+## Recovery with a charged ledger
+
+At `16615ba` on 2026-12-14 UTC, six new `hosted-small/1` installations
+used the [Linux arm64 VM setup](#isolated-linux-container) with a
+cross-compiled Go 1.27.5 coordinator and test driver, four vCPUs, 1 GiB
+total memory and external networking denied. The pinned Debian base ran
+stripped, separately mounted executables. This was a shared measurement
+host. Reader tests and startup rejection cases overlapped the first traces.
+The native amd64 CI job builds and exercises the Dockerfile separately.
+
+### Inputs and sampling
+
+| Input | SHA-256 |
+|---|---|
+| Coordinator | `d107beac597893cd3e66ce7b46e89677e5ae0c6ebe0dd7aaa86466ad89732361` |
+| Reader | `fd99207e61746e5825cf7ac9412c33d7ab82bcc293c239058fb96edb71333b95` |
+| Driver | `1aa2f8fc85e276eddcf2bd492c17385870d77e7107260d40eb6ff573d110fecc` |
+| Synthetic PDF | `297bd410956022eb058a090a7e79df688e5d7f128cd75c118f00ad45e66a706d` |
+
+Each range spans three complete trials. The [driver](../scripts/rehearsal.go)
+weights samples by elapsed time, with a 10 ms target interval. Cgroup CPU
+includes the test process. RSS covers the running service and observed
+children, or the operator process and its CLI children in the last two
+rows. The file measurement sums allocated blocks in the whole test volume.
+An instantaneous peak may fall between samples.
+
+| Phase | Seconds | Samples | CPU seconds | Mean vCPU |
+|---|---:|---:|---:|---:|
+| Ordinary web | 1.1273–1.2510 | 111–125 | 0.21322–0.26174 | 0.18915–0.20922 |
+| Busy intake | 1.6223–2.4696 | 161–241 | 1.06972–1.45254 | 0.58816–0.65936 |
+| Busy web | 1.7266–1.8587 | 172–185 | 0.66071–0.81157 | 0.38112–0.43663 |
+| Recovery after ordinary web | 0.4933–0.5482 | 49–54 | 0.39401–0.41983 | 0.76590–0.79868 |
+| Recovery after busy web | 0.6737–0.8214 | 55–62 | 0.48095–0.56353 | 0.68604–0.71389 |
+
+| Phase | Mean RSS bytes | Mean cgroup bytes | Mean allocated bytes |
+|---|---:|---:|---:|
+| Ordinary web | 38,224,421–41,028,343 | 68,235,579–82,556,726 | 8,575,729–8,576,317 |
+| Busy intake | 33,127,594–35,286,895 | 60,083,791–65,682,928 | 8,447,598–8,550,607 |
+| Busy web | 53,283,778–56,527,176 | 107,716,644–111,467,834 | 8,739,780–8,768,328 |
+| Recovery after ordinary web | 56,403,291–60,117,566 | 84,574,972–85,917,117 | 20,906,878–21,167,763 |
+| Recovery after busy web | 58,679,076–60,576,093 | 88,772,912–91,423,111 | 20,978,505–21,281,574 |
+
+Idle coordinator RSS after one second was 30,052,352–44,769,280 bytes.
+The largest sampled combined service RSS was 82,145,280 bytes with a
+reader peak of 14,491,648. The largest kernel cgroup high water, including
+the driver and filesystem cache, was 140,095,488 bytes. The maximum saved
+allocation during web traffic was 8,761,344 bytes, with 12,288 bytes
+of diagnostics. Temporary files reached 7,733,248 bytes during intake.
+The staged recovery copies raised the saved allocation peak to 26,845,184
+bytes and temporary bytes to 8,060,928.
+
+Ordinary and busy loopback clients sent 167 and 6,675 request-body bytes
+and received 198,425 and 1,346,061 response-body bytes in 36 and 72 calls.
+The exercise excludes transport overhead. Each simulated busy intake charged
+144 metadata requests and 37,748,736 bytes. Of these, 96 and 25,165,824 bytes
+were automatic. Two confirmed fixtures contributed 3,863 file bytes. The
+141 padded metadata calls accounted for 5,217 bytes of host and request
+target strings. No traffic reached a provider.
+
+### Stopped copies and downtime
+
+After stopping the coordinator the [offline check](../scripts/closed.go)
+made a byte-checked working copy of the generated databases and objects
+in private test scratch on the same mount. It performed two stopped
+backups around an integrity check. Applying the first inventory digest
+to the second snapshot failed without a partial destination. A correct
+restore reproduced the example hash and preserved the profile, operator
+limits and same-window provider and total counters. The previous export
+grants had expired. A provider reservation during the 48-hour hold failed
+without a debit. This exercise cannot verify separate media or encryption.
+
+| Workload | First backup | Restore to verified hash | Older blocks changed | Weighted prior-only bytes |
+|---|---:|---:|---:|---:|
+| Ordinary | 46.4–73.0 ms | 167.9–194.1 ms | 6 of 44 | 16,135–16,679 |
+| Busy | 70.1–77.5 ms | 219.8–277.6 ms | 6 of 80 | 15,667–16,246 |
+
+The block comparison treats each changed 4 KiB range in an older file as
+exclusive after completion of the second copy. The same path and offset
+must match. The estimated 24,576 prior-only bytes existed for 0.3007–0.3306 s
+in the ordinary trials and 0.3830–0.4594 s in the busy trials. The weighting
+window ran from the first backup request through the last privacy check,
+0.4430–0.4995 s and 0.6007–0.6950 s respectively. This approximates just the
+incremental part in that short window. The test holds full physical copies.
+Use the [monthly scenarios](#resource-cost-sensitivity) for planning and
+measure actual platform retention separately.
+
+Graceful replacement through authenticated verification took 51.63–81.44 ms,
+abrupt replacement 60.76–62.32 ms. All five invalid startup configurations
+were refused. Eleven top-level reader and containment cases passed.
+A separate rollback exercise on the first busy copy checked three time
+zones, a corrupted object and the earlier `92c8e5e` binary with its own
+snapshot. It reached the expected digest in 117.63 ms after the rollback
+request. This was a development build pair. Release recovery remains open.

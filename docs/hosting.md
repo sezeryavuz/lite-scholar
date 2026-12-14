@@ -27,6 +27,13 @@ rehearsal and a heavy one start from separate, empty synthetic volumes. See
 substitute and what each counter means. No runtime compiler or OCR module
 is installed. Do not mount a container socket, repository or real library.
 
+The [post-shutdown exercise](../scripts/closed.go) verifies a generated
+replica on the same temporary volume. It checks both snapshot digests,
+the restored research and allowance state, grant expiry and denial during
+reconciliation. Use the [recorded workload and sampling method](measurements.md#recovery-with-a-charged-ledger)
+to interpret the output. Keep protected backups on separate media in any
+real operational review.
+
 ## Gate a future rollout
 
 1. **Establish authority.** Obtain the security, rights, cost and operations

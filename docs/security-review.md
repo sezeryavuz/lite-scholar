@@ -118,6 +118,40 @@ permission. Other grants start unchecked. The UI sends a generic name.
 The browser, local account and operator can still see user-selected data.
 A manual choice in any lane must never announce new external activity.
 
+## Linked files and recovery
+
+Run the following tests in this checkout. They use temporary synthetic
+libraries only. Never change links inside a real installation to test
+the reader.
+
+```sh
+GOPROXY=off go test -race -count=1 ./cmd/lite-scholar ./internal/library ./internal/policy \
+  -run 'Test(Shared|OpenedFileIdentity|DirectoryChangesDuringUse|LocalAliasAndOrphan|VolumeGuard|UntrustedDirectories)'
+```
+
+The [installation checks](../internal/library/files.go) require regular
+files with one name. The application refuses a second hard link during
+startup and checks the file it actually opened against the identity it
+inspected. A private directory descriptor confines document and intake
+operations. Symlinked object paths and intake directories are refused
+even if the target bytes match. Removal of a staged orphan requires
+matching content. A withdrawal may still need to remove a damaged object
+when no permitted edition refers to it.
+
+Check both files after every refusal. No backup or restored directory
+should appear on failure. Losing the hosted mount identity or detecting
+a second name for a pinned file stops readiness and data access for that
+process. Restart only after independent verification. The checks cannot
+detect all concurrent changes by a privileged operator or prevent an
+operator with disk access from copying the data.
+
+For an installation or backup using hard links, stop the service and
+preserve the original. Follow the [recovery procedure](migrations.md)
+with a separately verified private copy. Confirm the source digest,
+ownership, single-file identities, revocations and quota history. Resolve
+unexpected links before any use. Never remove another copy to bypass
+this check.
+
 ## Clear open views after withdrawal
 
 A successful withdrawal removes the edition from future reads. A browser tab
