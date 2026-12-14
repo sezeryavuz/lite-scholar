@@ -9,7 +9,7 @@ test:
 race:
 	go test -race -count=1 ./...
 check: build
-	test -z "$$(gofmt -l cmd internal tools/inventory)"
+	test -z "$$(gofmt -l cmd internal tools/inventory tools/pagereview)"
 	go mod verify
 	go vet ./...
 	$(MAKE) test
