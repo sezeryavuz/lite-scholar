@@ -61,6 +61,7 @@ jobs:
       - run: python3 -B scripts/private_values.py
       - run: python3 -B scripts/study.py
       - run: python3 -B scripts/interchange.py
+      - run: python3 -B scripts/intake.py
       - run: scripts/smoke.sh
       - run: node scripts/workflow_test.cjs
       - run: python3 -B scripts/recovery.py

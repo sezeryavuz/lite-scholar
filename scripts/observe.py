@@ -120,6 +120,20 @@ def stop(child):
             child.wait()
 
 
+def stop_usage(app):
+    app.terminate()
+    deadline = CLOCK() + 10
+    while True:
+        pid, status, usage = os.wait4(app.pid, os.WNOHANG)
+        if pid:
+            app.returncode = os.waitstatus_to_exitcode(status)
+            break
+        require(CLOCK() < deadline, "shutdown timeout")
+        time.sleep(0.01)
+    require(app.returncode == 0, "coordinator exit")
+    return usage
+
+
 def measure(data, root):
     home, scratch = root / "home", root / "tmp"
     for private in (home, scratch):
@@ -161,16 +175,7 @@ def measure(data, root):
             require(browser.wait(timeout=15) == 0, "browser or external access check")
         finally:
             stop(browser)
-        app.terminate()
-        deadline = CLOCK() + 10
-        while True:
-            pid, status, usage = os.wait4(app.pid, os.WNOHANG)
-            if pid:
-                app.returncode = os.waitstatus_to_exitcode(status)
-                break
-            require(CLOCK() < deadline, "shutdown timeout")
-            time.sleep(0.01)
-        require(app.returncode == 0, "coordinator exit")
+        usage = stop_usage(app)
     finally:
         stop(app)
     rss = usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)
