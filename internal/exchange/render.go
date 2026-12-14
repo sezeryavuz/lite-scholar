@@ -153,7 +153,7 @@ func differences(row int, before, after json.RawMessage) []string {
 			why = "sidecar only"
 		}
 		if !old {
-			why = "added to the text projection"
+			why = "added to the bibliography"
 		}
 		if k == "id" && (!old || string(v) == `""` || string(v) == "null") {
 			why = "deterministic citation key assigned"
@@ -162,7 +162,7 @@ func differences(row int, before, after json.RawMessage) []string {
 			why = "text key or JSON type changed, original ID in sidecar"
 		}
 		if k == "type" && old && next {
-			why = "mapped to the target vocabulary, original type in sidecar"
+			why = "item type changed for this format, original type in sidecar"
 		}
 		if k == "custom" && next {
 			why = "local item type recorded for reimport"
@@ -171,7 +171,7 @@ func differences(row int, before, after json.RawMessage) []string {
 			why = "used as text citation key, original ID in sidecar"
 		}
 		if k == "issued" && old && next {
-			why = "calendar projection, original date structure and precision in sidecar"
+			why = "date format changed, original value and precision in sidecar"
 		}
 		if k == "author" && old && next {
 			why = "name structure or spacing changed, inspect author list before use"
@@ -195,10 +195,10 @@ func EncodeWithTrail(format string, rows []json.RawMessage, trail *Trail) ([]byt
 		if !trail.valid(records) {
 			return nil, side, library.Conflict
 		}
-		side.Losses = append(side.Losses, "Edition and source identifiers, evidence links, omissions and coverage stay in the private sidecar")
+		side.Losses = append(side.Losses, "The sidecar keeps source and edition IDs, evidence links, coverage and omissions.")
 		for i, v := range trail.Editions {
 			if v.OmittedLink != "" {
-				side.Losses = append(side.Losses, fmt.Sprintf("%d · URL · special discussion link in sidecar only", i+1))
+				side.Losses = append(side.Losses, fmt.Sprintf("%d · URL · discussion link in sidecar only", i+1))
 			}
 		}
 	}

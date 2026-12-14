@@ -47,6 +47,13 @@ async function main(){
       finally{release()}
     }
     await page.locator('#workspace').waitFor()
+    if(process.argv.includes('--bibliography')){
+      await require('./bibliography.cjs')(page,click,origin,shot)
+      assert.equal(limited,0)
+      assert.equal(external,0)
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--rights-tabs')){
       await require('./rights-tabs.cjs')(page,click,origin)
       assert.equal(limited,0)

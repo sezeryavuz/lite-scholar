@@ -132,3 +132,15 @@ dialog:has(.source-order){width:min(850px,95vw)}
 .finding button+button,.finding>.row{margin-top:12px}
 .finding dd{overflow-wrap:anywhere}
 @media(max-width:440px){.finding dl{grid-template-columns:minmax(0,1fr);gap:0}.finding dt{margin-top:9px}}
+.bib-format{display:inline-block;vertical-align:middle;font:650 14px/1.3 system-ui,sans-serif;letter-spacing:.01em;color:var(--action);background:var(--wash);padding:5px 10px;border-radius:7px;margin-left:8px}
+@media(max-width:500px){.bib-format{display:block;width:fit-content;margin:7px 0 0}}
+.bib-options{margin-top:1.4rem;border-top:1px solid var(--line)}
+.bib-options label{flex:1 1 210px}
+.bib-options select{display:block;width:100%;margin-top:4px}
+.bib-options p:empty{display:none}
+.bib-changes{max-height:25dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7;background:var(--wash);padding:.85rem;border-radius:14px}
+.bib-check{display:flex;align-items:flex-start;gap:.45rem;cursor:pointer;margin:14px 0}
+.bib-check input{flex:none;margin-top:5px}
+.bib-omissions{padding-left:1.3rem;font-size:14px;color:var(--soft);margin:.35rem 0 1rem}
+.bib-omissions li+li{margin-top:.25rem}
+#panel button.primary.bib-save:disabled{box-shadow:inset 0 0 0 1px var(--line);background:var(--wash);color:var(--soft);cursor:default}

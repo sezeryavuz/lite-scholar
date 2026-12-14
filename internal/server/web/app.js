@@ -803,7 +803,8 @@ $('export').onclick=act(async()=>{
     panel('Export',el('h2','Choose an audience'),
       row(button('Local bundle',()=>preview('local')),button('Redacted handoff',()=>preview('share'))),
       el('h3','Without a library write'),el('p','Also available at the storage limit. The browser verifies the digest before saving.'),
-      row(button('Stream local bundle',()=>direct('local')),button('Stream redacted handoff',()=>direct('share'))))
+      row(button('Stream local bundle',()=>direct('local')),button('Stream redacted handoff',()=>direct('share'))),
+      bibliographyOptions(snapshot,revision,choose))
   }
   choose()
 })

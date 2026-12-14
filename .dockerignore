@@ -26,6 +26,7 @@
 !internal/server/web/attachments.js
 !internal/server/web/announcements.js
 !internal/server/web/findings.js
+!internal/server/web/bibliography.js
 !internal/server/web/index.html
 !api/openapi.json
 !testdata/bench/corpus.json
