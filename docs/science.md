@@ -195,6 +195,50 @@ Compare two isolated revisions on the same manifest and toolchain. Record the qu
 
 FTS5 uses Unicode tokenization with diacritics retained, separate Turkish casing and title, abstract and body weights of 5, 2 and 1. The rank fusion score sums `1 / (60 + rank)` over independent routes with one best rank per family per lane. Ties break by family and edition. Preserve the unfused lists. A mirror of the same originating host has one vote with the original.
 
+### Find the first changed rank
+
+Use [the offline recount](../scripts/ranking.py) in a reviewed checkout
+after downloading the Go dependency. Keep the output separate from
+blinded worksheets. The report identifies eligible synthetic records
+and missed cases. Give it to assessors only after they finish labeling.
+
+```sh
+trial=$(mktemp -d)
+python3 -B scripts/ranking.py --self-test --out "$trial/base.json"
+python3 -B scripts/ranking.py --case roots/discussions/1-en --compare "$trial/base.json"
+```
+
+Repeat the second command from the other reviewed checkout, with the
+same `trial` path. Use `--out` with a new filename to retain that run.
+Each recorded list comes from the existing Go tests. The separate
+counter checks all twelve evaluation questions for each of thirty
+comparisons. It checks editions against the frozen families,
+recomputes reciprocal rank order and ties, compares provider votes
+with raw page positions, and calculates hits, missing slots, repeat
+rows and the EN minus TR difference in hits. A single reordered
+edition fails comparison even when the totals match. A missing route
+or question stops the report. A comparison file must be an unchanged
+local output. A matching digest does not authenticate its origin.
+
+At `d2aeda8` on macOS arm64, UTC, Chicago and Istanbul returned
+identical files with 360 lists and 5,450 result rows. The order digest
+was `4f757debb790fde35a5fb22065592e4ab2e7e8c9f0f88b9d322090c9041ec92d`.
+All twelve required combinations passed in both languages. Fourteen of
+the eighteen comparison methods fell below a healthy floor in each
+language, including single-source and outage tests. The remaining four
+met the floors. These are comparisons of the same topics with related
+inputs. The measurements cannot establish generalization.
+
+For example, `roots/discussions/1-en` placed two sponsor promotions
+(`D1-05`, `D1-14`) at ranks 1 and 5. The two missed measurement protocols
+(`D1-00`, `D1-06`) appeared at ranks 12 and 13. That is 8/10 precision
+and 10/10 recall at the stated cutoffs. The outage case
+`watch/outage/1-tr` left two slots empty. `T1-08` and `T1-09` never
+arrived in the surviving list. See the [authored discussion
+reasons](../testdata/bench/replay-labels.json) and
+[provider orders](../testdata/bench/replay.json) before attributing a
+change to ranking or discovery.
+
 ## Measured synthetic regressions
 
 The observations here are from the local test run at `d5cbb03`. [FieldCheck-v1 and Watch-EN-TR-v2](../testdata/bench/README.md) were frozen at `2692f9e`. [RouteReplay-v1](../testdata/bench/replay.json) was frozen at `a505f44` before its scorer ran. The original discussion labels share positions with scholarly relevance. The supplement gives 120 discussion roots distinct identities and purpose-based labels. Ads repeat terms. Neither exercise has been independently judged.

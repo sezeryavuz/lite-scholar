@@ -25,6 +25,7 @@ python3 -B scripts/intake.py
 python3 -B scripts/recovery.py
 python3 -B scripts/docs.py
 python3 -B scripts/review.py --self-test
+python3 -B scripts/ranking.py --self-test
 node scripts/page_review.cjs
 node scripts/readme.cjs
 node scripts/workflow_test.cjs
