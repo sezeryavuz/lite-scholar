@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package exchange reads a bounded data-only subset of bibliography formats.
 package exchange
 
@@ -5,11 +7,22 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/sezeryavuz/lite-scholar/internal/library"
+	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
+
+	"github.com/sezeryavuz/lite-scholar/internal/library"
+)
+
+const (
+	maxBytes  = 64 * library.MiB
+	maxRows   = 10000
+	maxField  = 8 * library.MiB
+	maxFields = 4096
 )
 
 type Person struct {
@@ -22,23 +35,145 @@ type Issued struct {
 	Raw   string  `json:"raw,omitempty"`
 }
 type Citation struct {
-	ID      string   `json:"id,omitempty"`
-	Type    string   `json:"type,omitempty"`
-	Title   string   `json:"title,omitempty"`
-	Author  []Person `json:"author,omitempty"`
-	Issued  Issued   `json:"issued,omitempty"`
-	DOI     string   `json:"DOI,omitempty"`
-	URL     string   `json:"URL,omitempty"`
-	Version string   `json:"version,omitempty"`
-}
-type Sidecar struct {
-	Version string            `json:"version,omitempty"`
-	File    string            `json:"sha256,omitempty"`
-	Records []json.RawMessage `json:"records,omitempty"`
-	Losses  []string          `json:"losses,omitempty"`
+	ID        string   `json:"id,omitempty"`
+	Key       string   `json:"citation-key,omitempty"`
+	Type      string   `json:"type,omitempty"`
+	Title     string   `json:"title,omitempty"`
+	Author    []Person `json:"author,omitempty"`
+	Issued    Issued   `json:"issued,omitzero"`
+	DOI       string   `json:"DOI,omitempty"`
+	URL       string   `json:"URL,omitempty"`
+	Version   string   `json:"version,omitempty"`
+	Language  string   `json:"language,omitempty"`
+	Container string   `json:"container-title,omitempty"`
+	Volume    string   `json:"volume,omitempty"`
+	Issue     string   `json:"issue,omitempty"`
+	Page      string   `json:"page,omitempty"`
+	Publisher string   `json:"publisher,omitempty"`
+	Abstract  string   `json:"abstract,omitempty"`
+	Extra     []Field  `json:"lite-scholar-fields,omitempty"`
 }
 
-var key = regexp.MustCompile(`^[A-Za-z0-9:_./+-]{1,200}$`)
+func (c Citation) citationKey() string {
+	if c.Key != "" {
+		return c.Key
+	}
+	return c.ID
+}
+
+type Field struct {
+	Format string `json:"format"`
+	Name   string `json:"name"`
+	Value  string `json:"value"`
+}
+type Sidecar struct {
+	Version  string            `json:"version"`
+	Format   string            `json:"format,omitempty"`
+	File     string            `json:"sha256"`
+	Records  []json.RawMessage `json:"records"`
+	Losses   []string          `json:"losses,omitempty"`
+	Evidence *Trail            `json:"evidence,omitempty"`
+	Checksum string            `json:"metadata_sha256,omitempty"`
+}
+
+var key = regexp.MustCompile(`^[\pL\pN\pM:_./+-]{1,200}$`)
+
+func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// A JSON decoder can silently replace an unmatched UTF-16 escape. A
+// replacement would change a title or a name even in a lossless round trip.
+func wellFormedJSON(b []byte) bool {
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\\' {
+			continue
+		}
+		i++
+		if i >= len(b) {
+			return false
+		}
+		if b[i] != 'u' {
+			continue
+		}
+		if i+4 >= len(b) {
+			return false
+		}
+		x, err := strconv.ParseUint(string(b[i+1:i+5]), 16, 16)
+		if err != nil || x == 0 {
+			return false
+		}
+		i += 4
+		if x >= 0xdc00 && x <= 0xdfff {
+			return false
+		}
+		if x < 0xd800 || x > 0xdbff {
+			continue
+		}
+		if i+6 >= len(b) || b[i+1] != '\\' || b[i+2] != 'u' {
+			return false
+		}
+		y, err := strconv.ParseUint(string(b[i+3:i+7]), 16, 16)
+		if err != nil || y < 0xdc00 || y > 0xdfff {
+			return false
+		}
+		i += 6
+	}
+	return true
+}
+
+// Bound object overhead in addition to the byte limit. Count separators
+// outside strings before building a potentially large tree.
+func structured(b []byte, limit int) bool {
+	quoted := false
+	for i := 0; i < len(b); i++ {
+		switch b[i] {
+		case '"':
+			quoted = !quoted
+		case '\\':
+			if quoted {
+				i++
+			}
+		case '[', '{', ',', ':':
+			if !quoted {
+				limit--
+				if limit < 0 {
+					return false
+				}
+			}
+		}
+	}
+	return !quoted
+}
+
+func csl(data []byte) ([]json.RawMessage, error) {
+	if !structured(data, 2_000_000) {
+		return nil, library.Invalid
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	if tok, e := d.Token(); e != nil || tok != json.Delim('[') {
+		return nil, library.Invalid
+	}
+	var out []json.RawMessage
+	for d.More() {
+		var raw json.RawMessage
+		if len(out) == maxRows || d.Decode(&raw) != nil || len(raw) > maxField {
+			return nil, library.Invalid
+		}
+		out = append(out, raw)
+	}
+	if tok, e := d.Token(); e != nil || tok != json.Delim(']') {
+		return nil, library.Invalid
+	}
+	if _, e := d.Token(); e != io.EOF {
+		return nil, library.Invalid
+	}
+	return out, nil
+}
+
+func plain(s string) bool {
+	return strings.IndexFunc(s, func(r rune) bool {
+		return (unicode.IsControl(r) && r != '\n' && r != '\t' && r != '\r') || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
+	}) < 0
+}
 
 func date(c Citation) string {
 	if len(c.Issued.Parts) == 0 {
@@ -54,289 +189,178 @@ func date(c Citation) string {
 	}
 	return strings.Join(out, "-")
 }
-func names(c Citation) []string {
-	var a []string
+
+func validDate(s string) bool {
+	return (len(s) == 4 || len(s) == 7 || len(s) == 10) && library.Date(s)
+}
+
+func citation(raw json.RawMessage) (Citation, error) {
+	var c Citation
+	var fields map[string]json.RawMessage
+	if len(raw) > maxField || !structured(raw, maxFields*16) || !wellFormedJSON(raw) || library.Decode(raw, &fields) != nil || fields == nil || len(fields) > maxFields {
+		return c, library.Invalid
+	}
+	// Numeric citation keys and edition numbers use decimal strings in
+	// the text formats. Retain the JSON type and spelling in Records.
+	for _, name := range []string{"id", "version", "volume", "issue", "page"} {
+		if b := fields[name]; len(b) > 0 && b[0] >= '0' && b[0] <= '9' {
+			for _, ch := range b {
+				if ch < '0' || ch > '9' {
+					return c, library.Invalid
+				}
+			}
+			fields[name] = library.JSON(string(b))
+		}
+	}
+	// Some citation tools serialize calendar components as strings.
+	if issued := fields["issued"]; len(issued) > 0 {
+		var parts properties
+		if json.Unmarshal(issued, &parts) != nil {
+			return c, library.Invalid
+		}
+		if p := parts["date-parts"]; len(p) > 0 {
+			var dates [][]json.RawMessage
+			if json.Unmarshal(p, &dates) != nil || len(dates) < 1 || len(dates) > 2 {
+				return c, library.Invalid
+			}
+			for _, values := range dates {
+				if len(values) < 1 || len(values) > 3 {
+					return c, library.Invalid
+				}
+				for i, v := range values {
+					if v[0] != '"' {
+						continue
+					}
+					var s string
+					if json.Unmarshal(v, &s) != nil || len(s) > 4 {
+						return c, library.Invalid
+					}
+					n, err := strconv.ParseUint(s, 10, 16)
+					if err != nil {
+						return c, library.Invalid
+					}
+					values[i] = library.JSON(n)
+				}
+			}
+			parts["date-parts"] = library.JSON(dates)
+			fields["issued"] = library.JSON(parts)
+		}
+	}
+	if json.Unmarshal(library.JSON(fields), &c) != nil {
+		return c, library.Invalid
+	}
+	if c.ID == "" {
+		c.ID = c.Key
+		if c.ID == "" {
+			c.ID = "ls-" + library.Digest(raw)
+		}
+	}
+	if !key.MatchString(c.citationKey()) || len(c.ID) > 1024 || !plain(c.ID) || strings.TrimSpace(c.Title) == "" || len(c.Title) > 4096 || len(c.Abstract) > library.MiB ||
+		c.URL != "" && !library.SafeLink(c.URL) || c.DOI != "" && library.DOI(c.DOI) == "" ||
+		len(c.Author) > maxFields || len(c.Extra) > maxFields || len(c.Issued.Parts) > 2 {
+		return c, library.Invalid
+	}
+	for _, s := range []string{c.Title, c.Type, c.Version, c.Language, c.Container, c.Volume, c.Issue, c.Page, c.Publisher, c.DOI, c.Issued.Raw} {
+		if !plain(s) {
+			return c, library.Invalid
+		}
+	}
 	for _, p := range c.Author {
-		if p.Literal != "" {
-			a = append(a, "{"+p.Literal+"}")
-		} else if p.Given != "" {
-			a = append(a, p.Family+", "+p.Given)
-		} else {
-			a = append(a, p.Family)
+		if (strings.TrimSpace(p.Literal) == "") == (strings.TrimSpace(p.Family) == "") || p.Literal != "" && (p.Family != "" || p.Given != "") ||
+			!plain(p.Given) || !plain(p.Family) || !plain(p.Literal) {
+			return c, library.Invalid
 		}
 	}
-	return a
+	for _, parts := range c.Issued.Parts {
+		if len(parts) < 1 || len(parts) > 3 || parts[0] < 1000 || !validDate(date(Citation{Issued: Issued{Parts: [][]int{parts}}})) {
+			return c, library.Invalid
+		}
+	}
+	return c, nil
 }
-func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
-func escape(s string) string {
-	return strings.NewReplacer("\\", "\\\\", "{", "\\{", "}", "\\}", "%", "\\%", "&", "\\&", "#", "\\#", "_", "\\_", "$", "\\$").Replace(flat(s))
-}
-func Encode(format string, records []json.RawMessage) ([]byte, Sidecar, error) {
-	side := Sidecar{Version: "bibliography/1", Records: records}
-	var out bytes.Buffer
-	seen := map[string]bool{}
-	if len(records) == 0 || len(records) > 10000 {
-		return nil, side, library.Invalid
-	}
-	for i, raw := range records {
-		var c Citation
-		if json.Unmarshal(raw, &c) != nil || c.Title == "" || !key.MatchString(c.ID) || seen[c.ID] || c.URL != "" && !library.SafeLink(c.URL) {
-			return nil, side, library.Invalid
-		}
-		seen[c.ID] = true
-		if format == "csl" {
-			continue
-		}
-		kind := "MISC"
-		bib := "misc"
-		switch c.Type {
-		case "article-journal", "article":
-			kind = "JOUR"
-			bib = "article"
-		case "dataset":
-			kind = "DATA"
-		case "preprint":
-			kind = "UNPB"
-			bib = "unpublished"
-		}
-		side.Losses = append(side.Losses, fmt.Sprintf("%d · type detail, extension fields, aliases, edition links and exact spacing require the sidecar", i+1))
-		if format == "bibtex" {
-			fmt.Fprintf(&out, "@%s{%s,\n", bib, c.ID)
-			for _, pair := range [][2]string{{"title", c.Title}, {"author", strings.Join(names(c), " and ")}, {"doi", c.DOI}, {"url", c.URL}, {"version", c.Version}, {"date", date(c)}, {"year", strings.Split(date(c), "-")[0]}, {"entrysubtype", c.Type}} {
-				if pair[1] != "" {
-					fmt.Fprintf(&out, "  %s = {%s},\n", pair[0], escape(pair[1]))
-				}
-			}
-			out.WriteString("}\n")
-		} else if format == "ris" {
-			fmt.Fprintf(&out, "TY  - %s\nID  - %s\n", kind, c.ID)
-			for _, a := range names(c) {
-				fmt.Fprintf(&out, "AU  - %s\n", flat(a))
-			}
-			for _, pair := range [][2]string{{"TI", c.Title}, {"DO", c.DOI}, {"UR", c.URL}, {"ET", c.Version}, {"DA", strings.ReplaceAll(date(c), "-", "/")}} {
-				if pair[1] != "" {
-					fmt.Fprintf(&out, "%s  - %s\n", pair[0], flat(pair[1]))
-				}
-			}
-			out.WriteString("ER  - \n\n")
-		} else {
-			return nil, side, library.Invalid
-		}
-	}
-	data := out.Bytes()
-	if format == "csl" {
-		data = library.Canonical(records)
-	}
-	side.File = library.Hash(data)
-	return data, side, nil
-}
-func Decode(format string, data []byte, side *Sidecar) ([]json.RawMessage, error) {
-	if len(data) > 64*library.MiB || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+
+func inspect(rows []json.RawMessage) ([]Citation, error) {
+	if len(rows) == 0 || len(rows) > maxRows {
 		return nil, library.Invalid
 	}
-	var out []json.RawMessage
-	var e error
-	switch format {
-	case "csl":
-		e = library.Decode(data, &out)
-	case "bibtex":
-		out, e = bibtex(string(data))
-	case "ris":
-		out, e = ris(string(data))
-	default:
-		return nil, library.Invalid
-	}
-	if e != nil || len(out) == 0 || len(out) > 10000 {
-		return nil, library.Invalid
-	}
-	keys := map[string]bool{}
-	for _, raw := range out {
-		var c Citation
-		if json.Unmarshal(raw, &c) != nil || !key.MatchString(c.ID) || keys[c.ID] || c.Title == "" || c.URL != "" && !library.SafeLink(c.URL) {
+	seen := make(map[string]bool, len(rows))
+	keys := make(map[string]bool, len(rows))
+	out := make([]Citation, len(rows))
+	total := 0
+	for i, raw := range rows {
+		total += len(raw) + 1
+		if total > maxBytes {
 			return nil, library.Invalid
 		}
-		keys[c.ID] = true
+		c, err := citation(raw)
+		if err != nil || seen[c.ID] || keys[c.citationKey()] {
+			return nil, library.Invalid
+		}
+		seen[c.ID] = true
+		keys[c.citationKey()] = true
+		out[i] = c
+	}
+	return out, nil
+}
+
+func Decode(format string, data []byte, side *Sidecar) ([]json.RawMessage, error) {
+	if len(data) == 0 || len(data) > maxBytes || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+		return nil, library.Invalid
 	}
 	if side != nil {
-		if side.Version != "bibliography/1" || side.File != library.Hash(data) || len(side.Records) != len(out) {
+		if side.File != library.Hash(data) {
 			return nil, library.Conflict
 		}
-		regenerated, _, err := Encode(format, side.Records)
-		if err != nil || !bytes.Equal(data, regenerated) {
+		var restored []byte
+		var expected Sidecar
+		var err error
+		switch side.Version {
+		case "bibliography/1":
+			if _, err = inspect(side.Records); err == nil {
+				restored, expected, err = legacyEncode(format, side.Records)
+			}
+		case "bibliography/2":
+			restored, expected, err = EncodeWithTrail(format, side.Records, side.Evidence)
+		default:
+			return nil, library.Conflict
+		}
+		if err != nil || !bytes.Equal(data, restored) || !slices.Equal(expected.Losses, side.Losses) || library.Digest(expected) != library.Digest(side) {
 			return nil, library.Conflict
 		}
 		return side.Records, nil
 	}
-	return out, nil
-}
-func from(fields map[string]string, people []string) json.RawMessage {
-	c := Citation{ID: fields["id"], Title: fields["title"], DOI: fields["doi"], URL: fields["url"], Version: fields["version"], Type: fields["type"]}
-	if c.Type == "" {
-		c.Type = "article-journal"
-	}
-	d := strings.TrimRight(strings.ReplaceAll(fields["date"], "/", "-"), "-")
-	if d == "" {
-		d = fields["year"]
-	}
-	if library.Date(d) {
-		var parts []int
-		for _, v := range strings.Split(d, "-") {
-			n, _ := strconv.Atoi(v)
-			parts = append(parts, n)
-		}
-		c.Issued.Parts = [][]int{parts}
-	} else {
-		c.Issued.Raw = d
-	}
-	for _, name := range people {
-		if strings.HasPrefix(name, "{") && strings.HasSuffix(name, "}") {
-			c.Author = append(c.Author, Person{Literal: name[1 : len(name)-1]})
-		} else {
-			family, given, _ := strings.Cut(name, ", ")
-			c.Author = append(c.Author, Person{Family: family, Given: given})
-		}
-	}
-	return library.JSON(c)
-}
-func ris(data string) ([]json.RawMessage, error) {
-	var out []json.RawMessage
-	var authors []string
-	var fields map[string]string
-	last := ""
-	for _, line := range strings.Split(strings.ReplaceAll(data, "\r\n", "\n"), "\n") {
-		if line == "" {
-			continue
-		}
-		if strings.HasPrefix(line, " ") && last != "" {
-			if last == "author" {
-				authors[len(authors)-1] += " " + strings.TrimSpace(line)
-			} else {
-				fields[last] += " " + strings.TrimSpace(line)
-			}
-			continue
-		}
-		if len(line) < 5 || line[2:5] != "  -" {
-			return nil, library.Invalid
-		}
-		tag, value := line[:2], strings.TrimSpace(line[5:])
-		last = ""
-		if tag == "TY" {
-			if fields != nil {
-				return nil, library.Invalid
-			}
-			fields = map[string]string{"type": map[string]string{"JOUR": "article-journal", "DATA": "dataset", "UNPB": "preprint"}[value]}
-			continue
-		}
-		if fields == nil {
-			return nil, library.Invalid
-		}
-		if tag == "ER" {
-			out = append(out, from(fields, authors))
-			fields = nil
-			authors = nil
-			continue
-		}
-		if tag == "AU" || tag == "A1" {
-			authors = append(authors, value)
-			last = "author"
-			continue
-		}
-		last = map[string]string{"ID": "id", "TI": "title", "T1": "title", "DO": "doi", "UR": "url", "ET": "version", "PY": "year", "DA": "date"}[tag]
-		if last != "" {
-			fields[last] = value
-		}
-	}
-	if fields != nil {
+	var rows []json.RawMessage
+	var e error
+	switch format {
+	case "csl":
+		rows, e = csl(data)
+	case "bibtex":
+		rows, e = bibtex(string(data))
+	case "ris":
+		rows, e = ris(string(data))
+	default:
 		return nil, library.Invalid
 	}
-	return out, nil
-}
-func bibtex(data string) ([]json.RawMessage, error) {
-	var out []json.RawMessage
-	trim := func() { data = strings.TrimLeft(data, " \r\n\t") }
-	for trim(); len(data) > 0; trim() {
-		header, tail, ok := strings.Cut(data, "{")
-		if !ok {
-			return nil, library.Invalid
-		}
-		kind := strings.ToLower(strings.TrimSpace(header))
-		switch kind {
-		case "@" + "article", "@" + "misc", "@" + "unpublished":
-		default:
-			return nil, library.Invalid
-		}
-		id, tail, ok := strings.Cut(tail, ",")
-		if !ok {
-			return nil, library.Invalid
-		}
-		fields := map[string]string{"id": strings.TrimSpace(id)}
-		data = tail
-		var people []string
-		for {
-			trim()
-			if len(data) == 0 {
-				return nil, library.Invalid
-			}
-			if data[0] == '}' {
-				data = data[1:]
-				break
-			}
-			k, tail, ok := strings.Cut(data, "=")
-			if !ok {
-				return nil, library.Invalid
-			}
-			k = strings.ToLower(strings.TrimSpace(k))
-			if !key.MatchString(k) {
-				return nil, library.Invalid
-			}
-			data = tail
-			trim()
-			if len(data) == 0 || data[0] != '{' {
-				return nil, library.Invalid
-			}
-			data = data[1:]
-			var v strings.Builder
-			depth := 1
-			for len(data) > 0 && depth > 0 {
-				c := data[0]
-				data = data[1:]
-				switch c {
-				case '\\':
-					if len(data) == 0 || !strings.ContainsRune("\\{}%&#_$", rune(data[0])) {
-						return nil, library.Invalid
-					}
-					c = data[0]
-					data = data[1:]
-				case '{':
-					depth++
-					if depth > 16 {
-						return nil, library.Invalid
-					}
-				case '}':
-					depth--
-					if depth == 0 {
-						continue
-					}
-				}
-				v.WriteByte(c)
-			}
-			if depth != 0 {
-				return nil, library.Invalid
-			}
-			if k == "author" {
-				people = strings.Split(v.String(), " and ")
-			} else {
-				if k == "entrysubtype" {
-					k = "type"
-				}
-				fields[k] = v.String()
-			}
-			trim()
-			if strings.HasPrefix(data, ",") {
-				data = data[1:]
-			}
-		}
-		out = append(out, from(fields, people))
+	if e != nil {
+		return nil, library.Invalid
 	}
-	return out, nil
+	if _, e = inspect(rows); e != nil {
+		return nil, e
+	}
+	if format == "csl" && localTypes(rows) != nil {
+		return nil, library.Invalid
+	}
+	return rows, nil
+}
+
+func ReadSidecar(data []byte, trusted string) (*Sidecar, error) {
+	var s Sidecar
+	if len(data) == 0 || len(data) > maxBytes || !structured(data, 3_000_000) || !wellFormedJSON(data) ||
+		library.Decode(data, &s) != nil || !bytes.Equal(library.Canonical(s), data) {
+		return nil, library.Invalid
+	}
+	if s.Version == "bibliography/1" && trusted == "" || trusted != "" && library.Hash(data) != trusted {
+		return nil, library.Conflict
+	}
+	return &s, nil
 }
