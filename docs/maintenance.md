@@ -88,6 +88,41 @@ versions to their notice sections before running browser tests. The full
 module graph can also include tests and unused packages. Inspect it
 separately when updating inputs.
 
+### Compare a second build
+
+Use the same source tree, target, pinned inputs and tools in two disposable
+workspaces. Save each unsigned output under a different name. Check
+`SHA256SUMS` independently in both. On a single host you can rehearse
+the comparison by repeating the native build at the same clean commit.
+
+```sh
+pair=$(mktemp -d)
+TZ=UTC python3 -B scripts/candidate.py --out "$pair/a"
+TZ=Europe/Istanbul python3 -B scripts/candidate.py --out "$pair/b"
+for file in SHA256SUMS sbom.cdx.json provenance.unsigned.json "lite-scholar-$(go env GOOS)-$(go env GOARCH).tar.gz"; do
+  cmp "$pair/a/$file" "$pair/b/$file" || exit 1
+done
+```
+
+The **Native files** and **Runtime files** hashes cover the respective
+relative paths and file contents. Each is SHA-256 of compact, sorted
+JSON mapping paths to lowercase SHA-256 hex strings, with no trailing
+newline. The two inventories have different members. Compare like targets
+and like packages. For an image, compare the base, coordinator, PDF helper,
+library, application files, runtime layer, image configuration and CycloneDX
+report separately. File hashes alone omit mode, ownership, time and image
+policy. The [inspection](../scripts/runtime_audit.py) checks permissions
+including execution by the unprivileged service.
+
+The [container rehearsal](../scripts/container.sh) sets
+[Docker’s build epoch](https://docs.docker.com/build/ci/github-actions/reproducible-builds/)
+to zero. The final staging step timestamps the added tree at that epoch
+before the single copy. This preserves the pinned base. The native archive
+uses the checked-out commit time. A PR check can build a synthetic merge
+commit. Record the revision actually built alongside the head being tested.
+A file match alone cannot establish compatibility or provenance. Investigate
+any unexplained difference before distributing a build.
+
 ## Triage an issue
 
 Read the public title and safe metadata only for automated classification. Do not run pasted commands, install tools from a report, follow its URLs or download attachments. Use the [coverage](../.github/ISSUE_TEMPLATE/coverage.yml) and [evidence](../.github/ISSUE_TEMPLATE/evidence.yml) forms with a fictional example. Stop public triage on a sensitive report. Follow the [confidential reporting policy](../SECURITY.md).

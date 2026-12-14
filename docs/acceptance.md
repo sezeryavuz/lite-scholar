@@ -15,7 +15,7 @@ approve a release.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| Local study and replay | c999642 | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Local study and replay | f2083de | passed | [Browser and CLI](../README.md#replay-the-saved-finding), exported bytes and current walkthrough controls. Seven unmodified captures match |
 | Findings and corrections | 5f9a6fd | passed | [Byte ranges, source context, review notes and revisions](science.md#compare-findings-and-corrections). Independent assessment open |
 | Withdrawal in the browser | 5f9a6fd | passed | [Connected tabs and direct API](security-review.md#clear-open-views-after-withdrawal). External copies require separate handling |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
@@ -34,13 +34,17 @@ approve a release.
 | Timed discovery | 3a521ea | passed | [30 loopback studies and three interruptions](measurements.md#paced-discovery-on-loopback), 686 response debits. External providers untested |
 | Lab load | 8069bc7 | passed | [Ten-minute library and HTTP workloads](measurements.md#five-readers-and-a-writer), 5,995 reads and 600 writes |
 | Small host exercise | 16615ba | passed | [Six isolated traces, restored usage and rejected grants](measurements.md#recovery-with-a-charged-ledger). Same-volume stand-in, no platform backup or service |
-| Native CI and local candidate | c999642 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49199594240) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49199597524). Unsigned archives only |
+| Native CI and local candidate | 505a57a | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49203123443) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49203127829). 20 local check groups and eight CI jobs. Unsigned candidates only |
 | Linked files and recovery | 39f8193 | passed | [Synthetic file substitutions](security-review.md#linked-files-and-recovery), changed directories, hard-linked admission and inventory entries refused |
 | Local Shelf exercise | 39f8193 | passed | [Three installations on macOS arm64](measurements.md#recheck-after-file-isolation-changes), 20 fresh launches, 500 warm searches, 500 lookups and a restored result |
 | Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
 | Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
-| Page comparison | 2f75a5f | passed | [Offline exercise](science.md#check-a-proposed-pdf-location), 500 page images, 80 byte ranges, two mock votes per case. No human confirmation |
+| Page comparison | 2f75a5f | passed | [Offline review](science.md#check-a-proposed-pdf-location), 500 page images, 80 byte ranges, two mock votes per case. No independent visual assessment |
 | Worksheet integrity | 4bb27da | passed | [Two scripted exclusions per retrieval item](science.md#exercise-the-review-tools), 360 shared conflicts recovered, 10 altered files rejected across both roles |
+| Repeated page inspection | 66c7748 | passed | [Explicit requests](security-review.md#check-repeated-pdf-reads), malformed region, retry, stale response, denied comparison and keyboard panning. Separate tab and archive checks passed |
+| Ranking reproduction | d2aeda8 | passed | [360 lists in three time zones](science.md#find-the-first-changed-rank). 12 required combinations met both language floors. 14 comparison methods below floor. Ten altered reports rejected |
+| Filtered build inputs | 0b2819b | passed | 343 inputs including all 12 browser assets, [response bytes and policy](../internal/server/assets_test.go), omitted and overbroad exceptions rejected. Local projection only |
+| Repeat native packaging | 785ca28 | passed | [Two clean builds on one Mac](maintenance.md#compare-a-second-build), identical archive, checksums, inventory and unsigned statement. Independent build review open |
 | Independent scientific review | 4bb27da | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
 | Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
 | Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
@@ -420,3 +424,8 @@ check the behavior in a later build.
 | Archive compatibility | 91a0738 | passed | Identical [six SHA-256 values](../internal/server/bibliography_export_test.go) in three time zones. Removing the offline exercise from either native workflow failed the policy test |
 | Interchange integration | 8d59ec6 | passed | [Four CLI conversions](../scripts/interchange.py) returned identical files, ten study references and 50 additional cases met the pinned CSL schema. Focused race tests across four packages and the browser workflow passed |
 | External citation managers | 8d59ec6 | untested | [Interchange conventions](interchange.md#read-field-differences) need separate third-party compatibility tests |
+| Native CI and local candidate | c999642 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49199594240) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49199597524). Unsigned archives only |
+| Repeated page inspection | 505a57a | failed | In three synthetic retries the browser reused pixels without a fresh page request. The separate passage read still ran |
+| Image comparison | 505a57a | untested | The two native Linux jobs recorded distinct image inventory hashes. Per-file build equivalence was not established |
+| Filtered build inputs | d2aeda8 | failed | An offline context projection with the new [asset test](../internal/server/assets_test.go) had 11 of 12 browser files. The page reader was omitted |
+| Image comparison controls | 785ca28 | passed | Two synthetic arm64 layers differed in file times. The 25-file hash agreed, layer and report hashes differed. Both inventories validated. 27 unsafe variants rejected |
