@@ -67,6 +67,7 @@ jobs:
       - run: python3 -B scripts/recovery.py
       - run: python3 -B scripts/cost.py
       - run: python3 -B scripts/review.py --self-test
+      - run: node scripts/page_review.cjs
       - run: python3 -B scripts/docs.py
       - run: node scripts/readme.cjs
       - run: python3 -B scripts/candidate.py --observe

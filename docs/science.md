@@ -248,6 +248,102 @@ Use separate copies for authorized reviewers. Only the `decision` and `reason` f
 
 Keep the two original files private. Run `python3 -B scripts/review.py --role evidence --compare "$review/a.json" "$review/b.json" --out "$review/disputes.json"` on completed, independent copies. Repeat for retrieval. Stop on substituted inputs or missing judgments. Hand the disagreements and uncertainty list to an accountable maintainer. Require independent checks of images, rights and interpretations outside these worksheets. Report every unresolved dispute, subgroup miss, adverse outcome and resource regression. Never edit the frozen input after observing an error. A fresh holdout and a separately cleared field sample are needed for any real quality comparison.
 
+A text worksheet accepts at most 12 MiB of UTF-8 JSON. Each reason needs
+1–500 printable characters. Newlines are allowed. Do not change the question,
+language, case order, or source. The report includes the digests of the two
+actual files, an indicator for byte-identical submissions and a digest of
+the unfilled assignment in compact key order. Keep the originals. Confirm
+reviewer identity and independence separately.
+
+Only after two complete retrieval forms does the comparator read the
+[scripted research](../testdata/bench/judgments.json) and [discussion
+labels](../testdata/bench/replay-labels.json). Inspect `scripted_labels` for
+each question, question language and source set. A `conflicts` entry means
+at least one definite answer differs from the script. `both_disagree` means
+both definite answers differ from it. `uncertain` can overlap a conflict.
+Check the original rationale in each worksheet before resolving any of them.
+The script itself can be wrong. No scored answers are provided for the 47
+text evidence cases.
+
+### Check a proposed PDF location
+
+Use a qualified reader on a supported native build. The exercise accepts
+only the [fixed synthetic documents](../scripts/pdf_fixture.py). It takes
+no papers, reviewer files or network addresses as generation inputs.
+Run the following with a matched [helper](../helpers/pdf/build.sh),
+the verified Go toolchain and the dependencies already available.
+
+```sh
+umask 077
+review=$(mktemp -d)
+GOPROXY=off python3 -B scripts/page_review.py --out "$review/pages"
+```
+
+Retain the Git commit, generation environment and the two printed digests
+separately. The output directory holds the original PDFs, extracted UTF-8,
+a packet manifest and a self-contained browser exercise. Use a fresh private
+directory outside the checkout. Compare each file with `SHA256SUMS` from the
+trusted generation. Rendering and encoding can vary across builds. Give
+each assigned reviewer the same verified exercise. Never run a worksheet
+viewer returned by a reviewer.
+
+1. Open the locally generated `review.html` in a fresh offline browser.
+   The 30 core documents have two proposed targets each. Twenty more
+   documents add one table cell each. All reuse the same synthetic layout
+   with changes to position, row or number.
+2. Find the quoted words or signed value on one of ten physical pages.
+   Record that page first, or select **Unable to locate**. Compare the
+   proposal with the rendered page. Toggle the outline and check the
+   printed number and context in the original PDF. A screen reader alone
+   cannot assess a visual match. The packet is inspectable and does not
+   enforce blinding.
+3. Check the UTF-8 interval against the corresponding file in `sources`
+   without newline conversion. The start is inclusive and the end is
+   exclusive. A form feed separates consecutive pages. Check the source,
+   extracted text and quote hashes. Use the complete value including its
+   sign. For a table check the row, column, unit, caption and footnote
+   separately from the outline.
+4. Record any difference or uncertainty and a short reason. **Save
+   worksheet** downloads the recorded cases under an assigned alias.
+   Unrecorded changes stay in memory. Resume the exact download on an
+   empty worksheet. Store the originals privately under distinct names.
+
+After both reviews, use the original packet digest recorded during
+generation. Set `packet_sha256` to that trusted value. This comparison
+does not open the browser or launch the PDF reader.
+
+```sh
+python3 -B scripts/page_review.py --packet "$review/pages/packet.json" \
+  --digest "$packet_sha256" --compare "$review/first.json" "$review/second.json" \
+  --out "$review/page-disputes.json"
+```
+
+Inspect case IDs in `disagreements`, `uncertain`, `page_miss` and
+`differences`. A page miss includes a first observation of “unable to locate”.
+The lists overlap. Check both private reasons even when the votes agree.
+A result grants no publication authority, makes no application changes
+and cannot confirm any citation. Transfer unresolved cases to the
+responsible maintainer for manual adjudication.
+
+### Exercise the review tools
+
+`node scripts/page_review.cjs` uses fresh synthetic material and temporary
+mock reviewers on an offline browser. At `2f75a5f` on macOS arm64 it checked
+500 images at 1224 × 1584, 80 byte ranges, keyboard access, a 320-pixel layout,
+resume and rejection of altered submissions. The exercise took 28.14 seconds.
+The largest process reported 450,691,072 resident bytes. This is a separate
+developer tool. That figure excludes concurrent process totals. The HTML
+alone occupied 43,326,233 bytes and stays outside the service and its image.
+The local packet digest was
+`8374d6329eaeaec504699882715e987c355aacbc32e819ed8d7ed5799739bfe4`.
+
+At `4bb27da`, `python3 -B scripts/review.py --self-test` checked two blank
+assignments with 5,760 retrieval and 47 evidence cases. The retrieval
+control used two simulated exclusions for every item. It recovered all 360
+scripted inclusions as shared conflicts across 36 groups, including the
+independent discussion set. Each role rejected five altered copies. This
+tests the comparison logic only. No human judgments have been entered.
+
 ## Candidate-only scoring
 
 At `365a2eb` the [frozen-page tests](../internal/validation/routes_test.go)

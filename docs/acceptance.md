@@ -15,7 +15,7 @@ approve a release.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| Local study and replay | 22b15af | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Local study and replay | c999642 | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
 | Findings and corrections | 5f9a6fd | passed | [Byte ranges, source context, review notes and revisions](science.md#compare-findings-and-corrections). Independent assessment open |
 | Withdrawal in the browser | 5f9a6fd | passed | [Connected tabs and direct API](security-review.md#clear-open-views-after-withdrawal). External copies require separate handling |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
@@ -37,7 +37,9 @@ approve a release.
 | Native CI and local candidate | 22b15af | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49195807056) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49195810530). Unsigned archives only |
 | Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
 | Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
-| Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
+| Page comparison | 2f75a5f | passed | [Offline exercise](science.md#check-a-proposed-pdf-location), 500 page images, 80 byte ranges, two mock votes per case. No human confirmation |
+| Worksheet integrity | 4bb27da | passed | [Two scripted exclusions per retrieval item](science.md#exercise-the-review-tools), 360 shared conflicts recovered, 10 altered files rejected across both roles |
+| Independent scientific review | 4bb27da | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
 | Live source acceptance | 6c007fa | untested | Requires separate provider, rights, security, cost and field checks |
 | Persistent provider credentials | 6c007fa | blocked | An independent verified key boundary is absent |
 | Reference hardware | 6c007fa | untested | [Substitute measurements](measurements.md#shelf-10k-v1) |

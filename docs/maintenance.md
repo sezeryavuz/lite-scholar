@@ -25,11 +25,18 @@ python3 -B scripts/intake.py
 python3 -B scripts/recovery.py
 python3 -B scripts/docs.py
 python3 -B scripts/review.py --self-test
+node scripts/page_review.cjs
 node scripts/readme.cjs
 node scripts/workflow_test.cjs
 npm test
 python3 -B scripts/audit.py --history --require-clean
 ```
+
+The [review exercise](science.md#exercise-the-review-tools) requires the
+contained reader and the locked Playwright installation. Run with an
+offline browser and private scratch space. The test generates the fixed
+synthetic PDFs, verifies all page images and discards the mock worksheets.
+Never send a human's completed assignment to CI.
 
 The [runtime check](../scripts/runtime_audit.py) accepts a single-platform image save on standard input. The container exercise passes the built image ID and checks platform, known uncompressed base digest, configuration, layer order, file modes, notice set and native library hash before rehearsal. It rejects unexpected files, including a hidden or subsequently replaced copy in an earlier application layer. Native archive generation uses the same content scan. The scanner checks the pinned macOS PDFium publisher build before recognizing its automation directory. The application has no exemption for adjacent compiler strings. A previous build linked five public literals into a sequence resembling an authorization value. Two regression checks reconstruct apparent credentials and require the scanner to stop. Investigate any match with a clean rebuild before proceeding. Review the base separately, along with source history and image metadata. A content scan cannot prove absence of every credential or vulnerability.
 
