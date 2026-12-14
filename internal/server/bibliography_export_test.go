@@ -30,6 +30,17 @@ type checkedArchive struct {
 	}
 }
 
+// Generated from the untouched revision 15 study. Any byte change needs a
+// compatibility check for previously downloaded files.
+var exampleArchives = map[string]string{
+	"local/bibtex": "377b2d658a8aa2779e9b4ac8207589dc2d37d8573c01f0704be7d531daaeb6ca",
+	"local/ris":    "c7d901250f8e1095ddeac7d0054b398ec1d1c60c06460d4b7fbb0d9abd3f10fc",
+	"local/csl":    "4f2033cf2b83ad1d23ccf1067bd02000526e65e80245ebbc7017b4db856a64f9",
+	"share/bibtex": "82eaa98e48add92ba9ee60fd47949f7cb6779a70cd508b87f6c860816f698349",
+	"share/ris":    "96518c08abe8f97d0a8c638310039a99ee76b995c55bb0894c76b91f50b3c016",
+	"share/csl":    "ec55eaa376f35ec8b24116df040461ca10ba84f5027b92639d4714dfa74fb793",
+}
+
 func TestStudyArchive(t *testing.T) {
 	for _, audience := range []string{"local", "share"} {
 		for _, format := range []string{"bibtex", "ris", "csl"} {
@@ -48,6 +59,9 @@ func checkArchive(t *testing.T, audience, format string) {
 	var x checkedArchive
 	if first.Code != 200 || json.Unmarshal(first.Body.Bytes(), &x) != nil {
 		t.Fatal("preview", first.Code)
+	}
+	if x.Digest != exampleArchives[audience+"/"+format] {
+		t.Fatal("example archive changed")
 	}
 	preview := x.Bibliography
 	if x.ID == "" || x.Confirmed || preview.Format != format || preview.Count != 10 || len(preview.Losses) < 3 ||

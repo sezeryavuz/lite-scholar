@@ -20,6 +20,7 @@ scripts/smoke.sh
 python3 -B scripts/client.py
 python3 -B scripts/private_values.py
 python3 -B scripts/study.py
+python3 -B scripts/interchange.py
 python3 -B scripts/recovery.py
 python3 -B scripts/docs.py
 python3 -B scripts/review.py --self-test

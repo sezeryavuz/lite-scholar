@@ -79,7 +79,7 @@ for(const workflow of [verify,tag]){
   const inventory=native.indexOf('- run: python3 -B scripts/tool_inventory.py')
   assert.ok(installed>native.indexOf('go -C tools/checks mod download')&&native.includes('go -C tools/checks mod download'))
   assert.ok(inventory>installed&&inventory<native.indexOf('npm test'),'verify installed tools before browser execution')
-  for(const command of ['scripts/smoke.sh','scripts/recovery.py','scripts/client.py','scripts/private_values.py','scripts/study.py','scripts/review.py --self-test','scripts/cost.py','scripts/docs.py','scripts/readme.cjs','scripts/workflow_test.cjs','npm test','make check race']){
+  for(const command of ['scripts/smoke.sh','scripts/recovery.py','scripts/client.py','scripts/private_values.py','scripts/study.py','scripts/interchange.py','scripts/review.py --self-test','scripts/cost.py','scripts/docs.py','scripts/readme.cjs','scripts/workflow_test.cjs','npm test','make check race']){
     assert.ok(native.includes(command)&&native.indexOf(command)<native.indexOf('scripts/candidate.py'),'missing native check '+command)
   }
   for(const line of workflow.split('\n')){
