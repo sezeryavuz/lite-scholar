@@ -12,7 +12,7 @@ trap 'rm -rf "$work"' EXIT
 export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension
 export GOTOOLCHAIN=local GOTELEMETRY=off CGO_ENABLED=1
 go mod verify
-GOPROXY=off go build -trimpath -buildvcs=false -o "$work/probe" scripts/rehearsal.go
+GOPROXY=off go build -trimpath -buildvcs=false -o "$work/probe" scripts/rehearsal.go scripts/closed.go
 python3 -B scripts/pdf_fixture.py "$work/table.pdf"
 chmod 0555 "$work/probe"
 chmod 0444 "$work/table.pdf"

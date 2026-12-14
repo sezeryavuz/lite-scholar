@@ -363,7 +363,10 @@ func inspect(pid int) usage {
 func measure(child *exec.Cmd, label string, action func()) {
 	begin := time.Now()
 	cpu := groupValue("cpu.stat")
-	pid := child.Process.Pid
+	pid := os.Getpid()
+	if child != nil {
+		pid = child.Process.Pid
+	}
 	initial := inspect(pid)
 	previous, at := initial, begin
 	peak := initial
@@ -404,9 +407,24 @@ func measure(child *exec.Cmd, label string, action func()) {
 	sample(last, time.Now())
 	elapsed := at.Sub(begin).Seconds()
 	seconds := (groupValue("cpu.stat") - cpu) / 1e6
-	processSeconds := (child.ProcessState.UserTime() + child.ProcessState.SystemTime()).Seconds()
+	var processSeconds float64
+	var processPeak int64
+	if child != nil {
+		processSeconds = (child.ProcessState.UserTime() + child.ProcessState.SystemTime()).Seconds()
+		processPeak = child.ProcessState.SysUsage().(*syscall.Rusage).Maxrss * 1024
+	} else {
+		// For the stopped operator phase the sampler itself runs the drill.
+		var stats syscall.Rusage
+		must(syscall.Getrusage(syscall.RUSAGE_SELF, &stats))
+		processSeconds = float64(stats.Utime.Sec+stats.Stime.Sec) + float64(stats.Utime.Usec+stats.Stime.Usec)/1e6
+		processPeak = stats.Maxrss * 1024
+	}
 	fmt.Printf("phase %s time %.4fs samples %d cgroup CPU %.5fs mean %.5f vCPU process lifetime CPU %.5fs\n", label, elapsed, count, seconds, seconds/elapsed, processSeconds)
-	fmt.Printf("service RSS: mean %.0f peak %.0f helper peak %.0f largest process high water %d\n", rss/elapsed, peak.rss, peak.helper, child.ProcessState.SysUsage().(*syscall.Rusage).Maxrss*1024)
+	if child == nil {
+		fmt.Printf("operator RSS: mean %.0f peak %.0f CLI peak %.0f driver lifetime high water %d\n", rss/elapsed, peak.rss, peak.helper, processPeak)
+	} else {
+		fmt.Printf("service RSS: mean %.0f peak %.0f helper peak %.0f largest process high water %d\n", rss/elapsed, peak.rss, peak.helper, processPeak)
+	}
 	fmt.Printf("cgroup bytes: mean %.0f sampled peak %.0f kernel peak %.0f\n", ram/elapsed, peak.cgroup, groupValue("memory.peak"))
 	fmt.Printf("allocated bytes: mean %.0f initial %d end %d max saved %d max transient %d max diagnostics %d\n", disk/elapsed, initial.live, last.live, peak.live, peak.temporary, peak.diagnostics)
 	if groupValue("memory.peak") > 1024*library.MiB || peak.rss > 1024*library.MiB || peak.helper > 512*library.MiB || peak.cgroup > 1024*library.MiB || peak.live > 1024*library.MiB || peak.diagnostics > 10*library.MiB {
@@ -600,4 +618,5 @@ func main() {
 	must(finishService())
 	checkFiles()
 	fmt.Println("session-only rotation and two previews used zero attempts, prior handle denied, output and volume checked")
+	measure(nil, "stopped-operator", func() { stoppedRecovery(digest) })
 }
