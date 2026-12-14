@@ -1,9 +1,42 @@
 # Candidate evidence
 
 Each row covers the stated test at the named Git revision. Rerun affected checks
-after changes. Source behavior and assessment data are simulated. The public
+after changes. Provider tests and assessment data are synthetic. The public
 checks do not establish independent judgments, grant data rights or authorize a
 release.
+
+## Standalone integration
+
+Current status on 2026-12-14 UTC. This table supersedes older scope
+summaries where a capability was added. The [individual tests](#latest-evidence-by-capability),
+[historical failures](#check-history) and [all source decisions](connections.md#source-matrix)
+remain part of the evidence. A dispatch path is distinct from provider
+acceptance. A package rehearsal is distinct from deployed verification.
+
+| Classification | Scope | Proof or remaining condition |
+|---|---|---|
+| Implemented and verified locally | R0 and R1 private study, bilingual questions, ranking, duplicate imports, contrary evidence, screening, refresh, exact quotations and replay | Existing frozen corpus and evidence checks below. Clean clone regression at `da8eee6`. |
+| Implemented and verified locally | Client discovery, owner login, snapshot and operational grants, explicit review, practice jobs, cancellation, expiry, limits and revocation | [Client](../examples/research.py), [operator tests](../internal/server/operational_test.go), [service identity](../internal/server/identity_test.go) and bilingual browser exercise at `da8eee6`. |
+| Implemented and verified locally | R2a saved calendar simulation, 14-day replay and recovery. R2b English and Turkish OCR on supported macOS, checked cells, two-reviewer decisions and bibliographies. R3 lab roles and specialist parsers | Reuse the dated gates below. Two [additional parsers](interchange.md#check-outside-the-application) and [vocabulary checks](science.md#check-a-vocabulary-change) supplement the locked inputs. |
+| Implemented, live verification open | 21 opt-in HTTPS profiles and 45 operations. H0 signed restart, volume, lock, pressure, backup and recovery | [Wire replaced in tests](../internal/provider/connected_matrix_test.go). Actual terms, shared limits, schemas, IP disclosure, source attribution and copy permission need individual checks. No live query or hosted verification. |
+| Missing or restricted | No durable secret store, background collection, independent backup destination or automatic production provisioning. No real host binding for sample-only forum and collection profiles | Session inputs expire. Keep these paths off until the applicable storage, consent, site policy, administrative and operational conditions are satisfied. |
+| External dependency | D independent rebuild, protected signing and publication. H0 independent recovery media and private production ingress. Unconfirmed provider tiers and held profiles | [Mac comparison](measurements.md#unattended-replacement-and-macos-comparison), [source decisions](connections.md), [operator checks](hosting.md) and [release procedure](maintenance.md#release-and-rollback). No account change or rollout. |
+| Scientific or human review | Judge bilingual relevance on independently licensed topics, assess interface terminology and OCR pixels, verify evidence, screen decisions, rights, containment and native build trust | Keep authorship, expert judgments, observed synthetic results and independent acceptance separate. |
+| Optional or deferred | Additional OCR platforms, complete Turkish localization, independent citation manager round trips, semantic and hybrid scoring, reranking, generative synthesis and MCP | [Follow-up](future-work.md). Current summaries use stored, checked evidence. Model licensing, resource and quality gates remain open. REST supports direct integrations. |
+
+### Verification by revision
+
+| Gate | Revision | Result | Evidence |
+|---|---|---|---|
+| Standard public CI | bfa4c5d | passed | Four checks on [push](https://github.com/sezeryavuz/lite-scholar/actions/runs/49222946134) and four on [draft PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49222950358), including native Ubuntu, macOS and actual Linux Docker image rehearsal. Use the checks attached to each later commit for that commit. |
+| Local container build | bfa4c5d | blocked | Local Docker VM ran out of disk. No unrelated cache or volume removal. The [arm64 substitute](measurements.md#unattended-replacement-and-macos-comparison) passed with an isolated network and synthetic data. |
+| Cross-host package identity | bfa4c5d | failed | CI builds agree. The local SDK differs. Matching minimum OS alone leaves different coordinator code. No verified distribution. |
+| Broad operation exercise | 69fef78 | passed | Corrected an incomplete mock response for count-first edges. [Virtual clock](../internal/provider/connected_thread_test.go) confirms 12 initial starts and up to four resumed, or one more after the recent list. |
+| Page continuation and feed counts | da8eee6 | passed | A second approval retrieves only page two. Corrected double counting during local title filtering. Every permitted operation uses an in-memory final hop. A binary copy still needs the contained helper. |
+| Clean native checkout | da8eee6 | passed | Go 1.27.5, macOS arm64. `make check race` gave 409 top-level passes, zero failures and 12 opt-in skips in each mode. 659 nested passes, two nested skips per mode. All ten packages passed. `scripts/cells.sh` separately ran seven contained cases. Reuse the named long-duration and capacity measurements below. |
+| Client and replay | da8eee6 | passed | `python3 -B examples/research.py`, `node scripts/browser.cjs --consumer`, smoke, private values, client, study, recovery, independent readers and unsigned macOS candidate. Three matching study replays after restart. Offline snapshot SHA-256 `b62d4e9cc295a2600e8e99f1e6f40f82856157783aba59358bd0195775f5fb01`. |
+| Visual guide | 2c77f6a | passed | Fixed an out-of-date diagram generator. `node scripts/readme.cjs` checked six figures, 91 text bounds, ten size/theme cases, grayscale and minimum contrast 5.23. |
+| Public acceptance and rollout | da8eee6 | untested | [One optional Crossref page](connections.md#one-optional-live-acceptance-check) requires separate operator approval. No deployment, production traffic, billing or real credentials. |
 
 ## Development scope at d366b0a
 
