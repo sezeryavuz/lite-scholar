@@ -79,6 +79,9 @@ def build(folder, observe=False):
             shutil.copy(name, dest)
         require(re.fullmatch("[a-f0-9]{40}", sha), "unexpected revision")
         env = {**os.environ, **BASE_ENV}
+        if sys.platform == "darwin":
+            # Do not silently raise the runtime minimum to the builder's OS.
+            env["MACOSX_DEPLOYMENT_TARGET"] = "15.0"
         if env.get("PDFIUM_ARCHIVE"):
             env["PDFIUM_ARCHIVE"] = str(Path(env["PDFIUM_ARCHIVE"]).resolve())
         before = Path.cwd()
@@ -98,11 +101,14 @@ def mac_linkage(name, data):
     magic, _, _, _, count, length, _, _ = struct.unpack_from("<8I", data)
     require(magic == 0xfeedfacf and count < 512 and length <= len(data)-32, "unexpected Mach-O")
     at = 32
+    versions = 0
     for _ in range(count):
         kind, size = struct.unpack_from("<II", data, at)
         require(size >= 8 and at + size <= 32 + length, "load command boundary")
         if kind == 0x32:  # LC_BUILD_VERSION
-            _, minimum, sdk = struct.unpack_from("<III", data, at+8)
+            platform, minimum, sdk = struct.unpack_from("<III", data, at+8)
+            require(platform == 1 and minimum == 15 << 16 and sdk >= minimum, "unexpected macOS target")
+            versions += 1
             def version(n):
                 return f"{n >> 16}.{(n >> 8) & 255}.{n & 255}"
             print(name, "minOS", version(minimum), "SDK", version(sdk))
@@ -116,6 +122,7 @@ def mac_linkage(name, data):
                     require(0 < n <= len(data)-offset, "invalid code section")
                     print(name, "text SHA-256", hashlib.sha256(data[offset:offset+n]).hexdigest())
         at += size
+    require(versions == 1, "missing or duplicate macOS deployment target")
 
 
 def package(folder, sha, epoch):

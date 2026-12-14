@@ -693,3 +693,51 @@ on 2026-12-14 UTC match the [monthly scenarios](#resource-cost-sensitivity).
 A sustained busy month would exceed a provisional USD 6 share by USD 5.40.
 Measure combined workspace use and backup retention before making a budget
 decision. No service or included credits were used for this estimate.
+
+## Unattended replacement and macOS comparison
+
+At `bfa4c5d4bb286f55bbcd63c510fb7b08e43b1c54`, 2026-12-14 UTC, an
+isolated Linux arm64 container on a local macOS arm64 VM used a cross-built
+coordinator and test driver with the previously checked arm64 helper,
+pinned Debian runtime, no external network, 4 CPU limit, 1 GiB combined
+memory limit and 4 GiB temporary data mount. This substitutes for a local
+image rebuild that ran out of VM disk. The [Linux amd64 package job](https://github.com/sezeryavuz/lite-scholar/actions/runs/49222946134/job/151428559748)
+built and exercised the Dockerfile independently. Neither is a deployment.
+
+| Synthetic trace | Idle RSS B | Peak service RSS B | Peak cgroup B | CPU seconds / elapsed seconds | Mean vCPU |
+|---|---:|---:|---:|---:|---:|
+| Ordinary | 42,762,240 | 43,130,880 | 93,470,720 | 0.19547 / 1.0456 | 0.187 |
+| Busy | 39,006,208 | 81,018,880 | 137,560,064 | 0.56287 / 1.3956 | 0.403 |
+
+Peak helper RSS was 12,431,360 B. The busy saved footprint was 8,724,480 B,
+the largest recovery footprint 26,841,088 B and sampled temporary space
+24,576 B. Normal and interrupted replacements took 43.95–51.08 ms.
+Owner signature login, denial of reuse, wrong-volume refusal and restoration
+of the study and exhausted budgets passed. No live egress was measured.
+Use the [monthly assumptions](#resource-cost-sensitivity) separately from
+these accelerated CPU samples.
+
+For the same revision, compare the [branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49222946134/job/151428559225)
+and [pull request](https://github.com/sezeryavuz/lite-scholar/actions/runs/49222950358/job/151428571890)
+native macOS logs. Both CI jobs produced the same file set. Local builds
+used the same Go 1.27.5 and reported Apple Clang 17.0.0. Run
+`python3 -B scripts/candidate.py --out "$out/build"` in a clean standalone
+checkout with a new private output directory. For the controlled local
+comparison at this revision set `MACOSX_DEPLOYMENT_TARGET=15.0` on the second
+build and use another empty output directory.
+
+| Build | Minimum / SDK | SHA-256 of native file set | Main executable text SHA-256 prefix |
+|---|---|---|---|
+| macOS CI, twice | 15.0 / 15.5 | `76cec20294170d34e2c0edc7aebdac1b70ca13b623f7c0c587344144c638d302` | `c3985949a55146e5` |
+| Local default | 26.0 / 26.0 | `6728be6cdae40257986ecfc9a9e406e70264f707c7910e08c2f81b1153aa5403` | `baff18723189ffa9` |
+| Local explicit target | 15.0 / 26.0 | `7f8c00a6475089a55a160b9d0e11a16dfba3848ca90a87c78aad17c616a98fcc` | `9016e549d8e2371d` |
+
+The PDFium library, helper text section and remaining non-executable inputs
+matched across all three. The helper file differed, including its Mach-O
+build metadata. The coordinator code section also differed. The SDK and
+native link environment remain uncontrolled variables. Matching just the
+minimum target did not recover identical bytes. Candidate builds now
+enforce a 15.0 minimum for both locally compiled executables. Retain full
+digests and compare independent builds on matched SDKs and toolchains
+before claiming cross-host reproducibility. Do not normalize away a
+difference or sign either file set on this evidence alone.
