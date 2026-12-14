@@ -22,6 +22,22 @@ The example asks whether shade reduces noon canopy temperature in outdoor plots.
 
 After the build, this path needs no provider account or internet access. The local listener binds to loopback. Use `--port 0` for an available port. Stop with Ctrl-C. Reopen with `bin/lite-scholar serve --data "$sample"`. After stopping, remove only that disposable directory if you no longer need it. Without `--data`, files live in `~/.lite-scholar`. Keep real research separate and [back it up](docs/migrations.md).
 
+### Start your own library
+
+Use a separate, private data directory. After building, run
+`bin/lite-scholar serve --data "$HOME/.lite-scholar" --port 0` and open
+the loopback address printed in the terminal. Keep the directory for
+later sessions. Choose **Import**, select a permitted UTF-8 text file or
+CSL-JSON collection, and confirm its rights. Enter a phrase from the
+source and choose **Search locally**. **Library** lists saved questions.
+Importing a file alone does not create a question.
+
+[Try a three-record bilingual search](docs/search.md) or
+[back up a stopped library](docs/hosting.md#backup-recovery-and-shutdown).
+For simulations, open **Settings** and inspect **Providers**. You can
+reduce the shared limits and pause individual routes. The examples use
+fixed public terms. Leave real credentials out of this build.
+
 ## Check the number
 
 ![A synthetic query selects the revised plot A report. The source lanes, one trial, one thread and a partial OpenAlex interval remain visible.](docs/assets/library.png)

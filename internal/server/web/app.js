@@ -63,6 +63,7 @@ async function request(path,body,method,signal,expected) {
       throw Error('The session expired. Please sign in again.')
     }
     if(r.status===429&&v.error?.code==='rate'&&retry)throw Error('Local session limit reached. Retry in '+retry+' seconds.')
+    if(path==='example'&&r.status===409)throw Error(language==='tr'?'Örnek çalışma için yeni bir veri dizini kullanın. İçe aktardığınız belgeleri burada arayabilirsiniz.':'The example needs a fresh data directory. Search your imported sources here or start a separate library for the example.')
     if(path.endsWith('/locate')&&r.status===409)throw Error('Several matches. Clear the literal and enter the original byte range.')
     if(path.endsWith('/locate')&&r.status===404)throw Error('No unique match. Check the exact spelling, line breaks and edition.')
     if(v.error?.code==='unverifiable_region')throw Error('The text layer and visible page could not be matched. No quotation was verified. Inspect the printed page and choose another passage.')
@@ -129,6 +130,16 @@ async function start(){
   $('workspace').hidden=document.querySelector('nav').hidden=false
   const qs=await request('searches')
   if(qs.length) await openQuestion(qs[0])
+  else if(!question){
+    const hint=el('p',firstSearchHint())
+    hint.id='first-search'
+    $('coverage').replaceChildren(hint)
+  }
+}
+function firstSearchHint(){
+  return language==='tr'
+    ? 'İzinli bir kaynağı içe aktarın ve yerel arama yapın. Örnek çalışma yalnızca yeni bir kütüphaneye kurgusal veriler ekler. Simülasyon hazır örnekler kullanır.'
+    : 'Import a permitted source and search locally. Open synthetic study adds fictional records to a fresh library. Simulate discovery uses fixed examples.'
 }
 $('login').onsubmit=act(async()=>{
   const code=$('code').value.trim()
@@ -150,7 +161,8 @@ $('new').onclick=()=>{
 }
 $('library').onclick=act(async()=>{
   const qs=await request('searches')
-  panel('Saved questions',el('h2',qs.length?'Select a question':'Your library is empty'))
+  panel('Saved questions',el('h2',qs.length?'Select a question':language==='tr'?'Henüz kayıtlı soru yok':'No saved questions yet'))
+  if(!qs.length)$('panel').append(el('p',language==='tr'?'İçe aktarılan kayıtları bulmak için yerel arama yapın. İlk aramanız burada görünecek.':'Search locally to find imported records. Your first search will appear here.'))
   for(const q of qs) $('panel').append(el('p','Revision '+q.revision+' · '+q.created),button(q.original,async()=>{$('modal').close();await openQuestion(q)}))
 })
 const strategy=createStrategyEditor()
@@ -828,6 +840,7 @@ async function providers(){
 $('locale').onclick=act(async()=>{
   language=language==='en'?'tr':'en'
   document.documentElement.lang=language
+  if($('first-search'))$('first-search').textContent=firstSearchHint()
   for(const [id,en,tr] of [['locale','Türkçe','English'],['submit','Search locally','Yerel ara'],['new','New question','Yeni soru'],['sample','Open synthetic study','Örnek çalışmayı aç'],['library','Library','Kütüphane'],['settings','Settings','Ayarlar'],['add','Import','İçe aktar'],['logout','Sign out','Çıkış'],['refresh','Refresh locally','Yerel yenile'],['findings','Findings','Bulgular'],['review','Screening','Eleme'],['changes','Changes','Değişiklikler'],['export','Export','Dışa aktar']]) $(id).textContent=language==='en'?en:tr
   $('heading').textContent=question?(language==='tr'&&question.turkish?question.turkish:question.original):(language==='tr'?'Neyi araştırıyorsunuz?':'What are you investigating?')
 })
