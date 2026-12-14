@@ -404,3 +404,94 @@ exercise starts separately. The harness also rejects seven malformed
 member sets. A changed archive digest was rejected before extraction.
 The native workflow asks for one launch per target. Record the job and
 commit separately when checking different machines.
+
+## Paced discovery on loopback
+
+At `3a521ea` the compiled arm64 provider test on the shared M1 Pro used
+Go 1.27.5, four scheduler threads and no race instrumentation. Its SHA-256 was
+`79ca977ba4d692e8486248f828a5fe10ba792ceaad946b4985a6c3000be00dda`.
+Each trial opened a separate installation. A local HTTP peer waited
+200 ms per response. Only single-use handles went to the peer. The client
+pinned its loopback listener, used no proxy and followed no redirects.
+The authoring fixture, peer and tested code ran in one process. The policy
+date started at 2026-12-10 UTC and advanced with real elapsed time.
+
+| Healthy trials, n = 30 | p50 | p95 | Max | Target |
+|---|---:|---:|---:|---|
+| First successful page | 207.61 ms | 219.95 ms | 232.72 ms | p95 ≤3 s |
+| Frozen snapshot | 19.640 s | 19.762 s | 19.777 s | p95 ≤30 s |
+| Local work after final page | 26.21 ms | 81.58 ms | 123.93 ms | Each ≤2 s |
+
+Page time ends at the broker receipt after parsing. Snapshot time includes
+finalization. Each healthy run returned 111 hits with 20 metadata starts,
+215,308 decoded metadata bytes and one separately confirmed 1,365-byte
+JATS file. The synthetic Crossref page includes 48 long abstract controls.
+The 30 healthy runs accounted for 600 metadata starts and 6,459,240
+metadata bytes. The same healthy exercise on a virtual clock returned
+200 ms to the first page and 19.4 seconds to the snapshot.
+
+| Fault injected once | 429s | Metadata starts | Metadata bytes | Retained hits | Snapshot |
+|---|---:|---:|---:|---:|---:|
+| Crossref second page | 1 | 19 | 214,966 | 110 | 18.718 s |
+| Both community routes | 2 | 16 | 206,725 | 57 | 12.413 s |
+| OpenAlex, TRT and archive location | 3 | 18 | 208,869 | 109 | 16.582 s |
+
+All three reported partial coverage and retained the separate JATS transfer.
+Across the 33 installations, 686 responses matched 653 metadata debits
+(7,089,800 bytes) and 33 file debits (45,045 bytes). The test checked the
+60-second deadline in each case. The complete test process took 638.40 s
+wall and 6.638 CPU seconds. At one-second intervals the 638 RSS samples
+had p50 34,930,688 bytes, p95 46,727,168 and maximum 48,398,336. The OS
+high-water reading agreed, below the 640 MiB metadata ceiling. No
+browser or PDF helper ran. These are local transport costs. Live
+availability, DNS, TLS, upstream latency and actual page sizes remain
+unmeasured.
+
+```sh
+work=$(mktemp -d)
+export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off GOMAXPROCS=4
+go test -c -o "$work/peer" ./internal/provider
+LITE_LOOPBACK=1 LITE_TRACE_CLOCK=1 "$work/peer" -test.v -test.timeout 16m -test.run '^TestTimedLoopback$'
+LITE_TIMING=1 "$work/peer" -test.v -test.run '^TestThirtyTimedTrials$'
+```
+
+Keep traces in a private test directory. The optional clock trace records
+route type, ordinal page, entry and completion offsets, status, starts
+and bytes, without provider query parameters.
+
+## Five readers and a writer
+
+Revision `8069bc7` on the shared macOS arm64 host, Go 1.27.5 and
+four scheduler threads. Two ten-minute exercises ran in separate temporary
+libraries while the transport exercise was active. They used the small
+synthetic example. The HTTP test issued requests at fixed intervals. The
+library test paused one second after each search and two after each
+decision. Time spent in calls reduced its total search count.
+
+| Operation | Count | p50 ms | p95 ms | Max ms | p95 limit ms |
+|---|---:|---:|---:|---:|---:|
+| Local ranked search | 2,995 | 0.482 | 3.138 | 41.631 | 500 |
+| Local review commit | 300 | 1.306 | 9.191 | 52.594 | 1,000 |
+| HTTP snapshot read | 3,000 | 3.127 | 13.117 | 124.111 | 500 |
+| HTTP blinded review | 300 | 9.507 | 33.069 | 121.202 | 1,000 |
+
+The ranked search process took 601.64 wall and 1.48 CPU seconds.
+Its OS high water was 15,319,040 bytes. Across 601 one-second readings,
+RSS p50/p95/max were 10,108,928 / 12,992,512 / 15,171,584 bytes.
+The HTTP process, including six clients, took 600.50 wall and 5.10 CPU
+seconds. Its OS high water was 39,108,608 bytes. Across 600 readings,
+RSS p50/p95/max were 32,030,720 / 34,373,632 / 39,108,608 bytes.
+No browser or helper ran. Both are below the 1 GiB metadata limit.
+The lab clients could read only their granted snapshot or record
+assigned judgments. Live library search ran directly in the library test.
+
+```sh
+export GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension GOPROXY=off GOMAXPROCS=4
+LITE_MIXED=1 go test -count=1 -timeout 12m -v -run '^TestMixed$' ./internal/validation
+LITE_LAB=1 go test -count=1 -timeout 12m -v -run '^TestTenMinuteHTTP$' ./internal/server
+```
+
+The measured binaries were built with `go test -c`. SHA-256 for the library
+test was `3394e314dff165989c200df1ea5a6e423aeb67f762dd167d07186efb8f3475d3`.
+For HTTP it was
+`4fa7dc41b73381cfc6e3aa98825e6c5fad76b85c3dc91a6d9e62f0c93a72826a`.

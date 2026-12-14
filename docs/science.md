@@ -115,6 +115,50 @@ Run `node scripts/browser.cjs --finding-links` after the browser setup to
 exercise this path with authored inputs. No browser test can determine whether
 a source supports an interpretation.
 
+## Inspect an attention count
+
+Choose **Findings → Attention** in the example, then **Inspect origins
+for measurement**. The story and its reply count as one discussion root.
+Open the dated example to inspect Story 701 and choose **Back to attention**
+to repeat the access check. The prior snapshot lacks matching coverage.
+The report withholds a trend. The institutional article has only a day
+on record. The window ends at noon on that day, so the article goes in
+the boundary count.
+
+The `topics/2` method uses the [versioned title map](../internal/library/attention.go)
+and suggests adjacent word pairs that occur in two or more roots or news
+publishers. It cannot tell whether two titles describe the same practical
+problem. Check the source, language, date, methods and sampling history.
+A phrase appearing in several threads supplies no independent experimental
+replications.
+
+- Two manual or weekly snapshots must be exactly seven days apart. A
+  daily calendar needs fourteen consecutive steps at the same UTC time,
+  belonging to the same subscription. This conservative check suppresses
+  differences around a clock shift, missed day, outage, changed variant
+  or withdrawn edition. No background job advances the simulation.
+- Each seven-day interval includes its start and excludes its end. Date-only
+  records must fall entirely within that interval. Years, months and missing
+  dates stay out. Within a window, use the most recent observed title per
+  source and native ID. Count at most one occurrence per discussion family
+  or news source per phrase. A new observation of the same title alone
+  cannot increase that count.
+- Two current origins indicate recurrence. At least three and twice the
+  previous count indicate an increase. Three or more with a zero baseline
+  are first observed. Inspect the number of eligible origins as well as
+  both counts. A missing comparison is different from a zero baseline.
+- Reports show up to 24 current phrases, prioritizing mapped terms and
+  then recurring pairs by origin count and name. Each lists at most six
+  example editions per window. Above 4,096 distinct items or 256 KiB of
+  titles per window, the comparison stops and the view explains the limit.
+
+Recheck with `go test -tags sqlite_fts5,sqlite_omit_load_extension -count=1 -run 'Test(DailyTopics|Topic|Attention|DailyCoverageComparison)' ./internal/library ./internal/provider`.
+The calendar fixture exercises one complete run and a separate interruption
+on day four. In the authored title test, ten replies share a thread and
+seven articles share a publisher. Three distinct threads and one news
+source together contributed four current mentions of shade against one
+earlier thread.
+
 ## Review a cited summary
 
 Start `bin/lite-scholar serve --briefs --example --data "$(mktemp -d)"` on loopback. Only the signed-in owner can open **Findings → Review cited summary**. In a new study, enter the scope when comparing words in context, then attach that evidence to your paraphrase or interpretation. The view lists the original statements with their exact quotations. It makes no new inference, accepts no prompt and uses no model. Nothing runs in the background.

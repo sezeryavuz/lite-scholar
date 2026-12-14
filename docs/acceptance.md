@@ -15,7 +15,7 @@ approve a release.
 
 | Gate | Revision | Status | Evidence or dependency |
 |---|---|---|---|
-| Local study and replay | 1d30fa0 | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
+| Local study and replay | 22b15af | passed | [CLI and browser](../README.md#replay-the-saved-finding), byte range and negative controls |
 | Findings and corrections | 5f9a6fd | passed | [Byte ranges, source context, review notes and revisions](science.md#compare-findings-and-corrections). Independent assessment open |
 | Withdrawal in the browser | 5f9a6fd | passed | [Connected tabs and direct API](security-review.md#clear-open-views-after-withdrawal). External copies require separate handling |
 | Discovery and reading | 6c007fa | passed | [Synthetic DOI, PDF, JATS and withdrawal](sources.md#check-an-archive-copy), prior receipt and recovery tests |
@@ -29,9 +29,11 @@ approve a release.
 | OCR exercise | 6d11ebe | passed | [Comparison and replay](science.md#check-a-scan-before-quoting), visual confirmation still required |
 | Interchange boundaries | 8d59ec6 | passed | [Input limits, preview and offline verification](interchange.md). Six pinned ZIPs and 90 expanded field checks |
 | Archive to verified passage | 8069bc7 | passed | [Twenty fresh macOS sessions](measurements.md#from-archive-to-highlighted-text), 73 samples. Browser memory separate |
-| Lab load | 61b9703 | passed | [Mixed loopback sessions](measurements.md#restricted-sessions-and-packaged-replay) |
+| Daily and weekly attention | 02732f6 | passed | [Window, origin and withdrawal checks](science.md#inspect-an-attention-count), 14-step bilingual calendar with and without a day-four outage |
+| Timed discovery | 3a521ea | passed | [30 loopback studies and three interruptions](measurements.md#paced-discovery-on-loopback), 686 response debits. External providers untested |
+| Lab load | 8069bc7 | passed | [Ten-minute library and HTTP workloads](measurements.md#five-readers-and-a-writer), 5,995 reads and 600 writes |
 | Small host exercise | f40a710 | passed | [Six isolated traces](measurements.md#repeated-volume-exercise-at-f40a710), mount checks and [pricing assumptions](measurements.md#resource-cost-sensitivity) |
-| Native CI and local candidate | 1d30fa0 | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191757549) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49191761288). Unsigned archives only |
+| Native CI and local candidate | 22b15af | passed | [Branch](https://github.com/sezeryavuz/lite-scholar/actions/runs/49195807056) and [PR](https://github.com/sezeryavuz/lite-scholar/actions/runs/49195810530). Unsigned archives only |
 | Credential selection | f40a710 | passed | One [session method](../internal/server/auth_scheme_test.go) at a time |
 | Local inventories | 4d340eb | passed | [Native and development records](maintenance.md#reproduce-the-inventories), synthetic image layers. Independent review open |
 | Independent scientific review | 6c007fa | blocked | [Unjudged retrieval, evidence and visual cases](science.md#independent-review) |
