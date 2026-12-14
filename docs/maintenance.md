@@ -13,6 +13,7 @@ Use the inspected commit, [repository boundaries](../AGENTS.md), synthetic fixtu
 go -C tools/checks mod download
 npm ci --ignore-scripts --no-audit --no-fund
 scripts/scan.sh
+python3 -B scripts/tool_inventory.py
 GOPROXY=off REQUIRE_PDF=1 make check race
 scripts/cells.sh
 scripts/smoke.sh
@@ -41,6 +42,41 @@ condition and keep the gate closed if a retry disagrees. A later successful
 check does not explain an earlier failure.
 
 Use `make contract` only for assigned API changes. Review the generated diff. Prepare a handoff with the exact commit, path list, targeted behavior, fixture digests, version changes, test commands, pass/failure/skip counts, measurement environment, exceptions, rollback and decisions waiting on another reviewer. A pull request must contain no personal data, private paths or full logs.
+
+## Reproduce the inventories
+
+Use private output space outside the checkout. Prepare the locked Go tools
+and npm dependencies above. Set `PDFIUM_ARCHIVE` to the matching verified
+archive for an offline native build. On a native Linux builder, run the last
+two commands after `scripts/container.sh` has checked the project image.
+
+```bash
+set -euo pipefail
+umask 077
+review=$(mktemp -d)
+python3 -B scripts/tool_inventory.py --sbom "$review/checks.cdx.json"
+python3 -B scripts/candidate.py --out "$review/native"
+image=$(docker image inspect --format '{{.Id}}' lite-scholar-dev:candidate)
+docker image save "$image" | python3 -B scripts/runtime_audit.py --sbom "$review/image.cdx.json"
+```
+
+Record the source commit, native target,
+image ID and report hashes. Compare them with an independent build. Each
+output needs a fresh name. With no report path, CI checks the inventory
+in memory or temporary storage. It retains no package or report.
+
+Follow the [scope of each inventory](licensing.md#reading-the-three-inventories).
+Use the [import reader](../tools/inventory/main.go) only on the three trusted
+binaries in a fresh build. Stop on changed native paths, unrecognized
+licenses, package drift or unresolved attribution. Repeat first with
+network access denied. An unknown codec, compiler or base security
+status remains open even when the application scan is clean.
+
+The [tool check](../scripts/tool_inventory.py) walks each command's build
+dependencies with the proxy off. It reads licenses and matches bundled npm
+versions to their notice sections before running browser tests. The full
+module graph can also include tests and unused packages. Inspect it
+separately when updating inputs.
 
 ## Triage an issue
 
@@ -79,7 +115,7 @@ Regenerate hashes only after independent review of the new inputs. Compare `go l
 
 1. **Identify.** Use a clean full clone of a reviewed, green commit. Match the Git object, expected main commit and CI evidence, including the platform of each native run. Check the [gate log](acceptance.md), changelog, contributor rights, notices, publication approval and verified security channel. No released version, archive DOI or support promise exists today.
 2. **Build.** Follow the [archive instructions](../README.md#check-a-local-archive) in each native environment. With the locked PDF archive, the candidate builds in a temporary copy of tracked files, checks containment and exercises offline replay. Use `scripts/container.sh` separately on native Linux amd64. Do not expose secrets, give build code a privileged runner or attach unreviewed output.
-3. **Inspect.** Check `SHA256SUMS`, all archive members, native notices, executable permissions, software inventory and the unsigned in-toto statement. Verify the exact unpacked executables on two installations with outbound traffic denied, including three replays after restore. Compare the digest with a separately authenticated source. The generated CycloneDX composition explicitly reports incomplete coverage. Inventory transitive native components and the operating image separately before release. Check performance on the reference machine and confirm the rendered walkthrough against the binary.
+3. **Inspect.** Check `SHA256SUMS`, all archive members, native notices, executable permissions, software inventory and the unsigned in-toto statement. Verify the exact unpacked executables on two installations with outbound traffic denied, including three replays after restore. Compare the digest with a separately authenticated source. The generated CycloneDX composition explicitly reports incomplete coverage. Check [all three inventories](#reproduce-the-inventories) and resolve transitive native components before release. Check performance on the reference machine and confirm the rendered walkthrough against the binary.
 4. **Recover.** Test `python3 -B scripts/recovery.py --previous "$PREVIOUS_BINARY"` with a separately verified older executable and generated data. Keep its matching backup and deletion history. Stop the candidate on mismatched hashes, role leakage, changed limits, a bad migration, a usable restored credential or a recovery beyond 30 minutes. Follow [paired restore](migrations.md). Never write an old reader into a database created by a newer one.
 5. **Authorize separately.** The [candidate workflow](../.github/workflows/release.yml) checks a protected `vX.Y.Z` tag, exact main SHA and green branch workflow before fresh native and image tests. It produces no public artifacts and grants no signing or publishing permission. It has not run on a real tag. A future human-approved publication path must independently verify the digest and [build attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations), use a protected [environment](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) and publish matching notices, SBOM, source, migration and rollback notes. No tag should deploy a service.
 

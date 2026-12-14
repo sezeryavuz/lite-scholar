@@ -33,7 +33,41 @@ distribution unless separately cleared.
   semantic model is approved for distribution.
 - Playwright and its core package are development tools under Apache-2.0.
   The system browser and the developer's toolchain are separate inputs.
-  Container packages need their own binary inventory and source obligations.
+  Inspect the base image separately for source and notice obligations.
+
+## Reading the three inventories
+
+Each inventory uses [CycloneDX 1.6 JSON](https://cyclonedx.org/docs/1.6/json/).
+Check the subject before using it. The three reports describe different
+builds and deliberately retain an incomplete composition.
+
+- **Native archive.** Match the coordinator, reader and PDFium hashes to the
+  unpacked files. The Go dependency comes from the compiled program and
+  verified module cache. Check the SQLite source ID and embedded timezone
+  archive. Direct system imports identify libraries the host supplies.
+  Their versions depend on the host. The [publisher archive](https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8206)
+  carries a separate MIT tooling license and 18 original attribution files.
+  A notice for a codec cannot establish which version was compiled.
+- **Container.** Verify the complete base layer before reading its Debian
+  [package records](https://www.debian.org/doc/debian-policy/ch-controlfields.html).
+  The report pairs installed versions with the source package, source
+  version and a hash of each [copyright file](https://www.debian.org/doc/debian-policy/ch-docs.html).
+  Some packages from the same source use one shared attribution file.
+  Inspect the actual terms, corresponding sources, patches and license
+  obligations before considering redistribution.
+- **Development tools.** Go checker modules and Playwright bundles are
+  development inputs. The report identifies module licenses, including
+  the additional MIT notice for ported YAML code. It lists the npm
+  versions declared in the JavaScript sidecars. Review those notices
+  and the separate WebP and Emscripten terms in the locked installation.
+  The two codec versions are unspecified. The compiler, system browser,
+  optional OCR tools and runner environment still need their own review.
+
+The local archive comes with an unsigned [in-toto statement](https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md)
+using the [SLSA build provenance format](https://slsa.dev/spec/v1.2/build-provenance).
+It binds the archive and inventory digests to a local build record.
+Anyone controlling the build directory can replace all three.
+Authenticate the builder, sources, signature and distribution independently.
 
 Repository source files and generated license inventories are evidence for
 review. They do not clear a particular binary, native codec, feed, host or
