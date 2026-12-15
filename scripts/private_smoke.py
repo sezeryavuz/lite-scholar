@@ -185,6 +185,10 @@ def smoke(image, binary):
                 user, actor = delegate(api, ['records:read','search:local','import:write','passages:read'])
                 edition = add_text(user, "plot A", "Shade reduced the temperature.")
                 assert user.call('/v1/editions/'+edition+'/passages?section=Results')['quote']=="Shade reduced the temperature."
+                reading = '/v1/editions/' + edition + '/reading?number=1'
+                page = api.call(reading)
+                assert not page['physical'] and page['text'] == 'Results\nShade reduced the temperature.'
+                user.call(reading, want=403)
                 assert not user.call('/v1/capabilities')['network']
                 api.call('/v1/owner/revoke-client',dict(actor=actor))
                 user.call('/v1/session',want=401)

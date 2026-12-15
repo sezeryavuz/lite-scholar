@@ -60,11 +60,17 @@ One question can combine a local ranking with multiple eligible providers. Check
 
 ![Four authored records in a private library with drop area, identifier lookup, filters and selection controls.](docs/assets/library.png)
 
+## Read the source
+
+Choose **Read** in Library or **Open PDF** on a result. Move between physical pages, fit the page, zoom, or switch to selectable text. Reading leaves search history unchanged. [Records without a file](docs/assets/record.png) show available metadata and any abstract. The private reduced profile supports text and records. Original PDF pages require a full installation with the isolated helper.
+
+![Fourth physical page of a saved PDF showing the printed table, negative value, page selector and view controls.](docs/assets/pdf.png)
+
 ## Check the number
 
-![Production reader showing a verified quotation, source details, physical page and UTF-8 locator beside four results.](docs/assets/reader.png)
+![Production reader showing a verified quotation, source details and a UTF-8 locator beside four results.](docs/assets/reader.png)
 
-These [browser captures](docs/assets/README.md) use authored records imported through the ordinary interface. Open a result, locate **Results**, compare the words with the document and verify only that passage. The document above includes front matter, so the quotation starts at byte 125. Verification establishes the quoted bytes. It cannot establish the scientific conclusion.
+These [browser captures](docs/assets/README.md) use authored records imported through the ordinary interface. Open a result and choose **Read document**. Select the sentence under Results and choose **Check selection**, or use **Find a passage** to look up the heading. Compare the words in context before confirming. On narrow screens, use **Search tools** for screening, snapshots and export. The document above includes front matter, so the quotation starts at byte 125. Verification establishes the quoted bytes. It cannot establish the scientific conclusion.
 
 ## Screen the opposite result
 

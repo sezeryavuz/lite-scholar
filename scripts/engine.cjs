@@ -193,7 +193,7 @@ async function exercise(browser,reopen,preview=false){
       await page.getByLabel('Document title').fill('Field notes on canopy temperature')
       await click('Import')
       await click('View library')
-      await page.locator('.shelf .row').first().locator('strong').click()
+      await page.locator('.shelf strong').filter({hasText:'Field notes on canopy temperature'}).click()
       const initial=await searches()
       await click('Open PDF')
       const view=page.locator('.viewport'),canvas=view.locator('canvas')

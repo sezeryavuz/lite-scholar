@@ -444,8 +444,8 @@ async function preferences(){
   }
   root.append(detail('All source profiles',...cap.sources.map(s=>el('p',providerName(s.id)+' · '+s.reason+' · review ends '+s.expires))))
   root.append(el('h2','Agents and applications'),el('p','Use a dedicated library for a working agent. It can read every saved record and question.'),
-    row(button('Application access',()=>authorizeApp()),button('Scheduled searches',savedWatches)))
-  if(run)root.append(button('Share last snapshot',()=>manageReaders(x.lab)))
+    row(button('Application access',()=>authorizeApp()),button('Scheduled searches',savedWatches),
+      ...(run?[button('Share last snapshot',()=>manageReaders(x.lab))]:[])))
   root.append(el('h2','Usage and storage'))
   if(!x.history_available){root.append(el('p','Usage could not be verified. Preserve the data volume and check recovery instructions.','warning'));return}
   const remaining=x.ledger.remaining

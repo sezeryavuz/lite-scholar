@@ -9,7 +9,8 @@ Original artwork and UI captures by LiteScholar contributors, [CC BY 4.0](../../
 | [Flow](flow.svg) | 1040 × 268 | Application data flow |
 | [Search](search.png), [preview](preview.png) | 1390 × 1050 | Empty installation and local approval before any public dispatch |
 | [Library](library.png), [reader](reader.png) | 1390 × 1050 | Authored text with front matter and three CSL records, then a checked quotation |
-| [Screening](table.png), [narrow reader](narrow.png) | 1390 × 1050, 320 × 760 | Dark review queue and narrow snapshot controls |
+| [PDF](pdf.png), [record](record.png) | 1390 × 1050 | Physical page four from the [authored file](../../scripts/pdf_fixture.py) and an abstract-only CSL entry |
+| [Screening](table.png), [narrow reader](narrow.png) | 1390 × 1050, 320 × 760 | Dark review queue and collapsed search tools |
 | [Activity](activity.png), [settings](settings.png) | 1390 × 1050 | Empty search followed by a search after import, plus closed settings sections |
 
 The [vector source](../../scripts/artwork.cjs) uses the separate [two-line example](../../internal/library/example.go). The [production browser check](../../scripts/engine.cjs) captures unmodified viewport PNGs with Chrome and Playwright 1.66.0 on macOS arm64. Its own inputs include metadata before Results. The macOS preview runs with outbound connections denied and selects local search only. Captures exclude credentials and the address bar.
