@@ -1,4 +1,5 @@
 'use strict'
+const production=document.body.classList.contains('engine')
 const $ = id => document.getElementById(id)
 const quantity=(value,word)=>value+' '+word+(value===1?'':'s')
 const el = (tag, text, cls) => {
@@ -80,6 +81,10 @@ async function request(path,body,method,signal,expected) {
       }
       throw Error('Another review was saved. Copy any unsaved work before reloading. Check current rights, notices and decisions.')
     }
+    if(production&&v.error?.code){
+      const message=errorMessage(v.error.code)
+      if(message){const issue=Error(message);issue.status=r.status;throw issue}
+    }
     const problem=Error((v.error?.code || v.state || 'Request failed')+' ('+r.status+'). Check access, limits and the selected edition.')
     problem.status=r.status
     throw problem
@@ -128,6 +133,7 @@ async function start(){
   announcements=!!session.announcements
   $('welcome').hidden=true
   $('workspace').hidden=document.querySelector('nav').hidden=false
+  if(production){$('logout').hidden=false;return home()}
   const qs=await request('searches')
   if(qs.length) await openQuestion(qs[0])
   else if(!question){
@@ -148,10 +154,10 @@ $('login').onsubmit=act(async()=>{
   if(!r.ok){await signInHelp();throw Error('Sign-in failed. Check the code or sign the current challenge again.')}
   await start()
 })
-$('public-search').onclick=act(connections)
+if(!production)$('public-search').onclick=act(connections)
 $('logout').onclick=act(async()=>{await request('session',{},'DELETE');accessUpdates?.postMessage('logout');location.reload()})
-$('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
-$('new').onclick=()=>{
+if(!production)$('sample').onclick=act(async()=>{const x=await request('example',{});await openQuestion(await request('searches/'+x.question),x.run)})
+if(!production)$('new').onclick=()=>{
   resetReading()
   $('message').textContent=''
   strategy.open();$('heading').textContent='What are you investigating?'
@@ -160,19 +166,20 @@ $('new').onclick=()=>{
   question=undefined
   $('query').focus()
 }
-$('library').onclick=act(async()=>{
+if(!production)$('library').onclick=act(async()=>{
   const qs=await request('searches')
   panel('Saved questions',el('h2',qs.length?'Select a question':language==='tr'?'Henüz kayıtlı soru yok':'No saved questions yet'))
   if(!qs.length)$('panel').append(el('p',language==='tr'?'İçe aktarılan kayıtları bulmak için yerel arama yapın. İlk aramanız burada görünecek.':'Search locally to find imported records. Your first search will appear here.'))
   for(const q of qs) $('panel').append(el('p','Revision '+q.revision+' · '+q.created),button(q.original,async()=>{$('modal').close();await openQuestion(q)}))
 })
-const strategy=createStrategyEditor()
+const strategy=production?null:createStrategyEditor()
 async function openQuestion(q,id,target){
   const ticket=resetReading()
   $('tools').hidden=true
   $('message').textContent='Opening question…'
   question=q
-  strategy.open(q)
+  if(production)enterStudy()
+  else strategy.open(q)
   $('heading').textContent=language==='tr'&&q.turkish?q.turkish:q.original
   const runs=await request('searches/'+q.id+'/runs')
   if(ticket!==navigation)return
@@ -182,6 +189,7 @@ async function openQuestion(q,id,target){
   if(runs.length) await openRun(id||runs[0],target)
   else{
     $('mode').textContent='Saved question / revision '+q.revision
+    if(production){$('message').textContent='No saved results yet. Return to search to start a new run.';return}
     $('protocol').open=true
     $('message').textContent='No runs yet. View the saved expression to search this revision.'
   }
@@ -245,6 +253,7 @@ async function openRun(id,target){
     while(cursor){
       const page=await request('runs/'+id+'/hits?limit=100&cursor='+encodeURIComponent(cursor))
       if(ticket!==navigation)return
+      snapshot.training||=page.training
       items.push(...page.hits)
       cursor=page.next_cursor
     }
@@ -261,8 +270,17 @@ async function openRun(id,target){
   $('mode').textContent=(run.mode==='connected'?localize('Provider search','Sağlayıcı araması'):run.mode==='practice'?localize('Offline exercise','Çevrimdışı örnek'):run.mode==='attachment'?'Local file comparison':run.mode==='copy'?'Simulated copy inspection':run.mode==='example'?'Synthetic study':['simulation','context','graph'].includes(run.mode)?'Simulated discovery':'Local search')+'  /  '+run.created.slice(0,10)+'  /  revision '+run.revision
   $('message').textContent=''
   $('changes').disabled=!run.base && $('runs').options.length<2
+  if(production){
+    if(run.training||!['local','connected','attachment','collection'].includes(run.mode)||hits.some(x=>x.source==='fixture'||x.source?.startsWith('practice_'))){
+      $('tools').hidden=true
+      $('message').textContent='This historical exercise is separate from research. Use the offline practice interface to inspect it.'
+      return
+    }
+    showCoverage()
+  }
   const gaps=run.sources.filter(x=>!['ok','empty'].includes(x.status))
   const coverage=gaps.length?localize('Partial coverage · ','Kısmi kapsama · ')+gaps.map(x=>x.source+' '+(x.reason||x.status)).join(', '):'Searched selected sources only'
+  if(!production){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion'&&h.source!=='local'&&!h.selected_file).map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
@@ -308,6 +326,7 @@ async function openRun(id,target){
   if(run.recipe?.includes('candidates1')&&run.observations?.length)
     $('coverage').append(button('Original result lists',showOriginalLists))
   if(run.schedule)$('coverage').append(el('p','Synthetic occurrence · '+run.schedule.simulated_at+' · metadata only'))
+  }
   setReviewState(reviews)
   $('reader').replaceChildren()
   filterLane('all')
@@ -326,6 +345,7 @@ function filterLane(lane) {
   closeQueue()
   $('lanes').replaceChildren()
   $('list').replaceChildren()
+  if(production)resultOrder()
   const matches=(h,k)=>k==='all'||h.lane===k||(k==='date review'&&h.date_review)
   for(const k of ['all','research','data','discussion','news','relationships','date review']) {
     const n=hits.filter(h=>matches(h,k)).length
@@ -397,6 +417,7 @@ async function inspect(h,jump,evidenceID,target){
   const related=events.filter(v=>v.edition===m.id&&!prior.has(v.id))
   out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
   out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
+  if(production)publicationActions(out,result)
   if(h.matched_by)out.append(el('p','Matched by '+h.matched_by.replaceAll('_',' ')+' · '+(h.matched_date||'undated')+(h.matched_through?' through '+h.matched_through:'')))
   if(h.date_review)out.append(el('p','Date review · '+h.date_review,'warning'))
   if(result.authors||result.subjects)out.append(detail('Indexed CSL fields',el('p','Authors · '+(result.authors?.join(' · ')||'missing')),el('p','Subjects · '+(result.subjects?.join(' · ')||'missing'))))
@@ -555,7 +576,7 @@ async function inspect(h,jump,evidenceID,target){
   actions.setAttribute('role','group')
   actions.setAttribute('aria-label','Edition actions')
   if(hits.length>1)actions.append(button('Review links',()=>recordLink(h)))
-  attachmentDetails(actions,m)
+  if(!production||!profile.metadata_only)attachmentDetails(actions,m)
   out.append(el('hr'),actions)
   for(const v of related.filter(v=>v.kind==='claim'||v.kind==='decision'))out.append(el('h3',v.stance||v.action),el('p',[v.claim,v.reason,v.note].filter(Boolean).join(' ')))
   for(const v of related.filter(v=>v.kind==='notice')){
@@ -817,7 +838,7 @@ $('export').onclick=act(async()=>{
   }
   choose()
 })
-$('add').onclick=act(()=>{
+if(!production)$('add').onclick=act(()=>{
   const file=field('Local file'),format=field('Format',['text','csl','pdf','bibtex','ris']),title=field('Title'),version=field('Edition'),basis=field('Permission basis'),language=field('Language',['en','tr'])
   file.input.type='file'
   const check=field('I may retain, display and index this file locally.');check.input.type='checkbox'
@@ -836,10 +857,11 @@ $('add').onclick=act(()=>{
       $('message').textContent=x.count+' imported. Search or refresh to see the new source.'
     },true))
 })
-$('settings').onclick=act(async()=>{
+if(!production)$('settings').onclick=act(async()=>{
   await providers()
 })
 async function providers(){
+  if(production){await dismissPanel();return preferences()}
   const x=await request('owner/providers')
   panel('Settings → Providers',el('h2',x.profiles.network==='off'?'Local only':'Manual connections enabled'),el('p','No payable provider spend. No persistent credentials. The operator of this installation can inspect server memory, including any value submitted here. Use anonymous profiles or your own machine.'),
     el('p',!x.history_available?'Provider usage could not be verified. Provider requests are paused. Check the clock and data volume. Keep the original library and restore a verified backup to a new directory if needed.':'Remaining today · '+x.ledger.remaining.daily+' attempts · '+x.ledger.remaining.daily_bytes+' decoded bytes. Resets '+x.ledger.reset),
@@ -851,7 +873,7 @@ async function providers(){
   if(run)$('panel').append(button('Snapshot access',()=>manageReaders(x.lab)))
   providerControls(x)
 }
-$('locale').onclick=act(async()=>{
+if(!production)$('locale').onclick=act(async()=>{
   language=language==='en'?'tr':'en'
   document.documentElement.lang=language
   if($('first-search'))$('first-search').textContent=firstSearchHint()
@@ -885,15 +907,14 @@ function showOperations(x){
     el('p',(v.Truncated?'Only the newest ':'Reviewed ')+v.RunsReviewed+' snapshots. Times refer to saved checks. '+(v.OldestGap?'Oldest open gap in view · '+v.OldestGap:'No open gaps recorded in this view.')),
     ...lines))
 }
-function providerControls(x){
-  const wrap=$('panel')
+function providerControls(x,wrap=$('panel')){
   const usage=x.storage
   const amount=n=>n.toLocaleString()+' bytes'
   if(usage.Pressure!=='normal')wrap.append(el('p','Storage · '+usage.Pressure+' · '+amount(usage.Saved)+' including reservations. Saved research stays protected. Stream a copy from Export.','warning'))
   wrap.append(detail('Storage · '+usage.Pressure,
     el('p',x.profile.version+' · '+amount(usage.Saved)+' saved or reserved. '+amount(usage.WritableHeadroom)+' above the disk floor.'),
     el('p','Eligible cache · '+amount(x.profile.cache)+' or '+x.profile.cache_hours+' hours. Diagnostics · '+amount(x.profile.log_bytes)+' or '+x.profile.log_hours+' hours. The earlier limit applies.'),
-    detail('Allocated bytes and pending work',el('pre',JSON.stringify(usage,null,2))),
+    detail('Allocated bytes and pending work',...Object.entries(usage).filter(([,v])=>typeof v==='number').map(([k,v])=>el('p',k.replace(/[a-z][A-Z]/g,m=>m[0]+' '+m[1].toLowerCase())+' · '+v.toLocaleString()))),
     button('Preview cleanup',async()=>{
       const plan=await request('owner/cleanup',{})
       panel('Eligible temporary files',el('h2',amount(plan.Recoverable)+' eligible'),
@@ -927,6 +948,7 @@ function providerControls(x){
   wrap.append(detail('Installation limits · bytes and counts',fields,
     row(button('Preview preferences',()=>limits(Object.fromEntries(edits.map(([k,f])=>[k,Number(f.value)])))),
       button('Preview defaults',()=>limits({attempts:48,bytes:12582912,daily:144,daily_bytes:37748736,downloads:2,file_bytes:26214400,credits:500},true)))))
+  if(production)return
   const access=field('Synthetic profile',['openalex','crossref_polite']),secret=field('Test value · fixture- followed by at least 8 characters')
   secret.input.type='password';secret.input.autocomplete='off';secret.input.maxLength=100;secret.input.spellcheck=false
   access.input.onchange=()=>{secret.input.value=''}
@@ -1037,7 +1059,7 @@ function providerControls(x){
       ...(available?(local?[stop.label,review]:[rate.label,stop.label,review]):[])))
   }
 }
-$('simulate').onclick=act(async()=>discoveryPicker(await request('providers')))
+if(!production)$('simulate').onclick=act(async()=>discoveryPicker(await request('providers')))
 
 function manageReaders(lab) {
   const role=field('Access level',lab?['client','reader','reviewer','adjudicator','operator']:['client'])
@@ -1078,6 +1100,7 @@ let accessUpdates
 try{accessUpdates=new BroadcastChannel('lite-scholar-view')}catch{}
 function resetVisibleResearch(){
   eraseInputs(document)
+  if(production){resetDesk();$('heading').textContent='';$('desk').replaceChildren()}
   if($('modal').open)$('modal').close()
   $('panel').replaceChildren()
   $('panelTitle').textContent=$('error').textContent=''
@@ -1409,8 +1432,8 @@ async function alertsPanel(cursor=''){
   }
   if(next)$('panel').append(button('Earlier changes',()=>alertsPanel(next)))
 }
-$('updates').onclick=act(alertsPanel)
-$('calendar').onclick=act(watchPanel)
+if(!production)$('updates').onclick=act(alertsPanel)
+if(!production)$('calendar').onclick=act(watchPanel)
 
 function pickGraph(seeds) {
   const route=field('Citation source',['openalex','opencitations'])

@@ -7,7 +7,7 @@ const {once}=require('node:events')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lite-scholar-test-'))
 const bin=process.env.LITE_BIN||'bin/lite-scholar'
 const briefs=process.argv.includes('--briefs'),announcements=process.argv.includes('--announcements')
-const app=spawn(bin,['serve','--lab',...(announcements?['--announcements']:[]),...(briefs?['--briefs']:[]),'--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
+const app=spawn(bin,['serve','--practice-ui','--lab',...(announcements?['--announcements']:[]),...(briefs?['--briefs']:[]),'--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
 const shots=process.env.CAPTURE
 async function main(){
   let line=''

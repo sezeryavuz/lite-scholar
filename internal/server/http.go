@@ -64,6 +64,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	PracticeUI     bool
 	MetadataOnly   bool
 	RuntimeInput   func(string, string) ([]byte, error)
 	Watches        bool
@@ -263,12 +264,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/app.js", "/connect.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
+		case "/", "/desk.js", "/desk.css", "/app.js", "/connect.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
 			typ := "text/javascript"
 			switch path {
 			case "/":
 				path, typ = "/index.html", "text/html"
-			case "/app.css":
+				if s.PracticeUI {
+					path = "/exercise.html"
+				}
+			case "/app.css", "/desk.css":
 				typ = "text/css"
 			}
 			b, e := assets.ReadFile("web" + path)

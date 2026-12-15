@@ -30,6 +30,9 @@
 !internal/server/web/findings.js
 !internal/server/web/bibliography.js
 !internal/server/web/index.html
+!internal/server/web/desk.js
+!internal/server/web/desk.css
+!internal/server/web/exercise.html
 !api/openapi.json
 !testdata/bench/corpus.json
 !testdata/bench/judgments.json

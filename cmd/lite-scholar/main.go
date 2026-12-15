@@ -78,6 +78,7 @@ func run() error {
 	}
 	root := flags.String("data", filepath.Join(home, ".lite-scholar"), "private data directory")
 	announcements := flags.Bool("announcements", false, "allow owner-entered local announcement links without fetching posts")
+	exercise := flags.Bool("practice-ui", false, "open the offline maintainer exercise interface")
 	lab := flags.Bool("lab", false, "enable opt-in, scoped local screening roles")
 	briefs := flags.Bool("briefs", false, "allow owner-only local summaries of inspected evidence")
 	port := flags.Int("port", 8762, "loopback port")
@@ -99,6 +100,9 @@ func run() error {
 		if e = flags.Parse(os.Args[2:]); e != nil {
 			return e
 		}
+	}
+	if *exercise && (*host || *connections != "" || *watches || *owner != "" || cmd != "serve") {
+		return fmt.Errorf("practice UI requires an offline local session")
 	}
 	if *connections != "" && cmd != "serve" {
 		return fmt.Errorf("connections require serve")
@@ -227,6 +231,7 @@ func run() error {
 		app.RuntimeInput = runtimeInput
 	}
 	app.Announcements = *announcements && !*host && st.Profile.Version == "local/1"
+	app.PracticeUI = *exercise
 	app.Lab = *lab && !*host
 	app.Briefs = *briefs && !*host && st.Profile.Version == "local/1"
 	if *host {
