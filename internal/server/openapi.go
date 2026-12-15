@@ -253,7 +253,7 @@ func describeOperation(op operation) M {
 	if op.Name == "brief" {
 		params = append(params, parameter("If-Match", "header", "string", false))
 	}
-	query := map[string]string{"shelf": "text cursor lane limit", "related": "text cursor lane limit", "brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"shelf": "text cursor lane limit", "related": "text cursor lane limit", "brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "coverage": "compact", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
 		if key == "compact" {
