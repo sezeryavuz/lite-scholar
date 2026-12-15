@@ -22,6 +22,13 @@ type client struct {
 
 func setup(t *testing.T) client {
 	t.Helper()
+	return setupAt(t, time.Now)
+}
+
+// Open the ledger with the same clock as the service. Switching to a fixed
+// past date after initialization would correctly trigger rollback protection.
+func setupAt(t *testing.T, now func() time.Time) client {
+	t.Helper()
 	root := t.TempDir()
 	os.Chmod(root, 0700)
 	st, e := library.Open(root, false)
@@ -29,6 +36,7 @@ func setup(t *testing.T) client {
 		t.Fatal(e)
 	}
 	t.Cleanup(st.Close)
+	st.Now = now
 	if _, e = st.Example(); e != nil {
 		t.Fatal(e)
 	}

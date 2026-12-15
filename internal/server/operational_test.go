@@ -91,11 +91,9 @@ func TestOperationalWorkflow(t *testing.T) {
 }
 
 func TestDelegationAndConnectionInputs(t *testing.T) {
-	s := setup(t).app
-	t.Cleanup(s.StopJobs)
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	s.Store.Now = func() time.Time { return now }
-	s.Ledger.Now = s.Store.Now
+	s := setupAt(t, func() time.Time { return now }).app
+	t.Cleanup(s.StopJobs)
 	var err error
 	s.Connections, err = provider.Connect("crossref,opencitations", now)
 	if err != nil {

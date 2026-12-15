@@ -60,7 +60,9 @@ change invalidates the confirmation. A confirmed watch has an ID and state.
   client cannot substitute terms or advance its clock. For practice without
   an application, the operator may execute the same endpoint.
 - `POST /v1/watches/{id}/run` with `{}` starts one due occurrence. The CLI
-  and MCP tool is `run_watch` with `watch` and a fresh `key`. Follow the
+  and MCP tool is `run_watch` with `watch` and a fresh `key`. This can
+  disclose the approved public terms immediately for a connected watch.
+  Use `schedules` for inspection without starting a slot. Follow the
   job and inspect coverage. Cancellation cannot undo an outbound request.
 - `POST /v1/watches/{id}/control` accepts an owner action of `pause`,
   `resume` or `revoke` such as `{"action":"pause"}`. Revocation is final.

@@ -54,20 +54,20 @@ func openalexPage(p *Page, q Query, m obj) (any, error) {
 	meta := dict(m["meta"])
 	n, ok := measuredInt(meta["count"])
 	if !ok {
-		return nil, library.Invalid
+		return nil, badField("count", meta["count"])
 	}
 	if raw, exists := meta["page"]; exists {
 		if page, ok := measuredInt(raw); !ok || page != q.Page+1 {
-			return nil, library.Conflict
+			return nil, fieldFault("page", library.Conflict)
 		}
 	}
 	if raw, exists := meta["per_page"]; exists {
 		if size, ok := measuredInt(raw); !ok || size != pageSize(q) {
-			return nil, library.Conflict
+			return nil, fieldFault("per_page", library.Conflict)
 		}
 	}
 	if meta["next_cursor"] != nil {
-		return nil, library.Conflict
+		return nil, fieldFault("next_cursor", library.Conflict)
 	}
 	p.Total = &n
 	if n > pageSize(q)*(q.Page+1) {
@@ -91,7 +91,7 @@ func openalexID(v any) string {
 func (w *OpenWork) identifiers(r *Record, a obj) error {
 	r.ID = openalexID(a["id"])
 	if r.ID == "" {
-		return library.Invalid
+		return badField("id", a["id"])
 	}
 	w.RawID = str(a["id"])
 	ids := dict(a["ids"])
@@ -99,17 +99,17 @@ func (w *OpenWork) identifiers(r *Record, a obj) error {
 		return library.Invalid
 	}
 	if ids["openalex"] != nil && openalexID(ids["openalex"]) != r.ID {
-		return library.Conflict
+		return fieldFault("ids/openalex", library.Conflict)
 	}
 	var err error
 	r.DOI, err = bibDOI(a["doi"])
 	if err != nil {
-		return err
+		return fieldFault("doi", err)
 	}
 	if ids["doi"] != nil {
 		doi, e := bibDOI(ids["doi"])
 		if e != nil || r.DOI != "" && library.DOI(doi) != library.DOI(r.DOI) {
-			return library.Conflict
+			return fieldFault("ids/doi", library.Conflict)
 		}
 		if r.DOI == "" {
 			w.AlternateDOI = true
@@ -155,40 +155,40 @@ func (w *OpenWork) dates(r *Record, a obj) error {
 	if raw := a["publication_year"]; raw != nil {
 		n, ok := measuredInt(raw)
 		if !ok || n < 1000 || n > 9999 {
-			return library.Invalid
+			return fieldFault("publication_year", library.Invalid)
 		}
 		w.Year = strconv.Itoa(n)
 	}
 	w.Precision = "unknown"
 	if raw := a["publication_date_precision"]; raw != nil {
 		if raw != "day" && raw != "month" && raw != "year" {
-			return library.Invalid
+			return fieldFault("publication_date_precision", library.Invalid)
 		}
 		w.Precision = str(raw)
 	}
 	if raw := a["publication_date"]; raw != nil {
 		date, ok := raw.(string)
 		if !ok || len(date) != 10 || !library.Date(date) || strings.HasPrefix(date, "0000") {
-			return library.Invalid
+			return fieldFault("publication_date", library.Invalid)
 		}
 		if w.Year != "" && w.Year != date[:4] {
-			return library.Conflict
+			return fieldFault("publication_date", library.Conflict)
 		}
 		w.RawDate, r.Date = date, date
 		switch w.Precision {
 		case "month":
 			if date[8:] != "01" {
-				return library.Conflict
+				return fieldFault("publication_date", library.Conflict)
 			}
 			r.Date = date[:7]
 		case "year":
 			if date[5:] != "01-01" {
-				return library.Conflict
+				return fieldFault("publication_date", library.Conflict)
 			}
 			r.Date = date[:4]
 		}
 	} else if w.Precision == "day" || w.Precision == "month" {
-		return library.Invalid
+		return fieldFault("publication_date", library.Invalid)
 	} else if w.Year != "" {
 		r.Date = w.Year
 		w.Precision = "year"
@@ -196,7 +196,7 @@ func (w *OpenWork) dates(r *Record, a obj) error {
 	if raw := a["updated_date"]; raw != nil {
 		s, ok := raw.(string)
 		if !ok {
-			return library.Invalid
+			return fieldFault("updated_date", library.Invalid)
 		}
 		if len(s) == 10 && library.Date(s) {
 			r.Updated = s
@@ -209,7 +209,7 @@ func (w *OpenWork) dates(r *Record, a obj) error {
 			} else {
 				local, err := time.Parse("2006-01-02T15:04:05", s)
 				if err != nil {
-					return library.Invalid
+					return fieldFault("updated_date", library.Invalid)
 				}
 				r.Updated = local.Format(time.DateOnly)
 			}
@@ -350,47 +350,53 @@ func openalexRecord(q Query, a obj) (Record, error) {
 	w := new(OpenWork)
 	r := Record{Type: "article", Work: w}
 	if e := w.identifiers(&r, a); e != nil {
-		return Record{}, e
+		if _, ok := e.(*scholarlyIssue); ok {
+			return Record{}, e
+		}
+		return Record{}, fieldFault("ids", e)
 	}
 	if e := w.dates(&r, a); e != nil {
-		return Record{}, e
+		if _, ok := e.(*scholarlyIssue); ok {
+			return Record{}, e
+		}
+		return Record{}, fieldFault("dates", e)
 	}
 	if !publicationOverlap(q, r.Date) {
 		return Record{}, library.Conflict
 	}
 	if e := w.copies(&r, a); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("locations", e)
 	}
 	var e error
 	if r.Title, e = bibText(a["display_name"], 4096); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("display_name", e)
 	}
 	if r.Title == "" {
 		w.AlternateTitle = true
 		if r.Title, e = bibText(a["title"], 4096); e != nil {
-			return Record{}, e
+			return Record{}, fieldFault("title", e)
 		}
 	}
 	if r.Language, e = bibLanguage(a["language"]); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("language", e)
 	}
 	if w.Kind, e = bibText(a["type"], 96); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("type", e)
 	}
 	authors, e := bibList(a["authorships"], 256)
 	if e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("authorships", e)
 	}
 	for _, v := range authors {
 		name, e := bibText(dict(dict(v)["author"])["display_name"], 320)
 		if e != nil || name == "" {
-			return Record{}, library.Invalid
+			return Record{}, fieldFault("authorships/author/display_name", library.Invalid)
 		}
 		w.Authors = append(w.Authors, name)
 	}
 	content := dict(a["has_content"])
 	if a["has_content"] != nil && content == nil {
-		return Record{}, library.Invalid
+		return Record{}, fieldFault("has_content", library.Invalid)
 	}
 	for _, entry := range []struct {
 		raw any
@@ -398,7 +404,7 @@ func openalexRecord(q Query, a obj) (Record, error) {
 	}{{a["is_retracted"], &w.Retracted}, {a["is_pulled"], &w.Pulled}, {a["has_fulltext"], &w.Searchable}, {content["pdf"], &w.PDF}, {content["grobid_xml"], &w.TEI}} {
 		value, err := bibBool(entry.raw)
 		if err != nil {
-			return Record{}, err
+			return Record{}, fieldFault("status-or-content", err)
 		}
 		*entry.dst = value
 	}
@@ -409,15 +415,15 @@ func openalexRecord(q Query, a obj) (Record, error) {
 	}
 	if raw := a["abstract_inverted_index"]; raw != nil {
 		if dict(raw) == nil {
-			return Record{}, library.Invalid
+			return Record{}, fieldFault("abstract_inverted_index", library.Invalid)
 		}
 		w.AbstractIndex = len(dict(raw)) > 0
 	}
 	if r.References, e = checkWorkIDs(a["referenced_works"]); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("referenced_works", e)
 	}
 	if r.Related, e = checkWorkIDs(a["related_works"]); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("related_works", e)
 	}
 	if slices.Contains(r.References, r.ID) || slices.Contains(r.Related, r.ID) {
 		return Record{}, library.Conflict

@@ -160,6 +160,14 @@ type atomArticle struct {
 
 func (a atomArticle) record(requested string) (Record, error) {
 	var r Record
+	for _, v := range []struct {
+		k string
+		n int
+	}{{"id", len(a.IDs)}, {"title", len(a.Titles)}, {"published", len(a.First)}, {"updated", len(a.Revised)}, {"author", len(a.Authors)}} {
+		if v.n == 0 {
+			return r, fieldFault(v.k, library.Missing)
+		}
+	}
 	if len(a.IDs) != 1 || len(a.Titles) != 1 || len(a.First) != 1 || len(a.Revised) != 1 ||
 		len(a.Summary) > 1 || len(a.DOI) > 1 || len(a.Journal) > 1 || len(a.Primary) > 1 ||
 		len(a.Authors) == 0 || len(a.Authors) > 512 || len(a.Categories) > 96 || len(a.Links) > 16 {
@@ -167,19 +175,19 @@ func (a atomArticle) record(requested string) (Record, error) {
 	}
 	url := strings.TrimSpace(a.IDs[0])
 	if !matchArxiv(url, requested) {
-		return r, library.Invalid
+		return r, fieldFault("id", library.Invalid)
 	}
 	_, suffix, _ := strings.Cut(url, "/abs/")
 	base, version, ok := preprintID(suffix)
 	if !ok || version == "" {
-		return r, library.Invalid
+		return r, fieldFault("id", library.Invalid)
 	}
 	for _, link := range a.Links {
 		if link.Rel != "" && link.Rel != "alternate" {
 			continue
 		}
 		if !matchArxiv(link.URL, suffix) {
-			return r, library.Conflict
+			return r, fieldFault("link", library.Conflict)
 		}
 	}
 	r.ID = url
@@ -190,12 +198,12 @@ func (a atomArticle) record(requested string) (Record, error) {
 	issued, e := time.Parse(time.RFC3339, r.Date)
 	changed, err := time.Parse(time.RFC3339, r.Updated)
 	if e != nil || err != nil || changed.Before(issued) {
-		return Record{}, library.Invalid
+		return Record{}, fieldFault("published-or-updated", library.Invalid)
 	}
 	clean := func(value string) string { return strings.Join(strings.Fields(value), " ") }
 	r.Title = clean(a.Titles[0])
 	if r.Title == "" || len(r.Title) > 2048 {
-		return Record{}, library.Invalid
+		return Record{}, fieldFault("title", library.Invalid)
 	}
 	m := &Preprint{Base: base}
 	r.Preprint = m
@@ -211,7 +219,7 @@ func (a atomArticle) record(requested string) (Record, error) {
 	if len(a.DOI) > 0 {
 		m.JournalDOI = strings.TrimSpace(a.DOI[0])
 		if library.DOI(m.JournalDOI) == "" {
-			return Record{}, library.Invalid
+			return Record{}, fieldFault("doi", library.Invalid)
 		}
 	}
 	for _, author := range a.Authors {
@@ -241,7 +249,8 @@ func (a atomArticle) record(requested string) (Record, error) {
 	return r, nil
 }
 
-func parsePreprints(q Query, body []byte) (Page, error) {
+func parsePreprints(t Template, body []byte) (Page, error) {
+	q := t.Query
 	var feed struct {
 		XMLName xml.Name      `xml:"http://www.w3.org/2005/Atom feed"`
 		Total   atomValues    `xml:"http://a9.com/-/spec/opensearch/1.1/ totalResults"`
@@ -253,8 +262,11 @@ func parsePreprints(q Query, body []byte) (Page, error) {
 		return page, library.Invalid
 	}
 	if len(feed.Total) == 1 {
-		if strings.TrimSpace(feed.Offset[0]) != strconv.Itoa(q.Page*pageSize(q)) || numbered(&page, q, strings.TrimSpace(feed.Total[0])) != nil {
-			return Page{}, library.Invalid
+		if strings.TrimSpace(feed.Offset[0]) != strconv.Itoa(q.Page*pageSize(q)) {
+			return Page{}, issue("envelope", "/feed/startIndex", library.Conflict)
+		}
+		if numbered(&page, q, strings.TrimSpace(feed.Total[0])) != nil {
+			return Page{}, issue("envelope", "/feed/totalResults", library.Invalid)
 		}
 	} else if q.Op == "search" {
 		page.Status, page.Warning = "partial", "missing OpenSearch count"
@@ -266,6 +278,10 @@ func parsePreprints(q Query, body []byte) (Page, error) {
 		}
 		requested = q.ID
 	}
+	if page.Total != nil && len(feed.Entries) > 0 && *page.Total < q.Page*pageSize(q)+len(feed.Entries) {
+		return Page{}, issue("envelope", "/feed/totalResults", library.Conflict)
+	}
+	var issues selectionErrors
 	seen := map[string]bool{}
 	for i, item := range feed.Entries {
 		if i >= pageSize(q) {
@@ -273,16 +289,27 @@ func parsePreprints(q Query, body []byte) (Page, error) {
 			break
 		}
 		r, e := item.record(requested)
-		if e != nil {
-			return Page{}, e
+		if e == nil {
+			if err := checkRow(t, &r); err != nil {
+				e = fieldFault("identity-or-date", err)
+			}
 		}
-		if seen[r.Link] {
-			return Page{}, library.Conflict
+		if e == nil && seen[r.Link] {
+			e = fieldFault("id", library.Conflict)
+		}
+		if e != nil {
+			if fail := issues.reject(t, &page, i, e); fail != nil {
+				return Page{}, fail
+			}
+			continue
+		}
+		if page.Omitted > 0 {
+			r.PagePosition = i + 1
 		}
 		seen[r.Link] = true
 		page.Items = append(page.Items, r)
 	}
-	return page, nil
+	return issues.finish(page)
 }
 
 // Store the scholarly relationship as a reported reference. A DOI alone

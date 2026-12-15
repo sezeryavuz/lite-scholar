@@ -104,28 +104,19 @@ func Parse(t Template, b []byte) (Page, error) {
 	seen := map[string]bool{}
 	for i := range p.Items {
 		r := &p.Items[i]
-		if r.ID == "" || len(r.ID) > 512 || r.Date != "" && !library.Date(r.Date) || r.Updated != "" && !library.Date(r.Updated) {
-			return Page{}, library.Invalid
-		}
-		if r.Link != "" && !library.SafeLink(r.Link) && !((t.Query.Provider == "hn_search" || t.Query.Provider == "hn_official") && number.MatchString(r.ID) && r.Link == "https://news.ycombinator.com/item?id="+r.ID) {
-			r.Link = ""
-		}
-		when := r.Date
-		if r.Work != nil && r.Work.RawDate != "" {
-			when = r.Work.RawDate
-		}
-		if t.Query.Clock == "index" || t.Query.Clock == "updated" || t.Query.Clock == "datestamp" {
-			when = r.Updated
-		}
-		if t.Query.Clock != "" && !(t.Query.Provider == "datacite" && t.Query.Clock == "publication") && t.Query.Provider != "pubmed" && t.Query.Provider != "europepmc" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
-			return Page{}, library.Invalid
+		if !scholarly(t.Query.Provider) {
+			if err := checkRow(t, r); err != nil {
+				return Page{}, err
+			}
 		}
 		if seen[r.ID] {
 			if t.Query.Provider == "hn_official" {
 				return Page{}, library.Conflict
 			}
 			p.Status = "partial"
-			p.Warning = "repeated source key"
+			if p.Warning == "" {
+				p.Warning = "repeated source key"
+			}
 		}
 		seen[r.ID] = true
 	}
@@ -155,6 +146,25 @@ func Parse(t Template, b []byte) (Page, error) {
 	}
 	return p, nil
 }
+func checkRow(t Template, r *Record) error {
+	if r.ID == "" || len(r.ID) > 512 || r.Date != "" && !library.Date(r.Date) || r.Updated != "" && !library.Date(r.Updated) {
+		return library.Invalid
+	}
+	if r.Link != "" && !library.SafeLink(r.Link) && !((t.Query.Provider == "hn_search" || t.Query.Provider == "hn_official") && number.MatchString(r.ID) && r.Link == "https://news.ycombinator.com/item?id="+r.ID) {
+		r.Link = ""
+	}
+	when := r.Date
+	if r.Work != nil && r.Work.RawDate != "" {
+		when = r.Work.RawDate
+	}
+	if t.Query.Clock == "index" || t.Query.Clock == "updated" || t.Query.Clock == "datestamp" {
+		when = r.Updated
+	}
+	if t.Query.Clock != "" && !(t.Query.Provider == "datacite" && t.Query.Clock == "publication") && t.Query.Provider != "pubmed" && t.Query.Provider != "europepmc" && (len(when) < 10 || when[:10] < t.Query.From || when[:10] > t.Query.To) {
+		return library.Invalid
+	}
+	return nil
+}
 func parseJSON(t Template, b []byte) (Page, error) {
 	q := t.Query
 	var raw any
@@ -169,13 +179,18 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	case "openalex":
 		var e error
 		if items, e = openalexPage(&p, q, m); e != nil {
-			return p, e
+			return Page{}, issue("envelope", "/meta", e)
 		}
+		if arr(items) == nil {
+			return Page{}, issue("envelope", "/results", library.Invalid)
+		}
+		return workSelection(t, p, arr(items))
 	case "crossref", "crossref_polite":
 		var e error
 		if items, e = crossrefPage(&p, q, m); e != nil {
-			return p, e
+			return Page{}, issue("envelope", "/message", e)
 		}
+		return workSelection(t, p, arr(items))
 	case "hn_search":
 		if e := hnSearchPage(&p, q, m); e != nil {
 			return p, e
@@ -250,9 +265,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 	if arr(items) == nil {
 		return p, bad
 	}
-	if (q.Provider == "crossref" || q.Provider == "crossref_polite") && p.Total != nil && len(arr(items)) > 0 && *p.Total < q.Page*pageSize(q)+len(arr(items)) {
-		return Page{}, library.Invalid
-	}
 	if e := pageDetails(&p, q, m, len(arr(items))); e != nil {
 		return Page{}, e
 	}
@@ -269,30 +281,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		a := dict(v)
 		r := Record{ID: str(a["id"]), Title: str(a["title"]), Type: "article", Language: str(a["language"]), DOI: str(a["doi"]), Link: str(a["url"])}
 		switch q.Provider {
-		case "openalex":
-			var e error
-			if r, e = openalexRecord(q, a); e != nil {
-				return p, e
-			}
-			if r.Work.LocationCount > len(r.Work.Locations) {
-				p.Status, p.Warning = "partial", "reported locations exceed selected copies"
-			}
-		case "crossref", "crossref_polite":
-			var e error
-			if r, e = crossrefRecord(q, a); e != nil {
-				// The response envelope is already validated. A malformed
-				// deposit cannot supply metadata, notices or file rights.
-				// Never advance a singleton lookup or an all-invalid page.
-				if t.connected && q.Op == "search" && len(arr(items)) > 1 && e == library.Invalid {
-					p.Omitted++
-					p.Status, p.Warning = "partial", "unusable deposit omitted · metadata and notices incomplete"
-					continue
-				}
-				return p, e
-			}
-			if p.Omitted > 0 {
-				r.PagePosition = i + 1
-			}
 		case "hn_search":
 			var e error
 			if r, e = hnIndexed(q, a); e != nil {
@@ -385,9 +373,6 @@ func parseJSON(t Template, b []byte) (Page, error) {
 		}
 		p.Items = append(p.Items, r)
 	}
-	if (q.Provider == "crossref" || q.Provider == "crossref_polite") && p.Omitted > 0 && len(p.Items) == 0 {
-		return Page{}, library.Invalid
-	}
 	return p, nil
 }
 func xmlSafe(b []byte) error {
@@ -450,7 +435,7 @@ func parseXML(t Template, b []byte) (Page, error) {
 		return jats(t, b)
 	}
 	if t.Query.Provider == "arxiv" {
-		return parsePreprints(t.Query, b)
+		return parsePreprints(t, b)
 	}
 	if t.Query.Provider == "oai_demo" {
 		return institutePage(t, b)
@@ -461,6 +446,9 @@ func parseXML(t Template, b []byte) (Page, error) {
 	return readSyndication(t, b)
 }
 func pageSize(q Query) int {
+	if scholarly(q.Provider) && q.Op == "search" && q.Tag == "topic" {
+		return 10
+	}
 	switch q.Provider {
 	case "hn_search", "zenodo":
 		return 25

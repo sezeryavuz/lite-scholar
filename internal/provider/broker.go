@@ -113,6 +113,10 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 	c := &out.Coverage
 	c.Source = t.Query.Provider
 	c.Request = t.URL()
+	if _, live := b.Transport.(dispatch); live && scholarly(t.Query.Provider) {
+		// Keep the exact reviewed plan privately. Coverage needs only its fingerprint.
+		c.Request = ""
+	}
 	c.Operation = t.Query.Op
 	c.Connector = Version
 	c.Fingerprint = library.Digest(t)
@@ -238,6 +242,9 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 			}
 			c.Bytes += v.Bytes
 			c.Reason = "transport failure · reserved bytes retained"
+			if failure, ok := err.(wireIssue); ok {
+				c.Reason = "transport · " + failure.Error() + " · reserved bytes retained"
+			}
 			if !b.authorized(ctx, g, t, nil) || one.Err() != nil && ctx.Err() != nil {
 				x.Status = "cancelled"
 				retry = false
@@ -335,6 +342,7 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 					x.Pause = pause
 				}
 				retry = true
+				c.Reason = "HTTP · provider unavailable"
 			case res.StatusCode != 200:
 				x.Status = "denied"
 				c.Reason = "unexpected status"
@@ -351,8 +359,15 @@ func (b *Broker) perform(ctx context.Context, g Grant, t Template, cached cacheP
 				if err != nil {
 					x.Status = "invalid"
 					c.Reason = "schema or rights"
-					if parseTemplate.connected && (t.Query.Provider == "crossref" || t.Query.Provider == "crossref_polite") {
-						c.Reason = depositFailure(parseTemplate, data, err)
+					if parseTemplate.connected && scholarly(t.Query.Provider) {
+						c.Reason = scholarlyReason(parseTemplate, err)
+						if v, ok := err.(*scholarlyIssue); ok {
+							c.Total = v.total
+							c.Observed, c.Skipped = v.rejected, v.rejected
+						}
+						if errors.Is(err, library.Denied) {
+							x.Status = "denied"
+						}
 					}
 				}
 				if err == nil {

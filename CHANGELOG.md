@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add ten-record scholarly topic pages, an OpenAlex DOI citation lookup,
+  record-level diagnostics and title word counts. Preserve independent
+  ranks and distinguish reported journal DOIs from preprint versions.
+  Show which [operations have live evidence](docs/connections.md#scholarly-topic-checks).
+- Mark possible disclosure by a due watch in MCP tool annotations.
+  Check scoped tool lists and a selected CSL transfer between isolated
+  full and reduced libraries.
+
 - Add optional manually approved HTTPS routes, separate offline practice,
   scoped operational clients, signed owner login, asynchronous discovery,
   explicit continuation, progress, cancellation and problem responses.

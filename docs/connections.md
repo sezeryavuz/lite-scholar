@@ -3,13 +3,129 @@
 **Reviewed 2026-12-14 UTC.** The 43 rows below identify public documentation
 and decisions for this build. The review window ends at 2027-03-13 UTC.
 Check earlier if terms or schemas change. A documentation check is not a
-live acceptance result. See the limited [observations](#one-request-samples) below. No whole profile is certified.
+live acceptance result. See the [scholarly check](#scholarly-topic-checks)
+and [earlier observations](#one-request-samples). No whole profile is certified.
 A [manual isolation failure](acceptance.md#verification-by-revision) exposed
-a Crossref response validation gap. Keep the route off pending review.
+a Crossref response validation gap. The earlier broad route remains unverified.
 Where an individual deposit cannot be read, a connected search can keep
 other validated records at their original positions and report a partial
 page. Invalid envelopes, inconsistent totals and lookup failures remain
 errors. The synthetic check cannot explain the earlier response.
+
+## Scholarly topic checks
+
+**2026-12-15 UTC, macOS arm64, `cd270c1`.** An empty full installation
+saved one English question. The operator separately approved each public
+route. Each preview bound one fixed host, operation and first page, with
+no credentials, files, redirects, retries or other sources. An exclusive
+marker preceded each dispatch. A single installation ledger survived the
+three separate starts. Pricing, access and representation checks for these
+three profiles were refreshed on that date. All remain opt-in.
+
+| Source and operation | Requests | HTTP | Charged bytes | What was retained |
+|---|---:|---:|---:|---|
+| Crossref bibliographic search, journal articles | 1 | 200 | 6,153 | 10 distinct article DOIs. Partial, 46,544 upstream results. None of these titles contained both topic stems. Relevance remains unresolved. |
+| arXiv Atom topic search | 1 | 200 | 55,896 | 10 distinct versioned preprints. Partial, 4,456 upstream results. Four titles contained both stems, one exactly matched the topic. |
+| OpenAlex work by reported journal DOI | 1 | 200 | 2,467 | One review with matching DOI and title, compared with the exact-title preprint. This checks one identifier only. |
+
+The fixed public terms were **exoplanet atmospheres**. The retrospective
+screen counted titles containing both `exoplanet` and `atmospher`,
+case-insensitive. It is a transparent vocabulary check. Only one arXiv
+title contained both complete words. This sample establishes topic
+discovery on arXiv, with no estimate of precision, recall, peer review or
+scientific independence. Totals are source estimates. Most results were
+never requested. Crossref returned valid metadata but weak title overlap.
+The cause is unknown. OpenAlex returned an English language label. None
+was assigned to the other 20 records. Turkish routes and casing were
+exercised on synthetic data only.
+
+Four preprints reported a journal DOI. Only one was checked. The preprint
+ID and version stay separate from the journal identifier. Compare authors,
+versions and dates before recording a relationship. Two matching records
+do not establish two studies. All 21 saved editions had titles, identifiers,
+authors, source, date, attribution, observation time, request fingerprint
+and a usage receipt. These checks confer no right to retrieve or transfer
+a paper. No provider response, research library or private export ships
+in this repository.
+
+Two offline starts matched all three canonical exports and a subsequent
+local search export byte for byte. Local BM25 matched 20 editions because
+plain words are alternatives. Reopening or searching locally consumed no
+further allowance. The total stayed at three starts, 64,516 bytes, no files
+and zero metered credits. No deployment or automatic monitoring was involved.
+
+**Changes after the sample, `f3c5f8e`.** Crossref now requests descending
+score explicitly. Its effect is unverified live. New observations report
+whole-word title overlap separately. Identifier lookups no longer add a
+provider vote to discovery rankings. The sampled singleton had rank 1
+in its own saved run. Reopening preserves that historical record. The new
+build passed offline replay without rewriting prior editions or results.
+See the [evidence register](acceptance.md#scholarly-discovery).
+
+### Find publications from an empty library
+
+After building, start the full service with only the intended profile.
+The following command creates an empty directory. Keep its path to reopen.
+
+```sh
+study=$(mktemp -d)
+bin/lite-scholar serve --data "$study" --port 0 --connect arxiv
+```
+
+1. Open the printed loopback address. Enter the one-time code locally.
+   Save a question with **Search locally**. An empty library is expected.
+2. In **Search sources**, select `arxiv`, `search`, tag `topic`, query
+   language `en`, one page and only separately approved public words.
+   Leave the identifier empty. The equivalent route is
+   `{"provider":"arxiv","operation":"search","tag":"topic","terms":"exoplanet atmospheres","language":"en"}`.
+3. **Preview public search** shows the destination. Only **Allow and send**
+   starts discovery. Check permission and cost first. Every new page,
+   test, refresh and identifier lookup can consume a separate allowance.
+4. Check partial coverage and **Original result lists**. Inspect the source
+   ID, author, version, first submission and revision time in the reader.
+   A reported journal DOI is a lead. A local search of saved metadata can
+   miss candidates returned from abstracts. Preserve the original snapshot.
+5. Export locally, retain the approved digest separately, then stop and
+   reopen with `bin/lite-scholar serve --data "$study" --port 0`. Open the
+   saved run from **Library** without refreshing. The reduced service
+   supports a [separate, rights-reviewed citation import](private-service.md#move-a-reviewed-citation).
+
+### Request and interpretation details
+
+- [Crossref public pool](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/)
+  allows anonymous access. Keep one request at a time, at most one search
+  per second. The topic route uses `query.bibliographic`, journal article
+  filter, ten rows and a [field selection](https://community.crossref.org/t/api-limit-output-to-certain-sections/4197)
+  for identity, title, issued date, journal, authors and update relations.
+  Keep the same filters and sort on [cursor pages](https://community.crossref.org/t/changes-to-cursors-filtering-and-sorting-in-the-rest-api/16246).
+  Reindexing can change page membership. No abstract, complete reference
+  list, language or exhaustive notice history is implied.
+- [arXiv manual](https://info.arxiv.org/help/api/user-manual.html) and
+  [terms](https://info.arxiv.org/help/api/tou.html) cover the serial legacy
+  API. At least three seconds between starts. Use `export.arxiv.org/api/query`,
+  `all:` terms joined with AND, relevance descending, ten records per page.
+  Verify Atom IDs, versions, publication and revision dates, OpenSearch
+  offset and total. Credit arXiv and each author. No PDF request.
+- [OpenAlex authentication](https://help.openalex.org/api/authentication/)
+  and [costs](https://help.openalex.org/access/example-costs/) distinguish
+  a free identifier lookup from metered search. The anonymous daily pool
+  is shared across the network. Use `resolve` with `tag:"citation"` and a
+  DOI for a [selected](https://help.openalex.org/api/selecting-fields/)
+  work record. Preserve [date precision and status](https://help.openalex.org/data/works/attributes/).
+  `search` with `tag:"topic"` supports ten works per page after a separate
+  free lookup confirms sufficient balance in the same plan. No OpenAlex
+  topic search or copy check was performed.
+
+For new topic runs, `observations[].fields.title_terms` shows matched and
+total distinct words in the approved route. Punctuation separates words.
+Turkish variants use Turkish casing. No stemming, translation or exclusion
+is applied. A partial match can still matter. The UI counts unique editions
+matching all words of any one variant. Identifier checks have no title
+score. A connected search can omit an invalid row only after validating
+the envelope. Inspect `sources[].omitted`, original positions and the first
+fixed diagnostic path. Transport problems, missing fields, inconsistent
+identifiers, malformed data and policy refusals are distinct. An invalid
+page or exhausted budget cannot demonstrate zero results.
 
 ## One-request samples
 
@@ -38,7 +154,8 @@ unspecified for all 26. The dataset is not independent evidence for its
 citations, and community pointers are not publications. This sample gives
 no bilingual precision or recall estimate. No raw response or third-party
 record is distributed. All other operations in the [matrix](#source-matrix)
-are unverified live. Hold failed routes for a new compatibility review.
+were unverified live on that date. These results are historical. The later
+scholarly check used different operations or field selections.
 A profile-level `live_verified` flag remains false even for sampled operations.
 
 ## Choose a mode
@@ -249,14 +366,16 @@ Do this only after the operator verifies current public access, budget,
 retention and approval for this query. This procedure is excluded from CI.
 
 1. Use the fresh loopback service above. Save a question. Preview exactly
-   the first Crossref route above **without the language field**, one page
-   and no other route, file, contact or context. Copy the displayed
-   question ID. Check the public terms, host and IP disclosure.
+   Crossref `search` with `tag` set to `topic`, terms `exoplanet atmospheres`,
+   one page and no language field, other route, file, contact or context.
+   Copy the displayed question ID. Check the public terms, journal article
+   filter, ten-row cap, selected fields, host and IP disclosure.
 2. Choose **Delegate this search once**, no optional scopes, five minutes.
    Record the client ID and transfer the one-time application token privately.
 3. Invoke [the constrained example](../examples/public_check.py) from a
    private terminal. Substitute the full question ID. Confirm only the
-   expected one-page URL. The program refuses other plans and redirects.
+   reviewed one-page request. The program checks its fixed parameters,
+   refuses redirects and does not print the request URL.
 
 ```sh
 python3 -B examples/public_check.py --allow-one-crossref-page --question QUESTION_ID

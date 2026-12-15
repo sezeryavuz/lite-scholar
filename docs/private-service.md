@@ -95,6 +95,46 @@ revocation before using permitted data. Use the same local address for
 Rotating the entry key requires replacing the configured public key and
 restarting. Old application grants expire on restart.
 
+## Move a reviewed citation
+
+There is no automatic sync. Use separate sessions and confirm the library
+identity on both sides. A DOI, public landing page or local export gives no
+permission to host the item. A provider record marked personal-only stays
+on its workstation. Before real use, document permitted fields, attribution,
+retention period, hosting and deletion obligations. Keep a separately
+encrypted backup on independent media and verify a restore first.
+
+1. On the workstation run a local search. Review each edition, its status
+   and rights. Keep the [verified local export](integration.md) private.
+   In its `payloads`, match `run.hits`, `provenance[edition]` and the
+   selected `csl-json` row. A citation ID can differ from an edition ID.
+   Never send the whole bundle to another library.
+2. Choose the exact records and permitted fields. Review even nested author
+   and date values. For an allowed citation, save a UTF-8 CSL-JSON array
+   containing just those fields. Keep the original source ID, edition,
+   retrieval time, license, notice history and export digest separately.
+   Record the destination library, file digest and new rights decision.
+   Confirm this selection before writing anything.
+3. Use the private tunnel and sign in separately. Import **CSL-JSON**
+   or post multipart `metadata` (`format: "csl"` and explicit `rights`)
+   and `file` to `/v1/imports`. A hosted import must have hosting permission.
+   Use short-lived grants and revoke both after comparing a new local
+   search, edition and export against the selected fields.
+
+The [disposable transfer test](../scripts/private_smoke.py) uses a synthetic
+bilingual citation. The DOI, title, author, journal, language, March 2024
+date precision, native citation ID and version v2 survive. The destination
+creates its own CSL edition, retrieval time, reviewer and permissions.
+Redistribution is disabled there. Its status is unchecked. No provider
+receipt, source rank, watch, note, abstract, original strategy, evidence
+or verification decision is transferred. Preserve an explicit mapping
+between edition IDs if needed. A repeated identical import by the same
+client resolves to the same destination edition. A changed confirmation
+or missing host permission fails. To repeat with a locally built Linux
+image, use `python3 -B scripts/private_smoke.py --image IMAGE --binary PATH`
+with the full client built in `bin` and a matching Linux service binary.
+This uses a temporary Docker mount and a new local workstation only.
+
 ## Recovery and shutdown
 
 Set `LITE_COPY` once for a planned replacement of an existing healthy

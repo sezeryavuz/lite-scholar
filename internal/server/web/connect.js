@@ -10,7 +10,7 @@ async function connections(){
   const configured=cap.sources.filter(x=>x.configured)
   const title=localize('Search sources','Kaynaklarda ara')
   const status=el('p',configured.length?
-    localize('Eligible for manual preview. Live verification pending.','Elle önizleme açık. Canlı doğrulama bekliyor.'):
+    localize('Review each public request. Coverage and live checks vary by operation.','Her açık isteği inceleyin. Kapsam ve canlı doğrulama işleme göre değişir.'):
     localize('Local only. An operator can enable reviewed profiles at startup with --connect.','Yalnızca yerel. İşletmeci, incelenmiş kaynakları başlangıçta --connect ile açabilir.'))
   panel(title,status,button(localize('Recurring searches','Düzenli aramalar'),savedWatches))
   const root=$('panel')
@@ -26,6 +26,7 @@ async function connections(){
       const terms=field(localize('Public terms','Herkese açık terimler'))
       const id=field(localize('Public identifier','Açık tanımlayıcı'))
       const tag=field(localize('Field or tag','Alan veya etiket'))
+      const variant=field(localize('Public query language (optional)','Açık sorgu dili (isteğe bağlı)'),['','en','tr'])
       const pages=field(localize('Pages per route','Kaynak başına sayfa'),['1','2','3','4'])
       const context=field(localize('HN items after root or recent list','HN kökü veya güncel listeden sonraki öğe sayısı'),['0','2','5','10','15'])
       const digest=field(localize('Approved file SHA-256','Onaylı dosya SHA-256 değeri'))
@@ -34,12 +35,27 @@ async function connections(){
       routes.input.rows=5
       routes.input.spellcheck=false
       routes.input.value='[]'
+      const describe=()=>{
+        const entry=configured.find(x=>x.id===source.value)
+        const notes=[entry.id,entry.input]
+        if(entry.id==='hn_search')notes.push('story / comment')
+        if(op.value==='search'){
+          if(entry.id==='crossref'||entry.id==='crossref_polite')notes.push(localize('Use tag “topic” for up to 10 journal articles per page.','Sayfa başına en fazla 10 dergi makalesi için “topic” etiketini kullanın.'))
+          if(entry.id==='arxiv')notes.push(localize('Use tag “topic” for up to 10 preprints per page.','Sayfa başına en fazla 10 ön baskı için “topic” etiketini kullanın.'))
+          if(entry.id==='openalex')notes.push(localize('Tag “topic” selects up to 10 works per page. First add a free lookup in this plan to check the balance.','“topic” etiketi sayfada en fazla 10 eser seçer. Bakiyeyi doğrulamak için önce aynı plana ücretsiz kimlik sorgusu ekleyin.'))
+        }
+        if(entry.id==='openalex'&&op.value==='resolve')notes.push(localize('Use tag “citation” with a public DOI for one work. Leave terms empty.','Tek bir eser için açık DOI ile “citation” etiketini kullanın. Terimleri boş bırakın.'))
+        variant.label.hidden=op.value!=='search'||!['crossref','crossref_polite','openalex','arxiv'].includes(entry.id)
+        if(variant.label.hidden)variant.input.value=''
+        hint.textContent=notes.join(' · ')
+      }
       const refresh=()=>{
         const entry=configured.find(x=>x.id===source.value)
         op.input.replaceChildren(...entry.operations.map(x=>new Option(x,x)))
-        terms.input.value=id.input.value=tag.input.value=''
-        hint.textContent=entry.id+' · '+entry.input+(entry.id==='hn_search'?' · story / comment':'')
+        terms.input.value=id.input.value=tag.input.value=variant.input.value=''
+        describe()
       }
+      op.input.onchange=describe
       source.input.onchange=refresh
       refresh()
       const list=()=>{
@@ -50,6 +66,7 @@ async function connections(){
       }
       const current=()=>{
         const a={provider:source.value,operation:op.value}
+        if(!variant.label.hidden&&variant.value)a.language=variant.value
         for(const [k,v] of Object.entries({terms,id,tag}))if(v.value.trim())a[k]=v.value.trim()
         return a
       }
@@ -66,7 +83,7 @@ async function connections(){
         return previewPublic(plan)
       }
       root.append(el('h2',localize('Public search','Açık kaynak araması')),row(source.label,op.label),hint,
-        terms.label,row(id.label,tag.label),add,routes.label,
+        terms.label,row(id.label,tag.label),variant.label,add,routes.label,
         el('p',localize('A nonempty list replaces the form above. Check each route. Never enter keys, private text or private identifiers.','Dolu liste üstteki formun yerine geçer. Her isteği inceleyin. Anahtar, özel metin veya özel kimlik girmeyin.')),
         row(pages.label,context.label),detail(localize('One permitted copy','İzinli tek kopya'),digest.label),
         row(button(localize('Preview public search','Dış aramayı önizle'),()=>check(false),true),
@@ -92,6 +109,45 @@ async function connections(){
       label.label,row(button(localize('Set or rotate','Ayarla veya değiştir'),()=>save(false)),button(localize('Remove','Sil'),()=>save(true)),...(cap.runtime_inputs?[button(localize('Load protected input','Korumalı girdiyi yükle'),()=>save(false,true))]:[]))))
   }
   root.append(detail(localize('All sources and restrictions','Tüm kaynaklar ve kısıtlar'),...cap.sources.map(s=>el('p',s.id+' · '+s.reason+' · '+s.expires))))
+}
+
+// A literal title check is a reading aid. Always retain the full list and gaps.
+function titleScreen(snapshot,root){
+  const groups=new Map()
+  for(const o of snapshot.observations||[]){
+    if(!o.fields?.title_terms)continue
+    const [matched,total]=o.fields.title_terms.split('/')
+    if(!groups.has(o.provider))groups.set(o.provider,{seen:new Set(),all:new Set()})
+    const group=groups.get(o.provider)
+    group.seen.add(o.edition)
+    if(matched===total)group.all.add(o.edition)
+  }
+  if(!groups.size)return
+  const counts=Array.from(groups,([name,x])=>name+' '+x.all.size+'/'+x.seen.size)
+  root.append(el('p',localize('Titles with all words from at least one public query','En az bir açık sorgunun tüm sözcüklerini içeren başlıklar')+' · '+counts.join(' · ')))
+}
+
+function scholarlyDetails(out,h,m){
+  if(run.mode!=='connected'||!['arxiv','openalex','crossref','crossref_polite'].includes(h.source))return
+  const obs=(run.observations||[]).filter(o=>o.edition===m.id&&o.provider===h.source)
+  for(const o of obs){
+    const f=o.fields||{}
+    const block=detail([o.provider,f.work_type||m.kind,o.variant,o.rank_reason].filter(Boolean).join(' · '))
+    const fact=(en,tr,v)=>{if(v)block.append(el('p',localize(en,tr)+' · '+v))}
+    fact('Source identifier','Kaynak kimliği',o.native)
+    fact('Observed','Gözlem',o.captured)
+    fact('Date basis','Tarih alanı',o.time_basis)
+    fact('Revision','Güncelleme',f.revision_time)
+    fact('Journal','Dergi',f.journal)
+    fact('Authors','Yazarlar',f.authors)
+    fact('Reported journal DOI, verify the relationship','Bildirilen dergi DOI’si, ilişkiyi doğrulayın',f.journal_doi)
+    fact('OpenAlex retraction flag','OpenAlex geri çekme işareti',f.retraction_flag)
+    fact('OpenAlex pulled flag','OpenAlex kaldırma işareti',f.pulled_flag)
+    fact('Source credit','Kaynak atfı',m.rights?.attribution)
+    fact('Use limits','Kullanım sınırları',m.rights?.limits)
+    if(f.title_terms)block.append(el('p',localize('Distinct public words in title','Başlıktaki farklı açık sorgu sözcükleri')+' · '+f.title_terms+' · '+localize('Exact words only. Review relevance and notices.','Yalnızca tam sözcükler. İlgiyi ve düzeltmeleri inceleyin.')))
+    out.append(block)
+  }
 }
 
 async function previewPublic(plan){

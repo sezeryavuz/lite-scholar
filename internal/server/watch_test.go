@@ -11,11 +11,9 @@ import (
 )
 
 func TestReviewedWatchLifetime(t *testing.T) {
-	s := setup(t).app
-	t.Cleanup(s.StopJobs)
 	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
-	s.Store.Now = func() time.Time { return now }
-	s.Ledger.Now = s.Store.Now
+	s := setupAt(t, func() time.Time { return now }).app
+	t.Cleanup(s.StopJobs)
 	a := manage(t, s)
 	post := func(path string, v M, want int) M {
 		return operatorReply(t, a.request("POST", path, library.ID("id"), bytes.NewReader(library.JSON(v))), want)

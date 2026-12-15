@@ -10,12 +10,24 @@ import (
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
 
+// Compact work identity excludes abstracts, copies, affiliations in the
+// retained projection and citation graphs. A DOI must match the work itself.
+const openAlexSelection = "id,doi,ids,display_name,type,publication_year,publication_date,publication_date_precision,language,is_retracted,is_pulled,authorships"
+
 // A validated selector must affect either the request or its local checks.
 // Language labels identify reviewed variants. They do not restrict records.
 func worksRequest(t *Template) error {
 	q := t.Query
 	put := t.Parameters.Set
 	if q.Op != "search" {
+		if q.Provider == "openalex" && q.Op == "resolve" && q.Tag == "citation" {
+			if library.DOI(q.ID) == "" {
+				return library.Invalid
+			}
+			put("select", openAlexSelection)
+			t.Loss = "work DOI only · no copy, license, graph or file check"
+			q.Tag = ""
+		}
 		if q.Terms != "" || q.Language != "" || q.From != "" || q.To != "" || q.Tag != "" || q.Cursor != "" || q.Page > 0 && q.Op != "incoming" {
 			return library.Invalid
 		}
@@ -56,13 +68,17 @@ func worksRequest(t *Template) error {
 		case "":
 			put("search", q.Terms)
 			t.Loss = "may match keywords or a full-text mention · inspect the edition"
+		case "topic":
+			put("search", q.Terms)
+			put("select", openAlexSelection)
+			t.Loss = "ten metadata records per page · matches may occur outside the title · no copy or graph check"
 		case "title_abstract":
 			put("search.title_and_abstract", q.Terms)
 			t.Loss = "title and abstract only · confirm an abstract is available"
 		default:
 			return library.Invalid
 		}
-		put("per_page", "50")
+		put("per_page", strconv.Itoa(pageSize(q)))
 		put("page", strconv.Itoa(q.Page+1))
 		if q.From != "" {
 			put("filter", "from_publication_date:"+q.From+",to_publication_date:"+q.To)
@@ -76,19 +92,35 @@ func worksRequest(t *Template) error {
 	case "":
 		put("query.bibliographic", q.Terms)
 		t.Loss = "bibliographic approximation · review Boolean and field loss"
+	case "topic":
+		if q.Clock == "index" {
+			return library.Invalid
+		}
+		put("query.bibliographic", q.Terms)
+		put("select", "DOI,title,type,issued,author,container-title,update-to,updated-by")
+		put("sort", "score")
+		put("order", "desc")
+		t.Loss = "journal articles only · ten citations by provider score · terms can match separately · language and full references not requested"
 	case "title":
 		put("query.title", q.Terms)
 		t.Loss = "title words only · review phrase and Boolean loss"
 	default:
 		return library.Invalid
 	}
-	put("rows", "50")
+	put("rows", strconv.Itoa(pageSize(q)))
 	if q.From != "" {
 		if q.Clock == "index" {
 			put("filter", "from-index-date:"+q.From+",until-index-date:"+q.To)
 		} else {
 			put("filter", "from-pub-date:"+q.From+",until-pub-date:"+q.To)
 		}
+	}
+	if q.Tag == "topic" {
+		filter := "type:journal-article"
+		if v := t.Parameters.Get("filter"); v != "" {
+			filter += "," + v
+		}
+		put("filter", filter)
 	}
 	if q.Cursor != "" {
 		put("cursor", q.Cursor)
