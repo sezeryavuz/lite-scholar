@@ -43,7 +43,7 @@ func TestCacheRevalidation(t *testing.T) {
 	v.Page.Items[0].Title = "changed"
 	c.t = c.t.Add(12 * time.Second)
 	hit := load(ctx, "again")
-	if hit.Coverage.Cache != "fresh · age 12s" || hit.Coverage.Attempts != 0 || len(hit.Receipts) != 0 || hit.Page.Items[0].Title == "changed" {
+	if hit.Coverage.Cache != "fresh · age 12s" || hit.Coverage.Request != "" || hit.Coverage.Fingerprint != library.Digest(tm) || hit.Coverage.Attempts != 0 || len(hit.Receipts) != 0 || hit.Page.Items[0].Title == "changed" {
 		t.Fatal("hit", hit.Coverage)
 	}
 	re := load(refresh, "manual")

@@ -339,7 +339,8 @@ func (p cachePlan) revalidated(h http.Header, now time.Time) bool {
 
 func (p cachePlan) hit(t Template, now time.Time) Response {
 	when := now.UTC().Format(time.RFC3339Nano)
-	c := library.Coverage{Source: p.provider, Request: t.URL(), Operation: t.Query.Op, Connector: Version,
+	// A cache read discloses no terms. Keep the route fingerprint only.
+	c := library.Coverage{Source: p.provider, Operation: t.Query.Op, Connector: Version,
 		Fingerprint: library.Digest(t), Loss: t.Loss, Cache: "fresh" + p.age(now), Page: t.Query.Page + 1,
 		Started: when, Finished: when, From: t.Query.From, To: t.Query.To, Status: p.view.Status,
 		Validator: library.Hash([]byte(p.validator)), Observed: len(p.view.Items), Total: p.view.Total, Checkpoint: "unchanged"}
