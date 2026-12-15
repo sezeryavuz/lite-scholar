@@ -68,7 +68,7 @@ class Client:
 
     def import_file(self, path, rights, *, key=None, **metadata):
         """Send a deliberately selected file. Do not forward a local path."""
-        if path.stat().st_size > 25 * 1024 * 1024:
+        if not path.is_file() or path.stat().st_size > 25 * 1024 * 1024:
             raise ValueError("File exceeds the example client limit")
         boundary = secrets.token_hex(24)
         meta = json.dumps({"format": "auto", **metadata, "rights": rights})
