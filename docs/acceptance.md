@@ -5,6 +5,25 @@ after changes. Provider tests and assessment data are synthetic. The public
 checks do not establish independent judgments, grant data rights or authorize a
 release.
 
+## Scholarly discovery
+
+2026-12-15 UTC. See [source-specific receipts and limits](connections.md#scholarly-topic-checks).
+New observations apply only to the stated requests. Earlier failures below
+retain their original status.
+
+| Check | Revision | Result | Evidence and limitation |
+|---|---|---|---|
+| Authored responses | `cd270c1` | passed | 191 top-level provider tests before public sampling, under macOS outbound denial with only loopback allowed. Five separate timing and archive cases skipped. |
+| Public topic discovery | `cd270c1` | passed | One English arXiv page, ten attributable versioned preprints. Four titles contained both stems. Only one page was requested. |
+| Journal coverage | `cd270c1` | failed | One English Crossref page returned ten valid journal article DOIs, but no title contained both topic stems. Topical quality remains unresolved. |
+| Identifier resolution | `cd270c1` | passed | OpenAlex returned one journal review matching a DOI and title from the preprint page. No search request or copy verification. |
+| Offline continuity | `f3c5f8e` | passed | The later build reopened the three earlier runs and one local run twice with identical canonical bytes and unchanged accounting. Browser inspection preserved source identity and both partial pages. |
+| Diagnostics and ranking | `f3c5f8e` | passed | [Mixed data, deduplication and title checks](../internal/provider/scholarly_test.go). 192 provider tests passed under outbound denial, same five skips. Focused race tests and bilingual browser preview passed. Explicit Crossref score sorting remains untested live. |
+| Virtual clock and scope | `c7653b1` | passed | All ten packages passed normal and race builds with PDFium active. The earlier lifetime test failed after wall time overtook its fixed date. Opening the test ledger on the simulated clock preserved production rollback checks. |
+| Client grants | `206bd82` | passed | [CLI, REST and MCP](../scripts/bridge.py) checked 12, 14 and 17 listed tools, scope denial, revocation and possible watch disclosure. No paid model. |
+| Selected import | `c7653b1` | passed | [Full to reduced rehearsal](private-service.md#move-a-reviewed-citation) with separate local libraries and a static Linux arm64 service in Docker. Synthetic data only. No hosted change. |
+| Independent evaluation | `f3c5f8e` | untested | Live Turkish search, OpenAlex topic discovery, independent labels and conclusions about study identity remain open. Real hosted retention and independent encrypted restore require operator verification. |
+
 ## Connected clients and private service
 
 2026-12-14 UTC. This section supersedes the earlier deferred client and

@@ -14,7 +14,7 @@ For AI-assisted research, a scoped stdio client can inspect a study and run a pe
 
 [Try a study](#try-a-study) · [Connect an AI assistant](docs/assistants.md) · [Developer API](docs/integration.md)
 
-**Development build.** Search, screening, document inspection and replay work offline. Manual HTTPS connections are optional and off by default. Tests use authored responses. [Live samples](docs/connections.md#one-request-samples) cover two useful operations. Signed distribution remains unverified.
+**Development build.** Search, screening, document inspection and replay work offline. Manual HTTPS connections are optional and off by default. Tests use authored responses. [Live samples](docs/connections.md#scholarly-topic-checks) include a real arXiv topic search and a separate journal DOI check. Signed distribution remains unverified.
 
 ## Try a study
 
@@ -53,9 +53,20 @@ for scopes, Python, curl and [machine-readable guidance](api/client.json).
 The [provider matrix](docs/connections.md) covers 43 profiles. Twenty-one have
 a manual HTTPS path, including Crossref, OpenAlex, arXiv, PubMed, restricted
 PMC copies and Hacker News. Their 45 operations have been exercised against
-mock transports. One DataCite lookup and a partial HN search also returned verified metadata. An operator must opt in,
-then a user must preview and approve each disclosure. No paid calls, automatic
-fallback or background collection. Keep credentials out of examples.
+mock transports. Enable only reviewed sources. Check every public plan
+before confirming. Recurring disclosure requires a separate watch grant.
+
+### Find academic publications
+
+[Start a topic search](docs/connections.md#find-publications-from-an-empty-library)
+with the full local application. The English example returned **10 arXiv
+preprints** on one page. Four titles contained both topic stems. OpenAlex
+confirmed one reported journal DOI. Crossref returned 10 articles, with
+no title containing both stems. Both searches have gaps. A lookup adds
+no independent study. [Dataset and discussion samples](docs/connections.md#one-request-samples)
+are separate. Inspect the original ranking, metadata and version before
+screening. Use a [reviewed citation selection](docs/private-service.md#move-a-reviewed-citation)
+for a reduced library. There is no automatic sync.
 
 ## Check the number
 
