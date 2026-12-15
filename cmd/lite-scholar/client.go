@@ -189,7 +189,7 @@ func (c *apiClient) fetch(path string, body any, key, match string) (any, fields
 		return nil, problem("invalid_request", 0)
 	}
 	if path != "info" {
-		r.Header.Set("Authorization", "Bearer "+c.token)
+		r.Header.Set("Authorization", strings.Join([]string{"Bearer", c.token}, " "))
 	}
 	r.Header.Set("Accept", "application/json, application/problem+json")
 	if body != nil {
