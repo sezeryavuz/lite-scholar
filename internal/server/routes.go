@@ -305,12 +305,12 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			// Older libraries may have local snapshots that include
 			// demonstration records. Mark the page, never rewrite a run.
 			training := false
-			if run.Mode == "local" || run.Mode == "attachment" {
-				for _, h := range run.Hits {
-					if m, err := st.Edition(h.Edition); err == nil && m.Training() {
-						training = true
-						break
+			for i, h := range run.Hits {
+				if m, err := st.Edition(h.Edition); err == nil {
+					if p.Audience == "" && p.allows("search:local") {
+						run.Hits[i].Kind, run.Hits[i].Version = m.Kind, m.Version
 					}
+					training = training || m.Training()
 				}
 			}
 			v = struct {

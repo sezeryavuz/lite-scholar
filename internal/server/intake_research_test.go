@@ -53,7 +53,7 @@ func TestAutomaticIntake(t *testing.T) {
 	}
 	collection := operatorReply(t, c.do("collections", "collect-files", string(library.JSON(M{"name": "Notes", "editions": []string{id, next}}))), 201)
 	run := operatorReply(t, c.do("runs/"+collection["run"].(string), "", ""), 200)
-	if run["total"] != float64(2) {
+	if run["total"] != float64(2) || run["hits"].([]any)[0].(M)["kind"] != "document" {
 		t.Fatal(run)
 	}
 	got := operatorReply(t, c.do("research", "local-files", `{"query":"nuages","language":"fr"}`), 200)

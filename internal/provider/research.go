@@ -194,6 +194,9 @@ func (x Research) Select(c *Connections, now time.Time, inputs map[string]bool) 
 	gap := func(src, status, why string) {
 		sel.Gaps = append(sel.Gaps, library.Coverage{Source: src, Status: status, Reason: why})
 	}
+	// Profiles can share an endpoint. Prefer the earlier, less
+	// disclosing route, and name the omitted profile in coverage.
+	destinations := map[string]string{}
 	add := func(r Query) {
 		if !c.Allows(r.Provider, r.Op, now) {
 			gap(r.Provider, "unavailable", "not enabled or review expired")
@@ -203,14 +206,20 @@ func (x Research) Select(c *Connections, now time.Time, inputs map[string]bool) 
 			gap(r.Provider, "authentication_required", "owner contact required")
 			return
 		}
-		if _, err := Translate(r); err != nil {
+		t, err := Translate(r)
+		if err != nil {
 			gap(r.Provider, "unsupported", "terms or identifier unsupported")
+			return
+		}
+		if prior := destinations[t.URL()]; prior != "" {
+			gap(r.Provider, "partial", "duplicate request omitted in favor of "+prior)
 			return
 		}
 		if len(sel.Plan.Routes) >= 12 {
 			gap(r.Provider, "partial", "source limit reached")
 			return
 		}
+		destinations[t.URL()] = r.Provider
 		sel.Plan.Routes = append(sel.Plan.Routes, r)
 	}
 	for _, src := range topicOrder {

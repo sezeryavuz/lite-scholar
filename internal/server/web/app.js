@@ -363,8 +363,10 @@ function filterLane(lane) {
   for(const h of hits.filter(h=>matches(h,lane))){
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition
-    const version=depositFacts(h)?.version
-    b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.selected_file?'Local file · selected separately':h.source,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
+    const version=depositFacts(h)?.version||(production&&h.version!=='unspecified'?h.version:'')
+    const kind=production&&h.kind?h.kind.replaceAll('-',' '):h.lane
+    const origin=production?providerName(h.source):h.source
+    b.append(el('small',kind+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.selected_file?'Local file · selected separately':origin,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
     if(run.mode==='connected'){
       const scores=(run.observations||[]).filter(o=>o.edition===h.edition&&o.fields?.title_terms)
       if(scores.length)b.append(el('small',localize('Title words','Başlık sözcükleri')+' · '+scores.map(o=>[o.variant,o.fields.title_terms].filter(Boolean).join(' ')).join(', ')))

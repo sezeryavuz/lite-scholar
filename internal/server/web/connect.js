@@ -262,6 +262,7 @@ async function savedWatches(){
       localize('Stopped. Starting the service with --watches enables previously approved schedules.','Kapalı. Hizmeti --watches ile başlatmak daha önce onaylanan görevleri etkinleştirir.')))
   if(!state.watches.length)$('panel').append(el('p',localize('No schedules saved. Start with a search preview.','Kayıtlı görev yok. Bir aramayı önizleyin.')))
   for(const w of state.watches){
+    if(production&&w.request.plan.mode!=='connected')continue
     const control=action=>async()=>{
       await request('watches/'+w.id+'/control',{action})
       await savedWatches()
@@ -274,7 +275,7 @@ async function savedWatches(){
       const job=await request('watches/'+w.id+'/run',{})
       await watchJob(job.job,w.request.plan)
     }))
-    $('panel').append(el('h2',w.id+' · '+w.state),el('p',production?w.request.plan.routes.map(r=>providerName(r.provider)+' · '+(r.terms||r.id||'latest updates')).join(', '):JSON.stringify(w.request)),
+    $('panel').append(el('h2',w.id+' · '+w.state),el('p',production?(w.request.plan.routes||[]).map(r=>providerName(r.provider)+' · '+(r.terms||r.id||'latest updates')).join(', '):JSON.stringify(w.request)),
       el('p',localize('Next slot','Sonraki çalışma')+' · '+w.next),buttons,
       ...w.history.map(h=>el('p',h.started+' · '+h.state+' · '+h.attempts+' · '+h.bytes+' B · '+(h.run||'—'))))
   }

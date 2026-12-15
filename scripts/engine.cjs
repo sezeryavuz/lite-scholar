@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Authored local records only. No provider transport, account or model.
+// Authored local records only. No external requests, accounts or models.
 'use strict'
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
@@ -14,8 +14,13 @@ const records=[
   {id:'b',title:'Noon canopy temperature in an unshaded plot',type:'article-journal',author:[{literal:'B. Example'}],abstract:'The paired comparison did not detect a temperature difference.',issued:{'date-parts':[[2025,11,1]]}},
   {id:'a',title:'Canopy observations and sensor calibration',type:'dataset',issued:{'date-parts':[[2024]]}},
   {id:'d',title:'Variation in tree cover and mean surface temperature',type:'manuscript',issued:{'date-parts':[[2023]]}}]
-async function exercise(browser,reopen){
-  const proc=spawn(binary,['serve','--port','0','--data',dir],{stdio:['ignore','pipe','inherit']})
+async function exercise(browser,reopen,preview=false){
+  const args=['serve','--port','0','--data',preview?path.join(dir,'preview'):dir]
+  // Verify disclosure and revocation in a new library behind a second
+  // network boundary. Never send the confirmation that would start a job.
+  if(preview)args.push('--connect','arxiv,crossref,datacite')
+  const deny='(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))'
+  const proc=spawn(preview?'/usr/bin/sandbox-exec':binary,preview?['-p',deny,binary,...args]:args,{stdio:['ignore','pipe','inherit']})
   const context=await browser.newContext({viewport:{width:1390,height:1050},reducedMotion:'reduce'})
   context.setDefaultTimeout(6500)
   const page=await context.newPage()
@@ -41,6 +46,32 @@ async function exercise(browser,reopen){
     await page.fill('#code',code);await page.press('#code','Enter')
     await page.locator('#topic').waitFor()
     assert.equal(await page.locator('nav button').count(),4)
+    if(preview){
+      await page.fill('#topic','Canopy observations')
+      await page.press('#topic','Enter')
+      await page.getByRole('button',{name:'Approve and search'}).waitFor()
+      assert.match(await page.locator('#panel').innerText(),/arXiv · Crossref · DataCite/)
+      await check('preview')
+      await click('Search library only')
+      await page.getByText('No local matches').waitFor()
+      await nav('Settings')
+      await click('Application access')
+      await page.getByText('Allow one public search',{exact:true}).click()
+      await page.getByLabel('Exact public question or DOI').fill('Canopy observations')
+      await page.locator('#panel').getByLabel('arXiv',{exact:true}).check()
+      await page.locator('#panel').getByLabel('Crossref',{exact:true}).check()
+      await click('Grant access')
+      assert.match(await page.locator('#error').innerText(),/Review and approve/)
+      await page.getByLabel('Allow this client to disclose the public terms once').check()
+      await click('Grant access')
+      await page.getByText(/research:public/).waitFor()
+      await click('Revoke this client')
+      await page.getByText('Access revoked').waitFor()
+      await click('Close')
+      assert.equal((await (await page.request.get(origin+'/v1/usage')).json()).used.Attempts,0)
+      await check()
+      return
+    }
     if(reopen){
       await nav('Activity')
       await page.locator('.history button').filter({hasText:'shade canopy temperature'}).first().click()
@@ -123,6 +154,11 @@ async function exercise(browser,reopen){
 }
 ;(async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome',args:['--disable-background-networking','--disable-sync','--disable-component-update']})
-  try{await exercise(browser,false);await exercise(browser,true);console.log('Production browser, local intake, review, grant, restart and zero external requests passed')}
+  try{
+    await exercise(browser,false)
+    await exercise(browser,true)
+    if(process.platform==='darwin')await exercise(browser,false,true)
+    console.log('Production browser, local intake, review, grant, restart and zero external requests passed')
+  }
   finally{await browser.close();fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1})

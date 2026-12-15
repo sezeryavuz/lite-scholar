@@ -4,6 +4,7 @@ package provider
 import (
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -78,5 +79,32 @@ func TestResearchInputs(t *testing.T) {
 				t.Fatal(r)
 			}
 		}
+	}
+}
+
+func TestUnifiedRoutes(t *testing.T) {
+	ids := []string{"arxiv", "crossref", "crossref_polite", "pubmed", "openalex", "datacite", "openaire", "trdizin", "doaj", "hn_search", "github", "stack", "nasa", "mit", "trt", "w3c"}
+	e, _, clock := connectedFixture(t, strings.Join(ids, ","))
+	inputs := map[string]bool{"pubmed": true, "crossref_polite": true}
+	for _, id := range ids {
+		in := Research{Query: "cloud temperature", Sources: []string{id}}
+		if id == "openalex" {
+			in.BalanceDOI = "10.0000/sky"
+		}
+		s, err := in.Select(e.Connections, clock.now(), inputs)
+		if err != nil || len(s.Gaps) > 0 || len(s.Plan.Routes) == 0 {
+			t.Errorf("%s: %v, gaps %+v", id, err, s.Gaps)
+			continue
+		}
+		if _, err = s.Plan.Templates(e.Connections, clock.now()); err != nil {
+			t.Error(id, err)
+		}
+	}
+	s, err := (Research{Query: "cloud temperature", BalanceDOI: "10.0000/sky"}).Select(e.Connections, clock.now(), inputs)
+	if err != nil || len(s.Plan.Routes) != 12 || len(s.Gaps) == 0 || s.Gaps[0].Source != "crossref_polite" || !strings.Contains(s.Gaps[0].Reason, "duplicate request") {
+		t.Fatal("automatic cap", err, s.Gaps)
+	}
+	if _, err = s.Plan.Templates(e.Connections, clock.now()); err != nil {
+		t.Error("incompatible routes", err)
 	}
 }

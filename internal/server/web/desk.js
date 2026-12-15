@@ -67,7 +67,7 @@ function historyRows(questions){
   for(const q of questions){
     const b=button('',()=>openStudy(q))
     const kind=q.protocol?.selection==='collection'?'Collection':q.protocol?.research?'Search':'Saved question'
-    b.append(el('span',q.original),el('span',kind,'type'),el('time',q.created.slice(0,10)))
+    b.append(el('span',q.original),el('span',kind,'type'),el('time',q.created.slice(0,10)+' · '+q.created.slice(11,16)+' UTC'))
     list.append(b)
   }
   return list
@@ -200,11 +200,12 @@ function showCoverage(){
     }
   }
   if(run.observations?.length)actions.append(button('Source rankings',showOriginalLists))
-  if(run.discovery_plan?.routes?.length===1&&run.discovery_plan.pages===1&&['datacite','hn_search','nasa','mit','w3c','trt','arxiv','openaire','trdizin','github','stack'].includes(run.discovery_plan.routes[0].provider)){
+  if(run.discovery_plan?.routes?.length===1&&run.discovery_plan.pages===1&&['datacite','hn_search','nasa','mit','w3c','trt','arxiv','openaire','trdizin','github','stack','doaj'].includes(run.discovery_plan.routes[0].provider)){
     const plan={mode:'connected',question:question.id,pages:1,routes:run.discovery_plan.routes}
     actions.append(button('Monitor',()=>panel('Monitor this search',scheduleForm(plan))))
   }
   if(hits.length>0){
+    if(hits.length>100)summary.append(el('p','Save collection includes the first 100 visible results. Use Library to choose individual records.'))
     const order=field('Sort results',['Relevance','Newest first','Title'])
     order.input.id='order'
     order.input.onchange=()=>filterLane('all')
@@ -305,7 +306,11 @@ async function shelf(){
   identifier.input.required=true
   lookup.append(identifier.label,el('p',profile.network?'Resolve metadata only. Files stay private.':'Connections off. Only saved identifiers can match.'),
     el('button','Find publication','primary'))
-  lookup.onsubmit=act(()=>investigate({query:identifier.value.trim()}))
+  lookup.onsubmit=act(()=>{
+    const query=identifier.value.trim()
+    if(!/^(?:(?:doi:\s*)?10\.\d{4,9}\/|https:\/\/|(?:arxiv|pmid):|PMC\d|\d{4}\.\d{4,5})/i.test(query))throw Error('Enter a DOI or a supported publication link. Use Search for topics.')
+    return investigate({query})
+  })
   root.append(row(box,lookup))
   if(announcements)root.append(button('Add an announcement',announcementForm))
   const search=el('form')
