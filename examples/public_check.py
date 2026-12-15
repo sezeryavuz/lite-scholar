@@ -5,8 +5,25 @@ import argparse
 import getpass
 import re
 import sys
+from urllib.parse import parse_qs, urlsplit
 
 from research import Client
+
+
+TOPIC = "exoplanet atmospheres"
+
+
+def approved(preview, plan):
+    if (preview["plan"] != plan or len(preview["destinations"]) != 1 or preview["session_inputs"]
+            or preview["payable_usd"] != 0 or len(preview["forecast"]) != 1
+            or preview["forecast"][0]["starts"] < 1):
+        return False
+    url = urlsplit(preview["destinations"][0])
+    return (url.scheme == "https" and url.netloc == "api.crossref.org" and url.path == "/works"
+            and not url.fragment and parse_qs(url.query, keep_blank_values=True, strict_parsing=True) == {
+                "cursor": ["*"], "query.bibliographic": [TOPIC], "rows": ["10"],
+                "filter": ["type:journal-article"],
+                "select": ["DOI,title,type,issued,author,container-title,update-to,updated-by"]})
 
 
 def main():
@@ -28,14 +45,13 @@ def main():
     source = next(s for s in caps["sources"] if s["id"] == "crossref")
     if not caps["network"] or not source["configured"] or "search" not in source["operations"]:
         raise SystemExit("No authorized search")
-    route = {"provider": "crossref", "operation": "search", "terms": "shade canopy temperature"}
+    route = {"provider": "crossref", "operation": "search", "tag": "topic", "terms": TOPIC}
     plan = {"mode": "connected", "pages": 1, "question": args.question, "routes": [route]}
     preview = client.call("/v1/discoveries", {"plan": plan})
-    expected = "https://api.crossref.org/works?cursor=%2A&query.bibliographic=shade+canopy+temperature&rows=50"
-    if (preview["plan"] != plan or preview["destinations"] != [expected] or preview["session_inputs"]
-            or preview["payable_usd"] != 0 or len(preview["forecast"]) != 1 or preview["forecast"][0]["starts"] < 1):
+    if not approved(preview, plan):
         raise SystemExit("Unexpected plan or limit. No dispatch.")
-    print(expected, "\nOne page. Public terms and service IP disclosed. Personal metadata retention only.")
+    print("Crossref journal search for", TOPIC, "(up to 10 records).")
+    print("Public terms and service IP disclosed. Personal metadata retention only.")
     if input("Type SEND to authorize this request: ") != "SEND":
         return
     job = client.call("/v1/discoveries", {"plan": plan, "confirm": preview["digest"]}, want=202)
@@ -45,7 +61,7 @@ def main():
     result = client.call("/v1/runs/" + state["run"])
     if result["mode"] != "connected":
         raise SystemExit("Unexpected result mode")
-    print("Connected records on first page:", len(result["hits"]))
+    print("Connected records on first page:", len(result["hits"] or []))
     for row in result["sources"]:
         print(row["source"], row["status"], row.get("attempts", 0), row.get("reason", ""))
     if not result["coverage_complete"]:

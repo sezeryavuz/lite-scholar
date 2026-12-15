@@ -249,14 +249,16 @@ Do this only after the operator verifies current public access, budget,
 retention and approval for this query. This procedure is excluded from CI.
 
 1. Use the fresh loopback service above. Save a question. Preview exactly
-   the first Crossref route above **without the language field**, one page
-   and no other route, file, contact or context. Copy the displayed
-   question ID. Check the public terms, host and IP disclosure.
+   Crossref `search` with `tag` set to `topic`, terms `exoplanet atmospheres`,
+   one page and no language field, other route, file, contact or context.
+   Copy the displayed question ID. Check the public terms, journal article
+   filter, ten-row cap, selected fields, host and IP disclosure.
 2. Choose **Delegate this search once**, no optional scopes, five minutes.
    Record the client ID and transfer the one-time application token privately.
 3. Invoke [the constrained example](../examples/public_check.py) from a
    private terminal. Substitute the full question ID. Confirm only the
-   expected one-page URL. The program refuses other plans and redirects.
+   reviewed one-page request. The program checks its fixed parameters,
+   refuses redirects and does not print the request URL.
 
 ```sh
 python3 -B examples/public_check.py --allow-one-crossref-page --question QUESTION_ID
