@@ -39,7 +39,7 @@ var actions = []action{
 	{"profile", "Inspect the authenticated library, revision, scopes and snapshot restriction.", "", 0},
 	{"sources", "Inspect available sources, review dates, exclusions and scopes. No provider calls.", "", 0},
 	{"usage", "Read remaining requests, bytes, credits and reset windows.", "", 0},
-	{"results", "Read one ranked page with provenance. Follow next_cursor with the same run and lane.", "run limit? cursor? lane?", 0},
+	{"results", "Read a ranked page. Set detail for source observations. Follow next_cursor with the same run and lane.", "run limit? cursor? lane? detail?", 0},
 	{"coverage", "Check attempted sources and gaps before interpreting a result count.", "run", 0},
 	{"edition", "Inspect a specific edition, its rights, metadata and notices.", "edition", 0},
 	{"passage", "Read an allowed passage and locator. Offsets are half-open UTF-8 bytes. Human review is required.", "edition section? start? end?", 0},
@@ -83,7 +83,7 @@ func (a action) input() (fields, []string) {
 			rule = fields{"type": "array", "items": fields{"type": "string", "pattern": "^[A-Za-z0-9_-]{1,120}$"}, "minItems": 1, "maxItems": max, "uniqueItems": true}
 		case "content":
 			rule["maxLength"] = 32768
-		case "local", "citations":
+		case "local", "citations", "detail":
 			rule = fields{"type": "boolean"}
 		case "revision", "start", "end":
 			rule = fields{"type": "integer", "minimum": 0, "maximum": 2147483647}
@@ -326,7 +326,9 @@ func (c *apiClient) call(name string, in fields) (fields, int) {
 		switch name {
 		case "results":
 			path += "hits"
-			q.Set("compact", "true")
+			if in["detail"] != true {
+				q.Set("compact", "true")
+			}
 			q.Set("limit", "5")
 			for _, k := range []string{"limit", "cursor", "lane"} {
 				if in[k] != nil {

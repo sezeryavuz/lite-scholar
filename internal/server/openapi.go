@@ -81,6 +81,9 @@ func describe(t reflect.Type, models M) M {
 		return M{"type": "object", "additionalProperties": describe(t.Elem(), models)}
 	case reflect.Struct:
 		name := t.Name()
+		if t == reflect.TypeFor[library.Description]() {
+			name = "PublicationDescription"
+		}
 		if t == reflect.TypeFor[provider.Profile]() {
 			name = "SourceProfile"
 		}
@@ -141,7 +144,7 @@ func models() M {
 		"local":             "mode?=string revision?=integer plan?=string base?=string",
 		"job":               "job?=string question?=string state=string run?=string status_url?=string pages_processed?=integer",
 		"sessionInput":      "operation=string provider=string value?=string remove?=boolean load?=boolean",
-		"researchResult":    "state=string run?=string question?=string total?=integer coverage_complete?=boolean sources?=Coverage[] confirm?=string expires?=string terms?=string providers?=string[] inputs?=string[] requests?=integer bytes?=integer seconds?=integer gaps?=Coverage[]? routes?=Query[] payable_usd?=integer",
+		"researchResult":    "state=string job?=string status_url?=string run?=string question?=string total?=integer coverage_complete?=boolean sources?=Coverage[] confirm?=string expires?=string terms?=string providers?=string[] inputs?=string[] requests?=integer bytes?=integer seconds?=integer gaps?=Coverage[]? routes?=Query[] payable_usd?=integer",
 		"capabilities":      "metadata_only=boolean approved_searches=integer runtime_inputs=boolean sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
 		"watchList":         "enabled=boolean watches=Watch[]",
 		"watchApproval":     "request=WatchRequest confirm?=string",
@@ -192,13 +195,13 @@ func models() M {
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
 	definitions["upload"].(M)["properties"] = M{
 		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},
-		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (auto, text, csl, pdf, bibtex or ris), optional title, description (Description), version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
+		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (auto, text, csl, pdf, bibtex or ris), optional title, description (PublicationDescription), version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
 	}
 	// JSON Schema oneOf requires exactly one matching shape. A preview
 	// has no payload and a confirmed bundle always has a manifest.
 	definitions["Bundle"].(M)["required"] = []string{"schema", "request", "payloads", "hashes", "manifest"}
 	definitions["artifact"] = M{"oneOf": []M{schema("exportPreview"), schema("Bundle")}}
-	page := fields("total=integer next_cursor?=string")
+	page := fields("total=integer next_cursor?=string training?=boolean")
 	for key, prop := range definitions["Run"].(M)["properties"].(M) {
 		page["properties"].(M)[key] = prop
 	}

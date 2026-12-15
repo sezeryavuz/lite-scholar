@@ -25,7 +25,13 @@ func TestAutomaticIntake(t *testing.T) {
 	if id != upload() {
 		t.Fatal("duplicate")
 	}
-	m := operatorReply(t, c.do("editions/"+id, "", ""), 200)
+	limited := operatorReply(t, c.do("editions/"+id, "", ""), 200)
+	if limited["authors"] != nil || limited["bibliography"] != nil {
+		t.Fatal("bibliography not granted")
+	}
+	grant := a.call("operational-clients", M{"library": c.app.Store.Library, "operation": "read-fields", "minutes": 2, "scopes": []string{"records:read", "search:local", "bibliography:read"}}, 201)
+	reader := client{c.app, grant["token"].(string)}
+	m := operatorReply(t, reader.do("editions/"+id, "", ""), 200)
 	if len(m["authors"].([]any)) != 2 || m["edition"].(M)["doi"] != "10.0000/clouds" || m["bibliography"].(M)["container-title"] != "Synthetic observations" {
 		t.Fatal(m)
 	}

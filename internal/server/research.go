@@ -14,7 +14,9 @@ import (
 // Store the approved destinations, ceilings and a digest of the intent in
 // the session. No credential, expression, file grant or provider key passes.
 type approvedResearch struct {
-	rules string
+	rules   string
+	query   string
+	options provider.Research
 }
 
 func (s *Server) approveResearch(in []provider.Research, p *Principal, owner *Principal) bool {
@@ -51,7 +53,9 @@ func (s *Server) approveResearch(in []provider.Research, p *Principal, owner *Pr
 		if _, ok := p.approved[id]; ok {
 			return false
 		}
-		p.approved[id] = approvedResearch{rules}
+		query := library.Digest(r.Query)
+		r.Query = ""
+		p.approved[id] = approvedResearch{rules, query, r}
 	}
 	return true
 }
@@ -87,6 +91,25 @@ func (s *Server) research(p *Principal, b []byte) (int, M) {
 	id := library.Digest(in)
 	public := p.Role == "owner"
 	if p.Role != "owner" {
+		// A bare question may select one exact authorization. Never fill
+		// in defaults on a partial override or guess between grants.
+		if id == library.Digest(provider.Research{Query: in.Query}) {
+			query := library.Digest(in.Query)
+			found := false
+			for key, a := range p.approved {
+				if a.query != query {
+					continue
+				}
+				if found {
+					return 403, M{"error": M{"code": "ambiguous_research_grant"}}
+				}
+				found = true
+				question := in.Query
+				in = a.options
+				in.Query = question
+				id = key
+			}
+		}
 		if _, ok := p.approved[id]; ok && !in.Local {
 			public = true
 		} else if len(in.Sources) > 0 || in.Citations || in.BalanceDOI != "" || !in.Local && p.allows("research:public") {

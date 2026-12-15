@@ -302,11 +302,23 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			}
 			total := len(run.Hits)
 			run.Hits = run.Hits[offset:end]
+			// Older libraries may have local snapshots that include
+			// demonstration records. Mark the page, never rewrite a run.
+			training := false
+			if run.Mode == "local" || run.Mode == "attachment" {
+				for _, h := range run.Hits {
+					if m, err := st.Edition(h.Edition); err == nil && m.Training() {
+						training = true
+						break
+					}
+				}
+			}
 			v = struct {
 				library.Run
-				Next  string `json:"next_cursor,omitempty"`
-				Total int    `json:"total"`
-			}{run, next, total}
+				Next     string `json:"next_cursor,omitempty"`
+				Total    int    `json:"total"`
+				Training bool   `json:"training,omitempty"`
+			}{run, next, total, training}
 		default:
 			fail(w, 404, "not_found")
 			return
@@ -401,11 +413,11 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			m, err := st.Edition(id)
 			e = err
 			var authors, subjects []string
-			if e == nil && p.Audience == "" && p.allows("search:local") && m.Rights.Index && m.Rights.Allows(st.Now()) {
+			var details map[string]string
+			if e == nil && p.Audience == "" && p.satisfies("search:local and bibliography:read") && m.Rights.Index && m.Rights.Allows(st.Now()) {
 				authors, subjects = m.Bibliography()
+				details = m.Details()
 			}
-			details := m.Details()
-			indexed := m.Rights.Index
 			m.CSL = nil
 			if !p.allows("passages:read") {
 				m.Abstract = ""
@@ -415,7 +427,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m = sharedEdition(m, p.allows("passages:read"))
 			}
 			metadata := M{"edition": m, "warning": m.Warning(st.Now())}
-			if p.Audience == "" && p.allows("search:local") && indexed && len(details) > 0 {
+			if len(details) > 0 {
 				metadata["bibliography"] = details
 			}
 			if len(authors) > 0 {

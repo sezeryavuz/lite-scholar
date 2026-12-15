@@ -46,12 +46,14 @@ func TestResearchScope(t *testing.T) {
 	grant := a.call("operational-clients", M{"library": s.Store.Library, "operation": "bounded-research", "minutes": 2, "scopes": []string{"records:read", "search:local", "discovery:run", "research:public"}, "research": []M{input}}, 201)
 	c := client{s, grant["token"].(string)}
 	operatorReply(t, c.do("research", "disallowed-1", `{"query":"unapproved"}`), 403)
-	body := string(library.JSON(input))
+	operatorReply(t, c.do("research", "disallowed-2", `{"query":"cloud temperature","requests":2}`), 403)
+	body := `{"query":"cloud temperature"}`
 	accepted := operatorReply(t, c.do("research", "accepted-1", body), 202)
 	if operatorReply(t, c.do("research", "accepted-1", body), 202)["job"] != accepted["job"] {
 		t.Fatal("second job")
 	}
 	operatorReply(t, c.do("research", "accepted-2", body), 403)
+	operatorReply(t, c.do("research", "accepted-3", string(library.JSON(input))), 403)
 	s.StopJobs()
 	status, err := s.Ledger.Status()
 	if err != nil || status.Used.Attempts != 0 {
