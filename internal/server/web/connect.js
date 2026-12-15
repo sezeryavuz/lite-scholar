@@ -34,12 +34,25 @@ async function connections(){
       routes.input.rows=5
       routes.input.spellcheck=false
       routes.input.value='[]'
+      const describe=()=>{
+        const entry=configured.find(x=>x.id===source.value)
+        const notes=[entry.id,entry.input]
+        if(entry.id==='hn_search')notes.push('story / comment')
+        if(op.value==='search'){
+          if(entry.id==='crossref'||entry.id==='crossref_polite')notes.push(localize('Use tag “topic” for up to 10 journal articles per page.','Sayfa başına en fazla 10 dergi makalesi için “topic” etiketini kullanın.'))
+          if(entry.id==='arxiv')notes.push(localize('Use tag “topic” for up to 10 preprints per page.','Sayfa başına en fazla 10 ön baskı için “topic” etiketini kullanın.'))
+          if(entry.id==='openalex')notes.push(localize('Tag “topic” selects up to 10 works per page. First add a free lookup in this plan to check the balance.','“topic” etiketi sayfada en fazla 10 eser seçer. Bakiyeyi doğrulamak için önce aynı plana ücretsiz kimlik sorgusu ekleyin.'))
+        }
+        if(entry.id==='openalex'&&op.value==='resolve')notes.push(localize('Use tag “citation” with a public DOI for one work. Leave terms empty.','Tek bir eser için açık DOI ile “citation” etiketini kullanın. Terimleri boş bırakın.'))
+        hint.textContent=notes.join(' · ')
+      }
       const refresh=()=>{
         const entry=configured.find(x=>x.id===source.value)
         op.input.replaceChildren(...entry.operations.map(x=>new Option(x,x)))
         terms.input.value=id.input.value=tag.input.value=''
-        hint.textContent=entry.id+' · '+entry.input+(entry.id==='hn_search'?' · story / comment':'')
+        describe()
       }
+      op.input.onchange=describe
       source.input.onchange=refresh
       refresh()
       const list=()=>{

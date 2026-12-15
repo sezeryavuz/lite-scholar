@@ -28,6 +28,7 @@ type DOIResource struct {
 }
 
 type DOIDeposit struct {
+	Preprint                                                       bool `json:"preprint,omitempty"`
 	Publication, Online, Print, Issued, Posted, Created, Deposited string
 	DatePath                                                       string
 	Authors, Funders, ReferenceDOIs                                []string
@@ -68,19 +69,19 @@ func crossrefPage(p *Page, q Query, m obj) (any, error) {
 	}
 	n, ok := measuredInt(msg["total-results"])
 	if !ok {
-		return nil, library.Invalid
+		return nil, badField("total-results", msg["total-results"])
 	}
 	p.Total = &n
 	if raw := msg["next-cursor"]; raw != nil {
 		token, ok := raw.(string)
 		if !ok || !safeToken(token) {
-			return nil, library.Invalid
+			return nil, fieldFault("next-cursor", library.Invalid)
 		}
 		p.Next = token
 	}
 	rows := arr(msg["items"])
-	if rows == nil || len(rows) > 50 {
-		return nil, library.Invalid
+	if rows == nil || len(rows) > pageSize(q) {
+		return nil, badField("items", msg["items"])
 	}
 	if query := dict(msg["query"]); query != nil && query["start-index"] != nil {
 		if _, ok := measuredInt(query["start-index"]); !ok {
@@ -89,7 +90,7 @@ func crossrefPage(p *Page, q Query, m obj) (any, error) {
 	}
 	// A Crossref cursor may be returned on the last page too. A short
 	// response alone cannot erase a larger declared count.
-	if len(rows) < 50 && n <= q.Page*50+len(rows) {
+	if len(rows) < pageSize(q) && n <= q.Page*pageSize(q)+len(rows) {
 		p.Next = ""
 	}
 	return rows, nil
@@ -160,7 +161,7 @@ func (d *DOIDeposit) dates(r *Record, a obj) error {
 	} {
 		date, err := depositDateParts(a[p.key])
 		if err != nil {
-			return err
+			return fieldFault(p.key, err)
 		}
 		*p.target = date
 		if r.Date == "" && date != "" {
@@ -174,7 +175,7 @@ func (d *DOIDeposit) dates(r *Record, a obj) error {
 	}{{"created", &d.Created}, {"deposited", &d.Deposited}, {"indexed", &r.Updated}} {
 		stamp, err := crossrefStamp(a[p.key])
 		if err != nil {
-			return err
+			return fieldFault(p.key, err)
 		}
 		*p.target = stamp
 	}
@@ -251,7 +252,7 @@ func (d *DOIDeposit) references(a obj) error {
 	if raw := a["reference-count"]; raw != nil {
 		n, ok := measuredInt(raw)
 		if !ok || n < len(list) || n > 1000000 {
-			return library.Conflict
+			return fieldFault("reference-count", library.Conflict)
 		}
 		d.MissingReferences += n - len(list)
 	}
@@ -355,12 +356,12 @@ func crossrefRecord(q Query, a obj) (Record, error) {
 	r.Crossref = d
 	r.DOI, e = bibDOI(a["DOI"])
 	if e != nil || r.DOI == "" {
-		return Record{}, library.Invalid
+		return Record{}, badField("DOI", a["DOI"])
 	}
 	r.ID = library.DOI(r.DOI)
 	r.Language, e = bibLanguage(a["language"])
 	if e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("language", e)
 	}
 	r.Type = "article"
 	r.Link = bibSafeLink(a["URL"])
@@ -368,17 +369,18 @@ func crossrefRecord(q Query, a obj) (Record, error) {
 		r.Link = bibSafeLink("https://doi.org/" + r.ID)
 	}
 	if strings.HasPrefix(r.Link, "https://doi.org/") && library.DOI(r.Link) != r.ID {
-		return Record{}, library.Conflict
+		return Record{}, fieldFault("URL", library.Conflict)
 	}
 	if d.Kind, e = bibText(a["type"], 96); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("type", e)
 	}
+	d.Preprint = d.Kind == "posted-content" && a["subtype"] == "preprint"
 	if d.Publisher, e = bibText(a["publisher"], 512); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("publisher", e)
 	}
 	labels, e := crossrefTitles(a["title"])
 	if e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("title", e)
 	}
 	if len(labels) > 0 {
 		r.Title = labels[0]
@@ -386,58 +388,37 @@ func crossrefRecord(q Query, a obj) (Record, error) {
 	}
 	journal, e := crossrefTitles(a["container-title"])
 	if e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("container-title", e)
 	}
 	if len(journal) > 0 {
 		d.Journal = journal[0]
 	}
 	if d.Authors, e = crossrefNames(a["author"]); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("author", e)
 	}
 	if d.Funders, e = crossrefNames(a["funder"]); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("funder", e)
 	}
 	if e = d.dates(&r, a); e != nil {
 		return Record{}, e
 	}
 	if !publicationOverlap(q, r.Date) {
-		return Record{}, library.Conflict
+		return Record{}, fieldFault("published", library.Conflict)
 	}
 	if e = d.references(a); e != nil {
-		return Record{}, e
+		if _, ok := e.(*scholarlyIssue); ok {
+			return Record{}, e
+		}
+		return Record{}, fieldFault("reference", e)
 	}
 	r.References = slices.Clone(d.ReferenceDOIs)
 	for _, k := range []string{"license", "link"} {
 		if e = d.resources(a, k); e != nil {
-			return Record{}, e
+			return Record{}, fieldFault(k, e)
 		}
 	}
 	if e = d.updates(&r, a); e != nil {
-		return Record{}, e
+		return Record{}, fieldFault("updates", e)
 	}
 	return r, nil
-}
-
-// Only fixed categories leave the broker. Never retain upstream error text,
-// rejected titles, URLs or the body itself.
-func depositFailure(t Template, data []byte, err error) string {
-	if err == library.Denied {
-		return "response rejected by disclosure or rights check"
-	}
-	if err == library.Conflict {
-		return "conflicting deposit identity, date, reference count or query constraint"
-	}
-	var raw any
-	if !library.ValidJSONEscapes(data) || !library.JSONWithin(data, 2_000_000) || library.Decode(data, &raw) != nil {
-		return "invalid or oversized JSON structure"
-	}
-	var p Page
-	rows, e := crossrefPage(&p, t.Query, dict(raw))
-	if e != nil {
-		return "unrecognized deposit envelope or cursor"
-	}
-	if p.Total != nil && len(arr(rows)) > 0 && *p.Total < t.Query.Page*pageSize(t.Query)+len(arr(rows)) {
-		return "deposit count conflicts with page"
-	}
-	return "deposit fields or identity rejected"
 }

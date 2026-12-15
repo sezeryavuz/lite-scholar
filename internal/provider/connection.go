@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
-	"errors"
 	"net"
 	"net/http"
 	"net/netip"
@@ -38,6 +37,9 @@ type Capability struct {
 
 func capability(p Profile, now time.Time) Capability {
 	c := Capability{ID: p.ID, Checked: "2026-12-14", Expires: p.Expires, Reason: p.Condition, Input: "none", Operations: []string{}}
+	if scholarly(p.ID) {
+		c.Checked = "2026-12-15"
+	}
 	switch p.ID {
 	case "crossref", "openalex", "arxiv", "hn_search", "hn_official", "datacite", "openaire", "github", "stack", "nasa", "mit", "trt", "w3c", "doaj", "trdizin", "pmc", "pmc_cloud":
 	case "pubmed", "pmc_id":
@@ -103,7 +105,10 @@ func Connect(names string, now time.Time) (*Connections, error) {
 				return nil, library.Denied
 			}
 			addresses, e := net.DefaultResolver.LookupNetIP(ctx, "ip", host+".")
-			if e != nil || len(addresses) == 0 {
+			if e != nil {
+				return nil, e
+			}
+			if len(addresses) == 0 {
 				return nil, library.Denied
 			}
 			for _, ip := range addresses {
@@ -201,6 +206,9 @@ func (d dispatch) RoundTrip(r *http.Request) (*http.Response, error) {
 	req := r.Clone(r.Context())
 	req.Header.Set("User-Agent", "LiteScholar/1.1 (https://github.com/sezeryavuz/lite-scholar)")
 	req.Header.Set("Accept-Encoding", "gzip")
+	if q.Provider == "arxiv" {
+		req.Header.Set("Accept", "application/atom+xml")
+	}
 	switch q.Provider {
 	case "crossref_polite", "opencitations", "pubmed", "pmc_id":
 		if q.Provider == "opencitations" && len(d.input) == 0 {
@@ -240,7 +248,7 @@ func (d dispatch) RoundTrip(r *http.Request) (*http.Response, error) {
 		if res != nil && res.Body != nil {
 			res.Body.Close()
 		}
-		return nil, errors.New("provider transport unavailable")
+		return nil, transportFailure(e)
 	}
 	if res != nil {
 		res.Request = nil

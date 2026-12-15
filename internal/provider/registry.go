@@ -21,11 +21,13 @@ func mapper(id string) string {
 	switch id {
 	case "neurips", "research_blog":
 		return id + "/2"
-	case "arxiv", "datacite", "openaire", "stack":
+	case "arxiv":
+		return id + "/5"
+	case "openalex", "datacite", "openaire", "stack":
 		return id + "/4"
-	case "pmc", "pmc_id", "openalex", "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
+	case "pmc", "pmc_id", "crossref", "crossref_polite", "nasa", "trt", "mit", "tubitak", "w3c", "github", "openml", "zenodo", "doaj", "pubmed", "trdizin", "europepmc", "unpaywall":
 		return id + "/3"
-	case "pmc_cloud", "crossref", "crossref_polite", "opencitations", "hn_search", "hn_official":
+	case "pmc_cloud", "opencitations", "hn_search", "hn_official":
 		return id + "/2"
 	}
 	return id + "/1"
@@ -226,20 +228,31 @@ func Translate(q Query) (Template, error) {
 		}
 	case "arxiv":
 		if q.Op == "resolve" {
-			if _, _, ok := preprintID(id); !ok {
+			if _, _, ok := preprintID(id); !ok || q.Tag == "topic" {
 				return t, library.Invalid
 			}
 			put("id_list", id)
 		} else {
-			expr, e := arxivExpression(q.Terms, q.Tag)
+			field := q.Tag
+			if field == "topic" {
+				if q.ID != "" || q.From != "" || q.Language != "" && q.Language != "en" && q.Language != "tr" {
+					return t, library.Invalid
+				}
+				field = "all"
+				t.Loss = "ten preprints per page · relevance order · all searchable fields"
+			}
+			expr, e := arxivExpression(q.Terms, field)
 			if e != nil {
 				return t, e
 			}
 			put("search_query", expr)
 		}
-		put("start", strconv.Itoa(50*q.Page))
-		put("max_results", "50")
+		put("start", strconv.Itoa(pageSize(q)*q.Page))
+		put("max_results", strconv.Itoa(pageSize(q)))
 		put("sortBy", "lastUpdatedDate")
+		if q.Op == "search" && q.Tag == "topic" {
+			put("sortBy", "relevance")
+		}
 		put("sortOrder", "descending")
 	case "pubmed":
 		if err := pubmedRequest(&t); err != nil {

@@ -127,6 +127,11 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 	if r.Preprint != nil {
 		m.Work = "arxiv:" + r.Preprint.Base
 		fields["journal_doi"] = r.Preprint.JournalDOI
+		m.Basis = "first submission"
+		fields["revision_time"] = r.Updated
+		fields["authors"] = bibJoin(r.Preprint.Authors)
+		fields["categories"] = strings.Join(r.Preprint.Categories, ", ")
+		fields["journal"] = r.Journal
 	}
 	if r.Archive != nil {
 		fields["pmid"] = r.Archive.PMID
@@ -149,6 +154,9 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 		fields["pmid"] = r.Work.PMID
 		fields["pmcid"] = r.Work.PMCID
 		fields["work_type"] = r.Work.Kind
+		fields["authors"] = bibJoin(r.Work.Authors)
+		fields["publication_precision"] = r.Work.Precision
+		fields["updated"] = r.Updated
 		if r.Work.Kind == "preprint" || r.Work.Kind == "dataset" {
 			m.Kind = r.Work.Kind
 		}
@@ -158,6 +166,25 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 	}
 	if r.Crossref != nil {
 		fields["journal"] = r.Crossref.Journal
+		fields["work_type"] = r.Crossref.Kind
+		fields["indexed"] = r.Updated
+		m.Basis = r.Crossref.DatePath
+		if m.Basis == "" {
+			m.Basis = "publication unknown"
+		}
+		if r.Type != "notice" {
+			switch r.Crossref.Kind {
+			case "dataset":
+				m.Kind = "dataset"
+			case "posted-content":
+				m.Kind = "posted-content"
+				if r.Crossref.Preprint {
+					m.Kind = "preprint"
+				}
+			case "book", "book-chapter", "proceedings-article", "peer-review", "report", "dissertation":
+				m.Kind = r.Crossref.Kind
+			}
+		}
 		fields["authors"] = strings.Join(r.Crossref.Authors, " · ")
 		fields["references"] = strings.Join(r.Crossref.ReferenceDOIs, ",")
 		if len(r.Crossref.Notices) > 0 {
@@ -186,6 +213,36 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 		fields["cited"] = library.DOI(r.Related[0])
 		m.Title = "Citation · " + fields["citing"] + " → " + fields["cited"]
 		m.Kind = "citation"
+	}
+	if !practice && scholarly(a.Provider) {
+		// Store only reviewed factual fields in the local bibliography. Journal
+		// references on preprints are reports, not publication identities.
+		extra := obj{}
+		var names []string
+		switch {
+		case r.Crossref != nil:
+			names = r.Crossref.Authors
+			if r.Crossref.Journal != "" {
+				extra["container-title"] = r.Crossref.Journal
+			}
+		case r.Work != nil:
+			names = r.Work.Authors
+		case r.Preprint != nil:
+			names = r.Preprint.Authors
+		}
+		if len(names) > 0 {
+			authors := make([]obj, len(names))
+			for i, name := range names {
+				authors[i] = obj{"literal": name}
+			}
+			extra["author"] = authors
+		}
+		if m.Language != "" {
+			extra["language"] = m.Language
+		}
+		if len(extra) > 0 {
+			m.CSL = library.JSON(extra)
+		}
 	}
 	if m.Title == "" || len(library.JSON(fields)) > 128<<10 {
 		return m, nil, library.Invalid

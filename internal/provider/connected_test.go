@@ -260,13 +260,13 @@ func TestRejectedDepositDiagnostics(t *testing.T) {
 	tm := mustTemplate(Query{Provider: "crossref", Op: "search", Terms: "shade"})
 	tm.connected = true
 	for body, want := range map[string]string{
-		"private-trace": "invalid or oversized JSON structure",
-		`{"status":"error","message":"private-trace"}`:                                           "unrecognized deposit envelope or cursor",
-		`{"status":"ok","message":{"items":[{},{}],"total-results":1}}`:                          "deposit count conflicts with page",
-		`{"status":"ok","message":{"items":[{"title":["private-trace"]},{}],"total-results":2}}`: "deposit fields or identity rejected",
+		"private-trace": "decode · invalid JSON, size or page structure",
+		`{"status":"error","message":"private-trace"}`:                                           "envelope · malformed · /message",
+		`{"status":"ok","message":{"items":[{},{}],"total-results":1}}`:                          "envelope · inconsistent · /message/total-results",
+		`{"status":"ok","message":{"items":[{"title":["private-trace"]},{}],"total-results":2}}`: "record · missing · /message/items/0/DOI",
 	} {
 		_, err := Parse(tm, []byte(body))
-		if err == nil || depositFailure(tm, []byte(body), err) != want {
+		if err == nil || scholarlyReason(tm, err) != want {
 			t.Error(want)
 		}
 	}
