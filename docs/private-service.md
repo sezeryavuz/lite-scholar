@@ -3,7 +3,7 @@
 This optional Linux profile is for operators who need a remote library without
 a public HTTP site. The [full workstation](../README.md#try-a-study) retains
 PDF and optional OCR. The reduced service accepts UTF-8 and CSL-JSON,
-local search, evidence, screening, practice and export. It has no reader,
+local search, text and record reading, evidence, screening, practice and export. It has no PDF helper,
 provider connections, scheduled workers or remote MCP. An OS filter disables
 new outbound connections and execution of helpers.
 

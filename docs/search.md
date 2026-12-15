@@ -40,6 +40,34 @@ local matches and source ranks. Family votes do not establish study independence
    to a metadata service. Inspect the returned record before linking editions.
    A match to a DOI does not transfer full-text rights.
 
+### Read an edition
+
+Choose **Read** or **Record** at the end of a library row. Opening a document
+does not create a search. Select its title for metadata, versions or **Start a
+review**, which deliberately saves a search. A result opens the same reader.
+
+- **PDF** shows the saved edition one physical page at a time. Use the arrows,
+  enter a number or select **Fit page**. With focus on the page, left and right
+  turn pages when the image fits horizontally. A printed page label may differ.
+  Zoom percentages refer to the width available in the reader.
+- **Text** offers adjustable type. Text sections are for navigation. On a PDF,
+  the extracted text follows the selected physical page and may lose visual order.
+  **Record** shows available publication data, including any abstract. A record
+  alone supplies no original page or verified quotation.
+- From a result, select a short passage in the text view and use **Check
+  selection**. Compare the recorded words and any highlights with the source.
+  Selecting words never confirms evidence. If the text layer is unreliable, use
+  **Find a passage** or leave it unverified. Escape closes the reader. Reopening
+  a PDF from an inspected passage returns to its physical page.
+- Use **Search tools** on narrow screens to select a snapshot, sort or export.
+  **Back to results** returns to the active result.
+
+The reader keeps controls outside the page and separates source inspection
+from claim review. Design references include [Zotero’s PDF reader](https://www.zotero.org/support/pdf_reader),
+[Carbon’s table density guidance](https://carbondesignsystem.com/components/data-table/usage/)
+and the W3C guidance on [reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+and [target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
+
 **Activity** reopens a run. **Refresh search** saves another snapshot.
 **Resume gaps** uses earlier successful work when compatible. A changed
 source set, expired cursor or different selection may require a fresh search.

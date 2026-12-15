@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a direct reader for retained PDF pages, text and bibliographic records.
+  Browse without adding searches and check selected words from results.
+  Compact lists and toolbars across both themes, with collapsible mobile tools.
+
 - Add API 1.2 unified research, explicit destination and budget review,
   exact one-use working grants, compact results and resumable coverage.
 - Add automatic local intake, PDF metadata, field origins, version-preserving

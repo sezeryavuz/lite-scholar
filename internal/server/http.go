@@ -264,7 +264,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/desk.js", "/desk.css", "/app.js", "/connect.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
+		case "/", "/reader.js", "/desk.js", "/desk.css", "/app.js", "/connect.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
 			typ := "text/javascript"
 			switch path {
 			case "/":

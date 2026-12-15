@@ -77,6 +77,7 @@ var operations = []operation{
 	{"GET", "/editions/{id}", "edition", "records:read", "", "metadata", "200", "Read scoped metadata and the current status warning."},
 	{"GET", "/editions/{id}/passages", "passage", "passages:read", "", "Passage", "200", "Read a bounded UTF-8 span and locator. Offsets are half-open."},
 	{"GET", "/editions/{id}/integrity", "integrity", "passages:read", "", "integrity", "200", "Rehash permitted local bytes without returning the document."},
+	{"GET", "/editions/{id}/reading", "readingPage", "owner", "", "readingPage", "200", "Read a saved text section or the text layer of one physical PDF page."},
 	{"GET", "/editions/{id}/page", "pageImage", "owner", "", "png", "200", "Render one physical page with the isolated helper."},
 	{"POST", "/editions/{id}/locations", "locations", "import:write and records:read", "empty", "availableEdition", "200", "Check an existing local location without network access."},
 	{"POST", "/editions/{id}/locate", "locate", "import:write and passages:read", "literal", "bounds", "200", "Locate a unique literal or an opt-in layout reading. Return source UTF-8 byte positions."},

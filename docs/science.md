@@ -499,7 +499,7 @@ earlier value and altered links in both export audiences.
 
 ## Inspect a joined word
 
-Open **Locate another passage**. Use the exact, case-sensitive spelling
+Open **Find a passage** (**Locate another passage** in practice). Use the exact, case-sensitive spelling
 first. When necessary, check **Join line-end hyphens and expand ligatures
 for lookup**. A unique hit still selects the source bytes. Open **Reading
 map** and compare the extracted spelling and the physical lines. In the

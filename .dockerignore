@@ -30,6 +30,7 @@
 !internal/server/web/findings.js
 !internal/server/web/bibliography.js
 !internal/server/web/index.html
+!internal/server/web/reader.js
 !internal/server/web/desk.js
 !internal/server/web/desk.css
 !internal/server/web/exercise.html

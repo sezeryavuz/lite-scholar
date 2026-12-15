@@ -384,6 +384,20 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			v = result
 			break
 		}
+		if op == "reading" {
+			if p.Role != "owner" || p.Audience != "" || p.CSRF == "" {
+				fail(w, 403, "scope")
+				return
+			}
+			params, err := url.ParseQuery(r.URL.RawQuery)
+			number, parseErr := strconv.Atoi(params.Get("number"))
+			if err != nil || len(params) != 1 || len(params["number"]) != 1 || parseErr != nil || number < 1 {
+				fail(w, 422, "invalid_page")
+				return
+			}
+			v, e = s.readingPage(id, number)
+			break
+		}
 		if op == "page" {
 			s.page(w, r, p, id)
 			return

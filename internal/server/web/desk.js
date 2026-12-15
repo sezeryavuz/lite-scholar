@@ -51,6 +51,7 @@ function enterStudy(){
   $('desk').replaceChildren()
   $('desk').hidden=true
   $('study').hidden=false
+  $('more-tools').setAttribute('aria-expanded','false')
   $('back').textContent=recentPage==='library'?'Back to library':recentPage==='activity'?'Back to activity':'Back to search'
   window.scrollTo(0,0)
 }
@@ -208,7 +209,7 @@ function showCoverage(){
     if(hits.length>100)summary.append(el('p','Save collection includes the first 100 visible results. Use Library to choose individual records.'))
     const order=field('Sort results',['Relevance','Newest first','Title'])
     order.input.id='order'
-    order.input.onchange=()=>filterLane('all')
+    order.input.onchange=()=>filterLane($('lanes').querySelector('[aria-pressed=true]')?.dataset.lane||'all')
     actions.append(order.label,button('Save collection',()=>assemble(hits.slice(0,100).map(h=>h.edition),run.mode==='collection'?run.id:'')))
   }
   x.append(actions)
@@ -246,12 +247,13 @@ async function assemble(editions,base=''){
 
 async function inspectSaved(id){
   const item=await request('editions/'+id)
-  const link=row(button('Open in reader',async()=>{
+  const link=row(button(readingLabel(item.edition),()=>openDocument(id),true),button('Start a review',async()=>{
     const saved=await request('searches',{original:item.edition.title,query:id,mode:'identifier'})
     const response=await request('searches/'+saved.question+'/runs',{mode:'local'})
     await openSaved({...saved,...response})
-  },true))
+  }))
   panel('Publication details',el('h2',item.edition.title),el('p',[item.edition.source,item.edition.date,item.warning].filter(Boolean).join(' · ')),link)
+  $('panel').append(el('p','Starting a review saves this edition as a new search in Activity.'))
   publicationActions($('panel'),item)
   if(item.edition.abstract)$('panel').append(detail('Abstract',el('p',item.edition.abstract)))
 }
@@ -261,7 +263,8 @@ function publicationActions(out,result){
   if(result.authors)out.append(el('p',result.authors.join(' · ')))
   if(m.conflicts?.length)out.append(el('p','Review conflicting fields · '+m.conflicts.join(', '),'warning'))
   if(m.origins?.title==='first line candidate'||m.origins?.title==='placeholder')out.append(el('p','Title unverified. Check the original document.','warning'))
-  const facts=detail('Metadata and versions')
+  const facts=detail('Metadata and versions',el('p','Current status · '+result.warning))
+  if(result.subjects?.length)facts.append(el('p','Subjects · '+result.subjects.join(' · ')))
   for(const [name,value] of Object.entries({...result.bibliography,DOI:m.doi,language:m.language,version:m.version,source:m.source,date:m.date,link:m.link,'edition ID':m.id})){
     if(value)facts.append(el('p',name+' · '+value))
   }
@@ -340,7 +343,9 @@ async function shelf(){
       }
       const open=button('',()=>inspectSaved(entry.edition))
       open.append(el('strong',entry.title),el('span',[providerName(entry.source),entry.kind==='article-journal'?'Journal article':entry.kind,entry.date,entry.doi,entry.document?'File saved':'Metadata',entry.warning==='unchecked'?'':entry.warning].filter(Boolean).join(' · ')))
-      list.append(row(c.input,open))
+      const read=button(entry.document?'Read':'Record',()=>openDocument(entry.edition))
+      read.setAttribute('aria-label',read.textContent+' · '+entry.title)
+      list.append(row(c.input,open,read))
     }
     if(page.next_cursor){
       const more=button('More publications',async()=>{more.remove();await refresh(page.next_cursor)})
@@ -439,8 +444,8 @@ async function preferences(){
   }
   root.append(detail('All source profiles',...cap.sources.map(s=>el('p',providerName(s.id)+' · '+s.reason+' · review ends '+s.expires))))
   root.append(el('h2','Agents and applications'),el('p','Use a dedicated library for a working agent. It can read every saved record and question.'),
-    row(button('Application access',()=>authorizeApp()),button('Scheduled searches',savedWatches)))
-  if(run)root.append(button('Share last snapshot',()=>manageReaders(x.lab)))
+    row(button('Application access',()=>authorizeApp()),button('Scheduled searches',savedWatches),
+      ...(run?[button('Share last snapshot',()=>manageReaders(x.lab))]:[])))
   root.append(el('h2','Usage and storage'))
   if(!x.history_available){root.append(el('p','Usage could not be verified. Preserve the data volume and check recovery instructions.','warning'));return}
   const remaining=x.ledger.remaining
@@ -450,6 +455,8 @@ async function preferences(){
 }
 
 document.addEventListener('DOMContentLoaded',()=>{
+  const more=$('more-tools')
+  more.onclick=()=>more.setAttribute('aria-expanded',String(more.getAttribute('aria-expanded')!=='true'))
   $('home').onclick=act(home)
   $('back').onclick=act(()=>recentPage==='library'?shelf():recentPage==='activity'?activity():home())
   $('library').onclick=act(shelf)

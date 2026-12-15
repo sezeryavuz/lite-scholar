@@ -116,6 +116,7 @@ function panel(name,...nodes) {
 $('close').onclick=()=>$('modal').close()
 $('modal').onclose=()=>{
   if($('modal').open)return
+  $('panelTitle').textContent=''
   eraseInputs($('panel'))
   $('panel').replaceChildren()
 }
@@ -351,6 +352,7 @@ function filterLane(lane) {
     const n=hits.filter(h=>matches(h,k)).length
     if(!n)continue
     const b=button(k[0].toUpperCase()+k.slice(1)+' '+n,()=>filterLane(k))
+    b.dataset.lane=k
     b.setAttribute('aria-pressed',String(k===lane))
     $('lanes').append(b)
   }
@@ -360,13 +362,14 @@ function filterLane(lane) {
     const message=checked?'Identifier check only':location?'Location check only':!run.coverage_complete?'No accessible results · incomplete coverage':run.mode==='connected'?'No matches in the selected sources':run.mode==='simulation'?'No titles in the selected sample':'No local matches'
     $('list').append(el('h2',message),el('p',checked?'See the archive check for version and manuscript status. This lookup adds no papers.':location?'Location checks add no papers. Start a search or import a permitted edition.':'Check the coverage details. Try fewer terms or import a permitted source.'))
   }
-  for(const h of hits.filter(h=>matches(h,lane))){
+  const visible=hits.filter(h=>matches(h,lane))
+  for(const h of visible){
     const b=button('',()=>inspect(h,true))
     b.dataset.edition=h.edition
     const version=depositFacts(h)?.version||(production&&h.version!=='unspecified'?h.version:'')
     const kind=production&&h.kind?h.kind.replaceAll('-',' '):h.lane
     const origin=production?providerName(h.source):h.source
-    b.append(el('small',kind+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.selected_file?'Local file · selected separately':origin,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
+    b.append(el('small',kind+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.selected_file?'Local file · selected separately':origin,version?'Version '+version:'',production&&h.status==='unchecked'?'Status unchecked':h.status,h.study].filter(Boolean).join(' · ')))
     if(run.mode==='connected'){
       const scores=(run.observations||[]).filter(o=>o.edition===h.edition&&o.fields?.title_terms)
       if(scores.length)b.append(el('small',localize('Title words','Başlık sözcükleri')+' · '+scores.map(o=>[o.variant,o.fields.title_terms].filter(Boolean).join(' ')).join(', ')))
@@ -375,6 +378,9 @@ function filterLane(lane) {
     $('list').append(b)
   }
   markSelection()
+  if(production&&selected&&visible.length&&!visible.some(h=>h.edition===selected)){
+    inspect(visible[0],false).catch(showError)
+  }
 }
 function markSelection(){
   for(const b of $('list').children) if(b.dataset.edition)b.setAttribute('aria-pressed',String(b.dataset.edition===selected))
@@ -417,16 +423,30 @@ async function inspect(h,jump,evidenceID,target){
   if(m.id!==h.edition)return stopCitation('The edition response changed. Reopen the snapshot and check its identity.')
   const prior=new Set(events.map(v=>v.prior).filter(Boolean))
   const related=events.filter(v=>v.edition===m.id&&!prior.has(v.id))
-  out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
-  out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
-  if(production)publicationActions(out,result)
+  let physicalPage=1,checkSelection
+  if(production){
+    const back=button('Back to results',()=>{
+      const pick=$('list').querySelector('[aria-pressed=true]')||$('results')
+      pick.focus();pick.scrollIntoView({block:'center'})
+    })
+    back.className='back-list'
+    const facts=[providerName(m.source),m.kind?.replaceAll('-',' '),m.date,m.version&&m.version!=='unspecified'&&'Edition '+m.version,m.language]
+    const head=row(el('small',facts.filter(Boolean).join(' · ')),button(readingLabel(m),()=>openDocument(m.id,physicalPage,checkSelection),true))
+    head.classList.add('doc-head')
+    out.replaceChildren(back,head,el('h2',m.title))
+    if(warning!=='unchecked'||h.status!==warning)out.append(el('p','At search · '+h.status+'   /   Now · '+warning,'warning'))
+    publicationActions(out,result)
+  }else{
+    out.replaceChildren(el('small',m.kind+'  /  edition '+m.version+'  /  '+(m.language||'unknown language')),el('h2',m.title))
+    out.append(el('p','Snapshot status · '+h.status+'   /   Current · '+warning,warning==='unchecked'?'':'warning'))
+  }
   if(h.matched_by)out.append(el('p','Matched by '+h.matched_by.replaceAll('_',' ')+' · '+(h.matched_date||'undated')+(h.matched_through?' through '+h.matched_through:'')))
   if(h.date_review)out.append(el('p','Date review · '+h.date_review,'warning'))
-  if(result.authors||result.subjects)out.append(detail('Indexed CSL fields',el('p','Authors · '+(result.authors?.join(' · ')||'missing')),el('p','Subjects · '+(result.subjects?.join(' · ')||'missing'))))
+  if(!production&&(result.authors||result.subjects))out.append(detail('Indexed CSL fields',el('p','Authors · '+(result.authors?.join(' · ')||'missing')),el('p','Subjects · '+(result.subjects?.join(' · ')||'missing'))))
   if(h.lane==='discussion'&&['hn_search','hn_official'].includes(h.source)&&['simulation','context'].includes(run.mode))
     out.append(button('Preview thread context',()=>threadPreview('thread',m.native)))
   if(result.identifier_warning)out.append(el('p',result.identifier_warning,'warning'))
-  if(m.doi)out.append(el('p','DOI · '+m.doi))
+  if(m.doi&&!production)out.append(el('p','DOI · '+m.doi))
   const reviewHint=' · visual review required'
   const pdfNote=m.source==='local'&&m.media==='application/pdf'&&m.tool?.startsWith('PDFium ')&&m.note?.endsWith(reviewHint)
   if(m.note)out.append(el('p',pdfNote?'PDF extraction at import · '+m.note.slice(0,-reviewHint.length):m.note))
@@ -441,7 +461,8 @@ async function inspect(h,jump,evidenceID,target){
   hnDetails(out,h)
   stackDetails(out,h)
   projectDetails(out,h)
-  if(m.abstract)out.append(el('h3','Abstract only'),el('p',m.abstract))
+  if(m.abstract)out.append(el('h3',production?'Abstract':'Abstract only'),el('p',m.abstract))
+  if(production&&!m.sha256&&m.abstract)out.append(el('p','No full text saved for this edition.'))
   if(events.issues.some(v=>v.edition===m.id)) {
     out.append(el('p','Citation check pending. Quotations and dependent findings for this edition are unavailable.','warning'),button('Inspect citation issue',showCitationIssues))
   }else if(m.sha256) {
@@ -463,7 +484,7 @@ async function inspect(h,jump,evidenceID,target){
       if(ticket!==inspection||sequence!==latestRead)return
       if(target&&!target.noCitation&&sequence===1&&(p.edition!==target.edition||p.sha256!==target.hash||p.quote_sha256!==target.quote))throw Error('Passage fingerprint changed.')
       const quote=el('blockquote')
-      quote.append(el('mark','[ '+p.quote+' ]'))
+      quote.append(el('mark',production?p.quote:'[ '+p.quote+' ]'))
       const verified=related.find(v=>(!evidenceID||v.id===evidenceID)&&citationMatches(v,p,m))
       if(evidenceID&&!verified&&sequence===1)return stopCitation('Citation no longer matches. Check the edition and current rights.')
       if(verified?.related_regions?.length){
@@ -487,8 +508,11 @@ async function inspect(h,jump,evidenceID,target){
       const label=el('small',verified?'Verified quotation · '+verified.reviewer:'Passage candidate')
       const heading=m.media==='application/pdf'?row(label,el('small',verified?'· this passage only':'· check the page before confirming')):label
       const loc=p.locator
-      span.replaceChildren(heading,quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+' · page '+loc.page+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
-        detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),el('pre',(p.before||'')+p.quote+(p.after||'')))
+      physicalPage=loc.page||1
+      const surrounding=el('pre',(p.before||'')+p.quote+(p.after||''))
+      const pageLabel=production&&m.media!=='application/pdf'?'':' · page '+loc.page
+      span.replaceChildren(heading,quote,el('p',(loc.section||'Text')+' ¶'+loc.paragraph+pageLabel+' · bytes ['+loc.utf8_bytes.join(', ')+')'),
+        detail('Source and quotation hashes',el('code',p.sha256+'\n'+p.quote_sha256)),production?detail('Surrounding text',surrounding):surrounding)
       if(loc.reading){
         const map=loc.reading
         const explanation=detail('Reading map · '+map.version,
@@ -544,9 +568,23 @@ async function inspect(h,jump,evidenceID,target){
     const section=field('Section heading'),a=field('Start byte'),z=field('End byte'),literal=field('Unique literal in this edition')
     const fold=field('Join line-end hyphens and expand ligatures for lookup')
     fold.input.type='checkbox'
-    out.append(span,detail('Locate another passage',section.label,literal.label,fold.label,
+    if(production){
+      span.className='passage'
+      checkSelection=async(start,end)=>{
+        if(ticket!==inspection)return
+        const sequence=++latestRead
+        span.replaceChildren(el('p','Checking the selected words…'))
+        try{
+          await read(new URLSearchParams({start,end}),sequence)
+        }catch(error){
+          if(ticket===inspection&&sequence===latestRead)span.replaceChildren(el('p',error.message,'warning'))
+        }
+        if(span.isConnected)span.scrollIntoView({block:'center'})
+      }
+    }
+    out.append(span,detail(production?'Find a passage':'Locate another passage',section.label,literal.label,fold.label,
       el('p','Use the complete word in the same case. For a repeated match, clear the text and enter the original byte range instead.'),
-      row(a.label,z.label),button('Inspect bytes',async()=>{
+      row(a.label,z.label),button(production?'Show passage':'Inspect bytes',async()=>{
       if(literal.value&&(a.value||z.value))throw Error('Choose a literal or a byte range. Clear the other input first.')
       const sequence=++latestRead
       span.replaceChildren(el('p','Reading the requested passage…'))
@@ -567,6 +605,9 @@ async function inspect(h,jump,evidenceID,target){
       }
     })))
     if(target?.noCitation)span.append(el('p',target.topic?'Title match only. Check the date and surrounding discussion before interpreting it.':'This finding has no active body citation. Choose a saved passage or inspect the source separately.'))
+    else if(production&&!target&&!saved){
+      span.append(el('p','Read the document, then find a passage to check a quotation.'))
+    }
     else try {await read(target?target.params:saved?'section='+encodeURIComponent(saved.locator.section||'')+'&start='+saved.locator.utf8_bytes[0]+'&end='+saved.locator.utf8_bytes[1]:['fixture','pmc','pmc_cloud'].includes(m.source)?'section=Results':'')} catch(e){
       if(ticket!==inspection)return
       if(evidenceID)return stopCitation('The cited passage is unavailable. '+e.message)
@@ -590,7 +631,10 @@ async function inspect(h,jump,evidenceID,target){
     ...(pdfNote?[el('p','PDF extraction · '+m.tool),el('p','Import note · '+m.note)]:[]),
     row(button('Record notice',()=>notice(m)),button('Review withdrawal',()=>withdraw(m)))))
   out.append(rankExplanation(h,m))
-  if(ticket===inspection&&jump&&innerWidth<760)out.focus()
+  if(ticket===inspection&&jump&&innerWidth<=760){
+    out.focus()
+    if(production)out.scrollIntoView({block:'start'})
+  }
 }
 function rankExplanation(h,m){
   const info=detail('Why here?  ·  Provenance',el('p',[h.why,h.score,m.native,m.link,m.retrieved_at,m.rights.basis].filter(Boolean).join(' · ')))

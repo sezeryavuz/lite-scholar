@@ -163,7 +163,8 @@ func models() M {
 		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
 		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[] bibliography?=map:string", "imported": "edition=string count=integer",
-		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
+		"readingPage": "edition=string sha256=string number=integer count=integer physical=boolean start=integer end=integer text=string truncated=boolean",
+		"integrity":   "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
 		"streamPreview": "digest=string hashes=map:string omissions=string[]? request=Export saved=boolean",
 		"exportChoice":  "run=string audience=string revision=integer format?=string",
 		"bibliography":  "format=string count=integer losses=string[] coverage_complete=boolean export_sha256=string file_sha256=string sidecar_sha256=string archive_bytes=integer",
@@ -256,7 +257,7 @@ func describeOperation(op operation) M {
 	if op.Name == "brief" {
 		params = append(params, parameter("If-Match", "header", "string", false))
 	}
-	query := map[string]string{"shelf": "text cursor lane limit", "related": "text cursor lane limit", "brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "coverage": "compact", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"shelf": "text cursor lane limit", "related": "text cursor lane limit", "brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "coverage": "compact", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "readingPage": "number", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
 		if key == "compact" {
