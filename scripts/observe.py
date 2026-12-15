@@ -142,7 +142,9 @@ def measure(data, root):
     start = CLOCK()
     core, size = unpack(data, root)
     unpacked = CLOCK()
-    app = subprocess.Popen([core, "serve", "--port", "0", "--example", "--data", root / "study"],
+    # This benchmark replays the fixed, independently hashed example.
+    # The production landing page always starts with Search.
+    app = subprocess.Popen([core, "serve", "--port", "0", "--practice-ui", "--example", "--data", root / "study"],
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=root, env=env)
     samples = []
     try:

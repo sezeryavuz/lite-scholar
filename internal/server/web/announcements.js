@@ -75,6 +75,7 @@ function announcementForm(){
         const added=await request('announcements',{entry,confirm:review.digest})
         if(!active(save))return
         await dismissPanel()
+        if(production){await shelf();return}
         $('message').textContent='Saved local annotation · '+added.edition+'. Search your label or refresh a local question.'
         $('query').focus()
       }catch(e){

@@ -18,6 +18,13 @@ const (
 )
 
 var operations = []operation{
+	{"GET", "/library", "shelf", "records:read and search:local", "", "Shelf", "200", "Browse the current library by title, source or DOI."},
+	{"GET", "/editions/{id}/related", "related", "records:read and search:local", "", "Shelf", "200", "Compare matching files, versions and possible duplicates. No automatic identity decision."},
+	{"POST", "/editions/{id}/metadata", "describeEdition", "owner", "PublicationDescription", "imported", "201", "Make a new local edition with manually corrected metadata and the existing permission."},
+	{"GET", "/activity", "activity", "records:read and search:local", "", "job[]", "200", "Read the latest 50 operations in this working library."},
+	{"POST", "/collections", "collect", "records:read and search:local", "Collection", "saved", "201", "Save an ordered selection of visible editions as a new collection revision."},
+	{"POST", "/notes", "researchNote", "notes:write and records:read and search:local", "note", "revision", "201", "Record an unresolved interpretation. Grants no review, quotation or approval power."},
+	{"POST", "/research", "research", "search:local and records:read", "Research", "researchResult", "200 202", "Search this library and eligible sources or resolve a supported identifier. Only an exact public grant or confirmed owner preview may send terms."},
 	{"GET", "/info", "identity", "public", "", "identity", "200", "Discover API version, health links and the current owner login method without credentials."},
 	{"GET", "/openapi.json", "contract", "public", "", "object", "200", "Read this interface without accessing a library."},
 	{"POST", "/session", "login", "bootstrap", "code", "session", "200", "Exchange one local code with the exact Origin header."},
@@ -27,7 +34,7 @@ var operations = []operation{
 	{"GET", "/capacity", "capacity", "capacity:read", "", "Footprint", "200", "Read storage pressure and reservations."},
 	{"GET", "/capabilities", "capabilities", "records:read", "", "capabilities", "200", "Inspect available connection operations, restrictions and operational scopes without making any provider request."},
 	{"GET", "/usage", "usage", "capacity:read", "", "Status", "200", "Read the shared installation budget, preferences and reset windows."},
-	{"POST", "/owner/operational-clients", "delegate", "owner", "delegation", "operationalClient", "201", "Grant a short-lived researcher access to a dedicated library. Public execution requires one exact preview. No provider secret is inherited."},
+	{"POST", "/owner/operational-clients", "delegate", "owner", "delegation", "operationalClient", "201", "Grant a short-lived researcher access to a dedicated library. Public execution requires an exact preview or bounded public research grants. No provider secret is inherited."},
 	{"POST", "/owner/connection-input", "configureInput", "owner", "sessionInput", "capabilities", "200", "Set, replace or remove a provider input in memory for this session. Supply a new operation ID."},
 	{"POST", "/discoveries", "discover", "discovery:run", "discovery", "disclosure", "200 202", "Preview exact outbound fields then confirm one bounded job. Practice never uses the network. Connected clients also require search:public and an exact owner grant."},
 	{"POST", "/jobs/{id}/cancel", "cancelJob", "discovery:run", "empty", "job", "200", "Cancel an active discovery as its initiator or the owner. Charges already incurred remain."},

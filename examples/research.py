@@ -44,7 +44,7 @@ class Client:
         try:
             conn.request("GET" if body is None else "POST", path, body, headers)
             reply = conn.getresponse()
-            if reply.status != want or reply.getheader("Location"):
+            if reply.status not in (want if isinstance(want, tuple) else (want,)) or reply.getheader("Location"):
                 raise RuntimeError("Unexpected service response", reply.status)
             data = reply.read(8 * 1024 * 1024 + 1)
             if len(data) > 8 * 1024 * 1024:
@@ -56,8 +56,31 @@ class Client:
         finally:
             conn.close()
 
+    def research(self, query, *, key=None, **options):
+        """Use a fresh request key per intent. Never confirm a disclosure by default."""
+        result = self.call("/v1/research", {"query": query, **options}, key=key, want=(200, 202))
+        if result["state"] == "running":
+            result.update(self.wait(result["job"]))
+        if result.get("run"):
+            page = self.call("/v1/runs/" + result["run"] + "?limit=5&compact=true")
+            result.update(page)
+        return result
+
+    def import_file(self, path, rights, *, key=None, **metadata):
+        """Send a deliberately selected file. Do not forward a local path."""
+        if not path.is_file() or path.stat().st_size > 25 * 1024 * 1024:
+            raise ValueError("File exceeds the example client limit")
+        boundary = secrets.token_hex(24)
+        meta = json.dumps({"format": "auto", **metadata, "rights": rights})
+        head = (f'--{boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n'
+                f'{meta}\r\n--{boundary}\r\n'
+                'Content-Disposition: form-data; name="file"; filename="input"\r\n\r\n')
+        body = head.encode() + path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode()
+        return self.call("/v1/imports", body, want=201, key=key,
+                         media="multipart/form-data; boundary=" + boundary)
+
     def publications(self, run):
-        path = "/v1/runs/" + run + "/hits?limit=1"
+        path = "/v1/runs/" + run + "/hits?limit=1&compact=true"
         cursor = ""
         while True:
             page = self.call(path + cursor)

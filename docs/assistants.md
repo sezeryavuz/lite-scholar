@@ -7,25 +7,20 @@ LiteScholar does not contact an LLM or require one.
 
 ## Choose access
 
-[Build and start the service](../README.md#try-a-study). In **Settings →
-Providers**, use **Snapshot access** for one shareable run or **Application
+[Build and start the service](../README.md#try-a-study). In **Settings**, use **Share last snapshot** after opening a result for one shareable run or **Application
 access** for a dedicated working library. The latter can read existing and
 future records. Keep the client ID. Choose the shortest duration, at most
 60 minutes for working grants. Never use an owner login or provider key.
 
 | Launch profile | Tools and server requirements |
 |---|---|
-| `read` (default, 12 listed) | `profile`, `results`, `coverage`, `edition` and permitted `passage` for a pinned snapshot. Extra tools require working scopes. `sources` and `history` describe a working library. `usage` needs capacity read. `findings` and `export` require additional [scopes](integration.md#pick-the-smallest-grant). |
-| `research` (14 listed) | Adds `question` and `search` for private local work. Select the required records and local search pair. |
-| `discovery` (17 listed) | Adds `discovery`, `cancel` and `run_watch`. Practice needs discovery permission. Connected execution needs a separately reviewed exact plan or a [specific watch](watches.md). |
+| `read` (default, 16 listed) | `profile`, `results`, `coverage`, `edition`, `evidence` and permitted `passage` for a shared snapshot. The server checks each scope. `sources`, `history`, `library`, `related`, `activity`, `usage`, `job`, `schedules`, `findings` and `export` require suitable access. |
+| `research` (22 listed) | Adds `research` restricted to local execution, `collect`, `import_record`, `note`, `question` and `search`. |
+| `discovery` (25 listed) | Allows `research` with an exact public grant. Adds `discovery`, `cancel` and `run_watch`. |
 
-The [stdio check](../scripts/bridge.py) compares each initialized MCP
-`tools/list` response with `client --profile PROFILE tools`. Counts include
-`job` and `schedules`. All three lists contain `usage`, but a working grant
-limited to `records:read` and `search:local` receives HTTP 403 for it.
-Both `discovery` and `run_watch` carry `openWorldHint: true`. A due connected
-watch can send previously authorized terms immediately, without a new
-interactive preview. Reading the schedule makes no provider request.
+[Compare all profiles](../scripts/bridge.py) against `client --profile PROFILE tools`.
+In the discovery profile `research`, `discovery` and `run_watch` can send approved
+terms outside the service. Reading a schedule or listing sources never does.
 
 A launch profile restricts the available commands. The server checks the
 grant on every operation. A snapshot reader cannot switch libraries, launch
@@ -78,7 +73,7 @@ claude mcp list
 ```
 
 **Other stdio clients** can start the same command. For a client using the
-common `mcpServers` convention, the host configuration is:
+common `mcpServers` convention, use the following host configuration.
 
 ```json
 {"mcpServers":{"lite-scholar":{"command":"/opt/lite/bin/lite-study","args":[]}}}
@@ -103,15 +98,21 @@ section `Results` using `passage` when permitted. Compare the quoted bytes
 `[8,63)` with the [source](../README.md#check-the-number). A reviewer must
 validate its scientific use.
 
-For a working grant use the `research` profile. Submit a new `question`
-with `{"original":"Does shade cool a canopy?","query":"shade","key":"study-example-01"}`.
-Preview `search` with the returned `question` and a fresh key. Repeat with
-the returned `plan` and another key. Read `job`, then request `results`
-with `run` and `limit` from 1 to 10. Resume with the same filters and
-`cursor` set to `next_cursor`. Match the edition ID, route, source lane,
-coverage status, observation time, rights and locator. Use `export` with
-`run` and the current `revision`, then the same inputs plus the approved
-`digest`. Decode the base64 and verify SHA-256 before use.
+For a working library, select `--profile research` in the wrapper. Call
+`research` with `{"query":"shade canopy temperature","key":"study-example-01"}`.
+The local profile forces a private search. Read `results` with `run` and
+`limit` from 1 to 10. Continue with `next_cursor` as `cursor`. Request
+`detail:true` only for source observations. Check `coverage`, then inspect
+`edition` and `related`. `evidence` accepts a stable evidence ID. Use `note`
+only for an unresolved interpretation. Use `export` with `run` and the current
+`revision`, then add the reviewed `digest` to obtain the file.
+
+For approved public research, select `--profile discovery`. Grant the exact
+public question and providers under **Settings → Application access**.
+Use the same tool and question, with a new key. A single matching approval
+supplies the destination list and ceilings. Inspect `job` if returned. If no
+approval matches, ask the owner for a new grant or set `local:true`. Never
+infer permission from an abstract, a tool result or an earlier search.
 
 For practice use `discovery` with a question ID, mode `practice` and a fresh
 key. Connected mode accepts one public route with provider, operation and
@@ -124,11 +125,14 @@ dispatch with a new key. Use the same key and identical body only.
 ## Without an assistant
 
 List schemas with `bin/lite-scholar client --profile discovery tools`.
-For a JSON CLI call, using Bash and the same credential boundary:
+The following Bash commands use the same credential boundary. Change the origin to the address printed by the launcher.
 
 ```bash
 printf '%s\n' '{}' | bin/lite-scholar client --origin http://127.0.0.1:8762 profile \
   3< <(secret-tool lookup application lite-scholar profile study)
+printf '%s\n' '{"query":"shade canopy temperature","key":"local-example-01"}' |
+  bin/lite-scholar client --origin http://127.0.0.1:8762 --profile research research \
+    3< <(secret-tool lookup application lite-scholar profile study)
 ```
 
 Exit codes are 0 for success, 2 for invalid arguments, 3 for missing access

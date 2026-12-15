@@ -29,6 +29,14 @@ func TestEmbeddedBrowserFiles(t *testing.T) {
 		return want
 	}
 	index := read("/", "index.html", "text/html")
+	if bytes.Contains(index, []byte("Simulate discovery")) || !bytes.Contains(index, []byte("desk.js")) {
+		t.Fatal("production surface")
+	}
+	s.PracticeUI = true
+	exercise := read("/", "exercise.html", "text/html")
+	if !bytes.Contains(exercise, []byte("Simulate discovery")) {
+		t.Fatal("offline exercises missing")
+	}
 	refs := regexp.MustCompile(`<(script|link)\s[^>]*(?:src|href)="([^"]+)"`).FindAllSubmatch(index, -1)
 	files, err := assets.ReadDir("web")
 	if err != nil || len(refs) != bytes.Count(index, []byte("<script"))+bytes.Count(index, []byte("<link")) {
@@ -44,7 +52,14 @@ func TestEmbeddedBrowserFiles(t *testing.T) {
 		mime := map[string]string{"script": "text/javascript", "link": "text/css"}[string(ref[1])]
 		read(path, path[1:], mime)
 	}
-	if len(refs)+1 != len(files) || !seen["/page.js"] || !seen["/app.js"] {
+	for _, ref := range regexp.MustCompile(`<(script|link)\s[^>]*(?:src|href)="([^"]+)"`).FindAllSubmatch(exercise, -1) {
+		path := string(ref[2])
+		if !seen[path] {
+			read(path, path[1:], "text/javascript")
+			seen[path] = true
+		}
+	}
+	if len(seen)+2 != len(files) || !seen["/page.js"] || !seen["/app.js"] {
 		t.Fatal("reader or application unavailable")
 	}
 }

@@ -73,7 +73,7 @@ def session(app, profile):
 def inventories(owner):
     app, actor = delegate(owner, ["records:read", "search:local"])
     previous = set()
-    for profile, count in [("read", 12), ("research", 14), ("discovery", 17)]:
+    for profile, count in [("read", 16), ("research", 22), ("discovery", 25)]:
         with session(app, profile) as (rpc, call):
             catalog = rpc("tools/list", {})
             cli = sp.check_output([binary, "client", "--profile", profile, "tools"])
@@ -82,7 +82,7 @@ def inventories(owner):
             assert previous < names and len(names) == len(catalog["tools"]) == count
             previous = names
             external = {t["name"] for t in catalog["tools"] if t["annotations"]["openWorldHint"]}
-            assert external == ({"discovery", "run_watch"} if profile == "discovery" else set())
+            assert external == ({"research","discovery", "run_watch"} if profile == "discovery" else set())
             assert call("profile")["library"] == app.call("/v1/session")["library"]
             assert call("usage", True)["status"] == 403
             print(profile, count, "listed via MCP and CLI, capacity denied")
@@ -92,7 +92,7 @@ def inventories(owner):
 
 def test(owner):
     app, actor = delegate(owner, ["records:read", "search:local", "discovery:run", "passages:read",
-                                  "export:create", "review:read", "import:write", "capacity:read"])
+                                  "export:create", "review:read", "import:write", "capacity:read", "notes:write"])
     first = add_text(app, "plot A", "Shade reduced noon canopy temperature by 2 C in plot A.")
     add_text(app, "plot B", "Shade did not reduce noon canopy temperature.")
     with session(app, "discovery") as (rpc, call):
@@ -102,6 +102,17 @@ def test(owner):
         assert call("sources")["network"] is False
         assert len(call("sources")["sources"]) == 43
         assert call("usage")["used"]["Attempts"] == 0
+        added = call("import_record", key=key(), basis="authored", content="Title: Albedo observations\nSynthetic text")
+        record = added["edition"]
+        assert call("library", text="albedo")["items"][0]["edition"] == record
+        assert call("related", edition=record)["items"] == []
+        found = call("research", query="Albedo", key=key())
+        assert found["coverage_complete"] and found["total"] == 1
+        assert app.research("Albedo")["hits"][0]["edition"] == record
+        collection = call("collect", name="Observations", editions=[record], key=key())
+        assert call("results", run=collection["run"])["hits"][0]["edition"] == record
+        assert call("note", run=found["run"], edition=record, claim="Needs checking",
+                    reason="Limited sample", key=key())["revision"] > 0
         question = call("question", original="Does shade cool a canopy?", query="shade",
                         turkish="Gölge serinletir mi?", key=key())["question"]
         preview = call("search", question=question, key=key())

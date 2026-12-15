@@ -216,7 +216,7 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 		m.Title = "Citation · " + fields["citing"] + " → " + fields["cited"]
 		m.Kind = "citation"
 	}
-	if !practice && scholarly(a.Provider) {
+	if !practice && (scholarly(a.Provider) || r.Citation != nil) {
 		// Store only reviewed factual fields in the local bibliography. Journal
 		// references on preprints are reports, not publication identities.
 		extra := obj{}
@@ -226,6 +226,13 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 			names = r.Crossref.Authors
 			if r.Crossref.Journal != "" {
 				extra["container-title"] = r.Crossref.Journal
+			}
+		case r.Citation != nil:
+			names = r.Citation.Authors
+			for k, v := range map[string]string{"container-title": r.Citation.Source, "volume": r.Citation.Volume, "issue": r.Citation.Issue, "page": r.Citation.Pages} {
+				if v != "" {
+					extra[k] = v
+				}
 			}
 		case r.Work != nil:
 			names = r.Work.Authors
@@ -285,6 +292,10 @@ func (x *simulationState) keepPublic(q library.Question, t Template, resp *Respo
 		}
 		inputs = append(inputs, library.Input{Meta: m, Text: resp.Page.Text, Original: resp.Original})
 		o := library.Observation{ID: library.ID("obs"), Route: library.Digest(t), Rights: m.Rights.Basis, Basis: m.Basis, Kind: m.Kind, Provider: a.Provider, Adapter: t.Mapper, Native: m.Native, Variant: a.Language, Rank: max(index+1, r.PagePosition) + a.Page*pageSize(a), Reason: x.run.Mode + " · " + a.Op, Captured: captured, Fields: fields}
+		if x.selection != nil && a.Op == "resolve" && a.Provider != "pubmed" {
+			o.Rank = 0
+			o.Reason = "identifier lookup"
+		}
 		if scholarly(a.Provider) {
 			switch a.Op {
 			case "resolve", "locate", "notices":

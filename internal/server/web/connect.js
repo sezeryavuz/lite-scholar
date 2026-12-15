@@ -165,7 +165,7 @@ async function previewPublic(plan){
     el('p',localize('Session inputs','Oturum girdileri')+' · '+(view.session_inputs.join(', ')||'—')),
     el('p',view.remaining.daily+' '+localize('attempts left','istek kaldı')+' · '+view.remaining.daily_bytes+' B · $0 · '+view.expires),
     ...view.forecast.map(x=>el('p',x.pool+' · '+x.spacing_ms+' ms · '+x.response_bytes+' B · '+x.stop)),
-    row(go,button(localize('Back','Geri'),connections)))
+    row(go,button(localize('Back','Geri'),production?savedWatches:connections)))
   if(!plan.probe&&!plan.file_sha256&&!view.session_inputs.length&&plan.pages===1&&!plan.base&&!plan.context_items&&(plan.routes||[]).length<=1)$('panel').append(scheduleForm(plan))
   if(external&&!plan.probe&&!plan.file_sha256&&!view.session_inputs.length)
     $('panel').append(button(localize('Delegate this search once','Aramaya tek seferlik yetki ver'),()=>authorizeApp(view)))
@@ -182,7 +182,7 @@ async function watchJob(id,plan){
   for(let i=0;i<75&&status.isConnected;i++){
     const job=await request('jobs/'+id)
     if(!status.isConnected)return
-    status.textContent=id+' · '+job.state+' · '+(job.pages_processed||0)
+    status.textContent=production?job.state+' · '+(job.pages_processed||0)+' pages processed':id+' · '+job.state+' · '+(job.pages_processed||0)
     if(job.state!=='running'){
       cancel.disabled=true
       if(job.run){
@@ -202,7 +202,13 @@ async function authorizeApp(view){
   const scope=['records:read','search:local']
   if(view)scope.push('discovery:run','search:public')
   const choices=['import:write','passages:read','review:read','export:create','capacity:read','monitor:read']
-  if(!view)choices.push('discovery:run')
+  if(!view&&!production)choices.push('discovery:run')
+  if(production)choices.push('notes:write','bibliography:read')
+  const approved=production?field('Exact public question or DOI'):null
+  const targets=production?profile.sources.filter(s=>s.configured&&s.input==='none'&&['arxiv','crossref','datacite','openaire','hn_search','trdizin','github','stack','nasa','mit','trt','w3c','doaj'].includes(s.id)).map(s=>[s.id,check(providerName(s.id))]):[]
+  const budget=field('Maximum requests',['3','1','2','6','12'])
+  const consent=targets.length?check('Allow this client to disclose the public terms once'):null
+  const disclosure=targets.length?detail('Allow one public search',el('p','The agent may send this exact public topic or identifier once. Permit storage of metadata. One page per source, up to 6 MiB in 30 seconds. No file, model, key or paid operation.'),approved.label,row(...targets.map(([,v])=>v.label)),budget.label,consent.label):null
   const optional=choices.map(name=>{
     const item=field(name)
     item.input.type='checkbox'
@@ -220,6 +226,13 @@ async function authorizeApp(view){
     const scopes=scope.concat(optional.filter(([,v])=>v.input.checked).map(([k])=>k))
     const data={operation:crypto.randomUUID(),library:session.library,minutes:Number(minutes.value),scopes}
     if(view)Object.assign(data,{plan:view.plan,confirm:view.digest})
+    const ids=targets.filter(([,v])=>v.input.checked).map(([id])=>id)
+    if(consent&&(approved.value.trim()||ids.length||consent.input.checked)){
+      if(!consent.input.checked||!disclosure.open){issue.disabled=false;throw Error('Review and approve the public search or clear its fields.')}
+      if(!ids.length||!approved.value.trim()){issue.disabled=false;throw Error('Select sources and enter an exact public question.')}
+      scopes.push('discovery:run','research:public')
+      data.research=[{query:approved.value.trim(),sources:ids,requests:+budget.value,bytes:6291456,seconds:30}]
+    }
     let grant
     try{grant=await request('owner/operational-clients',data)}
     finally{issue.disabled=false}
@@ -238,8 +251,8 @@ async function authorizeApp(view){
   },true)
   panel(title,el('h2',localize('Dedicated library only','Yalnızca ayrılmış kütüphane')),
     el('p',localize('This app can read every saved question and record, including future imports. For sharing one reviewed result, use Snapshot access. Export also requires passages and review access.','Uygulama tüm soruları, kayıtları ve daha sonra eklenenleri okuyabilir. Tek bir sonucu paylaşmak için anlık görüntü erişimini kullanın. Dışa aktarma için pasaj ve inceleme erişimi de gerekir.'),'warning'),
-    el('p',session.library+' · '+scope.join(', ')),el('p',view?JSON.stringify(view.plan):localize('No provider requests','Sağlayıcı isteği yok')),
-    ...optional.map(([,v])=>v.label),minutes.label,issue,detail(localize('Revoke by client ID','Kimlikle iptal'),actor.label,button(localize('Revoke','İptal et'),()=>revoke(actor.value.trim()))))
+    el('p',session.library+' · '+scope.join(', ')),el('p',production?'Local access by default':view?JSON.stringify(view.plan):localize('No provider requests','Sağlayıcı isteği yok')),
+    ...optional.map(([,v])=>v.label),...(disclosure?[disclosure]:[]),minutes.label,issue,detail(localize('Revoke by client ID','Kimlikle iptal'),actor.label,button(localize('Revoke','İptal et'),()=>revoke(actor.value.trim()))))
 }
 
 async function savedWatches(){
@@ -249,6 +262,7 @@ async function savedWatches(){
       localize('Stopped. Starting the service with --watches enables previously approved schedules.','Kapalı. Hizmeti --watches ile başlatmak daha önce onaylanan görevleri etkinleştirir.')))
   if(!state.watches.length)$('panel').append(el('p',localize('No schedules saved. Start with a search preview.','Kayıtlı görev yok. Bir aramayı önizleyin.')))
   for(const w of state.watches){
+    if(production&&w.request.plan.mode!=='connected')continue
     const control=action=>async()=>{
       await request('watches/'+w.id+'/control',{action})
       await savedWatches()
@@ -261,7 +275,7 @@ async function savedWatches(){
       const job=await request('watches/'+w.id+'/run',{})
       await watchJob(job.job,w.request.plan)
     }))
-    $('panel').append(el('h2',w.id+' · '+w.state),el('p',JSON.stringify(w.request)),
+    $('panel').append(el('h2',w.id+' · '+w.state),el('p',production?(w.request.plan.routes||[]).map(r=>providerName(r.provider)+' · '+(r.terms||r.id||'latest updates')).join(', '):JSON.stringify(w.request)),
       el('p',localize('Next slot','Sonraki çalışma')+' · '+w.next),buttons,
       ...w.history.map(h=>el('p',h.started+' · '+h.state+' · '+h.attempts+' · '+h.bytes+' B · '+(h.run||'—'))))
   }
@@ -278,11 +292,11 @@ function scheduleForm(plan){
         first:new Date(Date.now()+600000).toISOString(),expires:new Date(Date.now()+28*86400000).toISOString(),automatic:auto.input.checked}
       const preview=await request('watches',{request:req})
       panel(localize('Schedule preview','Görev önizlemesi'),el('p',preview.notice,'warning'),
-        el('p',JSON.stringify(req)),el('p',preview.destinations.join(' · ')),el('p',preview.retention.join(' · ')),
+        el('p',production?'Every '+req.hours+' hours · '+req.attempts+' starts · expires '+req.expires:JSON.stringify(req)),el('p',preview.destinations.join(' · ')),el('p',preview.retention.join(' · ')),
         el('p',localize('At most one request and 1 MiB per slot. No paid usage.','Her çalışmada en fazla bir istek ve 1 MiB. Ücretli kullanım yok.')),
         button(localize('Authorize this schedule','Bu göreve izin ver'),async()=>{
           await request('watches',{request:req,confirm:preview.digest})
           await savedWatches()
-        }),button(localize('Back','Geri'),connections))
+        }),button(localize('Back','Geri'),production?savedWatches:connections))
     }))
 }

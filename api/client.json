@@ -2,7 +2,7 @@
   "service": "LiteScholar",
   "api_major": 1,
   "assistant": {"transport": "stdio", "versions": ["2025-11-25", "2025-06-18"], "profiles": ["read","research","discovery"], "result_bytes": 49152, "remote_mcp": false},
-  "minimum_version": "1.1.0",
+  "minimum_version": "1.2.0",
   "discover": "/v1/info",
   "contract": "/v1/openapi.json",
   "liveness": "/healthz",
@@ -18,11 +18,13 @@
       "dependencies": {
         "export:create": ["review:read", "passages:read"],
         "search:public": ["discovery:run"],
+        "research:public": ["discovery:run"],
         "monitor:run": ["monitor:read","discovery:run"]
       }
     }
   },
   "operations": {
+    "research": ["research","shelf","related","activity","collect","researchNote","import","evidence"],
     "inventory": ["identity", "contract", "session", "capabilities", "catalog", "usage", "capacity"],
     "local": ["saveQuestion", "localPreview", "run", "job"],
     "external": ["discover", "job", "cancelJob"],

@@ -30,6 +30,7 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	approved                             map[string]approvedResearch
 	watchPreview                         disclosure
 	watch                                string
 	abort                                context.CancelFunc
@@ -63,6 +64,7 @@ func (p *Principal) allows(scope string) bool {
 }
 
 type Server struct {
+	PracticeUI     bool
 	MetadataOnly   bool
 	RuntimeInput   func(string, string) ([]byte, error)
 	Watches        bool
@@ -262,12 +264,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			send(w, 200, M{"ok": true})
 			return
-		case "/", "/app.js", "/connect.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
+		case "/", "/desk.js", "/desk.css", "/app.js", "/connect.js", "/strategy.js", "/compare.js", "/options.js", "/discovery.js", "/attachments.js", "/announcements.js", "/findings.js", "/bibliography.js", "/page.js", "/app.css":
 			typ := "text/javascript"
 			switch path {
 			case "/":
 				path, typ = "/index.html", "text/html"
-			case "/app.css":
+				if s.PracticeUI {
+					path = "/exercise.html"
+				}
+			case "/app.css", "/desk.css":
 				typ = "text/css"
 			}
 			b, e := assets.ReadFile("web" + path)
@@ -566,6 +571,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// after a concurrent request has finished and before returning
 		// cached locations or coordinates. No write is dispatched twice.
 		if k, id, action := parts(path); k == "editions" && status >= 200 && status < 300 {
+			if action == "metadata" {
+				if saved, ok := v["edition"].(string); ok {
+					if _, err := s.Store.Edition(saved); err != nil {
+						failure(w, err)
+						return
+					}
+				}
+			}
 			if action == "locate" {
 				if _, err := s.Store.Read(id, false); err != nil {
 					failure(w, err)
@@ -619,7 +632,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Store.Profile.Saved > 0 {
 		growth := int64((len(b)+len(file))*3 + 65536)
-		if path == "/v1/discoveries" || path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
+		if path == "/v1/research" || path == "/v1/discoveries" || path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
 		if strings.HasSuffix(path, "/runs") || strings.HasSuffix(path, "/attachments") {

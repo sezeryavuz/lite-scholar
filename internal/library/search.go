@@ -36,6 +36,10 @@ type Question struct {
 	To       string            `json:"to,omitempty"`
 }
 type Hit struct {
+	// Populated only for a response page. Canonical runs bind the
+	// corresponding edition and retain their original encoding.
+	Kind         string         `json:"kind,omitempty"`
+	Version      string         `json:"version,omitempty"`
 	MatchedUntil string         `json:"matched_through,omitempty"`
 	SelectedFile bool           `json:"selected_file,omitempty"`
 	Local        *LocalMatch    `json:"local_score,omitempty"`

@@ -13,7 +13,7 @@ python3 -B examples/research.py
 ```
 
 [The example](../examples/research.py) provisions a disposable loopback service,
-discovers API 1.1, creates an expiring client and starts with an empty library.
+discovers API 1.2, creates an expiring client and starts with an empty library.
 Two distinct reports and one repeated import lead to two results. Inspect the
 Results quotation at UTF-8 bytes `[8,63)`. A separate practice run has a missing
 source. The example cancels access, checks an export against its independent
@@ -22,11 +22,10 @@ is removed on exit. No provider, paid account or external license is required.
 
 ## Pick the smallest grant
 
-- To expose only a checked, shareable snapshot use **Settings → Providers →
-  Snapshot access**. [Snapshot clients](api.md) stay pinned to that run.
+- To expose only a checked, shareable snapshot use **Settings → Share last snapshot** after opening the run. [Snapshot clients](api.md) stay pinned to that run.
 - For a trusted application, create a **dedicated library**. An operational client
   can see existing and future questions and records in that library. Sign in as
-  owner, then use **Settings → Providers → Application access**. Pick the minimum
+  owner, then use **Settings → Application access**. Pick the minimum
   scopes and a short lifetime. Keep the client ID to revoke it. Transfer the
   token once over a private channel. Do not store it in a notebook, URL, shell
   history, shared configuration, model prompt or browser storage.
@@ -44,6 +43,9 @@ is removed on exit. No provider, paid account or external license is required.
 | Scope | Access |
 |---|---|
 | `records:read` and `search:local` | Required pair. Questions, new local runs, metadata, gaps, diffs and paging. |
+| `bibliography:read` | Indexed authors, keywords and selected publication fields. Excludes source notes. |
+| `notes:write` | Write an unresolved interpretation. No evidence confirmation or review approval. |
+| `research:public` | Requires `discovery:run` and one to eight owner-approved public questions. One use each. |
 | `import:write` | Add permitted records to this library. |
 | `passages:read` | Inspect permitted passages, integrity and source observations. No grant overrides rights. |
 | `review:read` | With passages, read reviews, findings and study relationships. |
@@ -53,6 +55,31 @@ is removed on exit. No provider, paid account or external license is required.
 | `monitor:run` | With monitor read, discovery and one approved `watch` ID, start a due slot. |
 | `discovery:run` | Preview and run the fixed offline exercise, inspect progress and cancel own job. |
 | `search:public` | Also needs discovery and the owner's exact reviewed plan. Single use, no provider secrets, probes or downloads. |
+
+## Delegate public research
+
+Start with an isolated library, short lifetime and [reviewed connections](connections.md).
+An owner can select **Allow one public search**, enter the public words, select
+the destinations and confirm the disclosure. The application receives a bearer,
+never a provider credential. For API provisioning add the following fields to
+the working grant above, replacing its scopes. This authorizes personal storage of
+returned metadata. The example caps one page apiece at three starts in total.
+
+```json
+{
+  "scopes":["records:read","search:local","discovery:run","research:public"],
+  "research":[{"query":"cloud temperature","sources":["arxiv","crossref","datacite"],
+               "requests":3,"bytes":6291456,"seconds":30}]
+}
+```
+
+Each entry must have explicit sources, requests, bytes and seconds. Repeating
+`{"query":"cloud temperature"}` with the original idempotency key retrieves
+the job receipt. A fresh submission consumes a separate authorization. When
+several entries have the same wording, submit the entire authorized entry.
+A changed policy, expired session or different request cannot extend access.
+The automatic pool and installation limits still apply. Exclude destinations
+that require a session input. Standing updates use [separate watches](watches.md).
 
 ## Use a trusted service
 
@@ -81,16 +108,19 @@ from getpass import getpass
 from examples.research import Client
 
 app = Client("http://127.0.0.1:8762", getpass("Application token "))
-qid = app.call("/v1/searches", {"original": "How hot was the canopy?",
-                                "query": "shade canopy temperature"}, want=201)["question"]
-base = "/v1/searches/" + qid
-preview = app.call(base + "/preview", {})
-assert preview["external_attempts"] == 0
-job = app.call(base + "/runs", {"mode": "local", "plan": preview["plan"]}, want=202)
-run = app.wait(job["job"])["run"]
+summary = app.research("shade canopy temperature", local=True)
+run = summary["run"]
 coverage = app.call("/v1/runs/" + run + "/coverage")
 hits = list(app.publications(run))
 ```
+
+On a public grant use `app.research("cloud temperature", key="cloud-run-01")`.
+The helper waits for a returned job and reads the first five hits. On a
+timeout inspect Activity or retry the identical intent with the same key.
+`app.import_file(path, rights)` accepts a deliberately selected local Path.
+See [the executable local example](../examples/engine.py) for permissions,
+duplicate detection, passage checks, revocation and replay. No provider access is
+required for that example.
 
 ## Request and replay rules
 

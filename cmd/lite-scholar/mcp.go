@@ -22,7 +22,7 @@ func (c *apiClient) tools() fields {
 			continue
 		}
 		props, required := a.input()
-		tools = append(tools, fields{"name": a.name, "description": a.description, "inputSchema": fields{"type": "object", "properties": props, "required": required, "additionalProperties": false}, "annotations": fields{"readOnlyHint": a.level == 0, "openWorldHint": a.name == "discovery" || a.name == "run_watch", "destructiveHint": a.name == "cancel"}})
+		tools = append(tools, fields{"name": a.name, "description": a.description, "inputSchema": fields{"type": "object", "properties": props, "required": required, "additionalProperties": false}, "annotations": fields{"readOnlyHint": a.level == 0, "openWorldHint": a.name == "discovery" || a.name == "run_watch" || a.name == "research" && c.level == 2, "destructiveHint": a.name == "cancel"}})
 	}
 	return fields{"tools": tools}
 }
@@ -129,4 +129,4 @@ func (c *apiClient) stdio(src io.Reader, dst io.Writer) int {
 	return 0
 }
 
-const bridgeVersion = "1.1.0"
+const bridgeVersion = "1.2.0"

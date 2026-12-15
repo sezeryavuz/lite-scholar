@@ -1,12 +1,63 @@
 # Save and check a local search
 
-After [building the app](../README.md#build-from-source), sign in and choose
-**New question**. Enter the words you want to match. Open **Question,
-languages and screening rules** to preserve the original research question
-and, if applicable, its Turkish wording. The query and the question can
-differ. Use **Screening rules and uncertainty** to describe the population,
-comparison, outcome, setting, eligible evidence and unresolved issues.
-These notes guide a reader's decisions.
+After [building the app](../README.md#build-from-source), open **Search**.
+Enter a topic, full question or identifier. By default it stays in this
+library. For a [connected search](connections.md#find-publications-from-an-empty-library),
+check the proposed public terms and sources first. Under **Search options**
+choose a publication interval, language code, domain or type. Missing dates
+are excluded from publication intervals. The original wording is preserved.
+Unicode words are lowercased and deduplicated without automatic translation.
+The local engine uses SQLite FTS5. Connected rankings combine permitted
+local matches and source ranks. Family votes do not establish study independence.
+
+## Bring your own records
+
+1. Open **Library**. Select or drop up to 20 permitted files. The service
+   identifies text, digital PDF, CSL-JSON arrays, BibTeX and RIS. The
+   [reduced profile](private-service.md) takes UTF-8 text and CSL-JSON only.
+   Unsupported or malformed files may need conversion. Each file has a
+   separate result. Keep files with different permission terms in separate batches.
+2. Confirm storage, indexing and display. Set a rights basis and any expiry
+   in **Permissions and optional metadata**. Grant quotation, sharing or
+   hosted storage only when independently permitted. A license string in
+   the document never grants a right. [Manage retention](storage.md).
+3. For text and PDF the reader uses bounded PDF information and explicit
+   labels on the first page, up to 40 lines within 16 KiB. It recognizes
+   Title, Authors (semicolon separated), DOI, Date, Version, Language,
+   Type, Abstract, Journal or Conference, Publisher, Volume, Issue, Pages,
+   Keywords, License and Related identifiers. Use one value per line with
+   a colon after its label. Unlabeled first lines are candidates. Missing
+   titles can remain unresolved. A DOI conflict requires review.
+4. Select a title and open **Metadata and versions**. Review the origin of
+   each value and compare related records by file, family, DOI or title.
+   Corrections to eligible local files create an edition. Bibliographic
+   records and provider statements remain separate. Earlier quotations and
+   decisions stay bound to their original bytes. Preserve original files
+   according to your rights. [OCR](ocr.md) requires visual inspection.
+5. Enter a DOI or supported HTTPS publication link for DOI, arXiv, PubMed,
+   PMC or OpenAlex. Only the identifier is used for a lookup. Arbitrary
+   pages and redirects are never fetched. A private file is never submitted
+   to a metadata service. Inspect the returned record before linking editions.
+   A match to a DOI does not transfer full-text rights.
+
+**Activity** reopens a run. **Refresh search** saves another snapshot.
+**Resume gaps** uses earlier successful work when compatible. A changed
+source set, expired cursor or different selection may require a fresh search.
+Compare the old and new snapshots before interpreting a missing result.
+
+## Design references
+
+[Zotero intake](https://www.zotero.org/support/adding_items_to_zotero)
+and [duplicate review](https://www.zotero.org/support/duplicate_detection)
+informed separate candidate and correction steps. [Paperless-ngx](https://docs.paperless-ngx.com/usage/)
+demonstrates file intake. Here files require explicit local selection.
+[Semantic Scholar](https://www.semanticscholar.org/product/api/tutorial)
+illustrates limiting requested fields. The [arXiv MCP server](https://github.com/blazickjp/arxiv-mcp-server)
+illustrates separating search from reading. LiteScholar uses a compact page,
+then an edition or passage on demand. Only reviewed fields survive source
+projection. No external service is required for local extraction.
+
+The following historical exercises use `bin/lite-scholar serve --practice-ui --port 0 --data "$(mktemp -d)"` in an isolated library. The production interface is English. Multilingual records, historical strategies and the [expert API](api.md#save-a-reviewed-strategy) remain available.
 
 ## A two-language exercise
 

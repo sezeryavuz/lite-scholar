@@ -65,7 +65,15 @@ int main(int argc,char **argv){
     if(!d||FPDFDoc_GetAttachmentCount(d)!=0)return 17;
     int count=FPDF_GetPageCount(d);
     if(count<1||count>200||selected<0||selected>count)return 18;
-    emit("LSP3",4);number(count);
+    emit("LSP4",4);number(count);
+    // Fixed metadata allowlist, bounded UTF-16LE, never a path or action.
+    const char *keys[]={"Title","Author","Keywords"};
+    for(int k=0;k<3;k++){
+        unsigned short value[1024]={0};
+        unsigned long size=FPDF_GetMetaText(d,keys[k],value,sizeof(value));
+        if(size>sizeof(value)||size%2)size=0;
+        number(size);emit(value,size);
+    }
     int total=0;
     for(int i=0;i<count;i++){
         if(selected && selected!=i+1)continue;

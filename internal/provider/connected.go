@@ -120,6 +120,7 @@ func (p Plan) Templates(c *Connections, now time.Time) ([]Template, error) {
 }
 
 type Execution struct {
+	Research    *Selection
 	Automatic   bool
 	Connections *Connections
 	Store       *library.Store
@@ -187,6 +188,21 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 			return x.run, err
 		}
 	}
+	if e.Research != nil {
+		x.selection = e.Research
+		x.run.Sources = append(x.run.Sources, e.Research.Gaps...)
+		if err = e.Guard(func() error {
+			hits, c, err := e.Research.Local(st, q)
+			if err != nil {
+				return err
+			}
+			x.lists["library"] = hits
+			x.run.Sources = append(x.run.Sources, c)
+			return nil
+		}); err != nil {
+			return x.run, err
+		}
+	}
 	ctx = WithCallerCheck(ctx, func() bool { return e.Guard(nil) == nil })
 	available := -1
 	var location Record
@@ -221,6 +237,10 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 			continue
 		}
 		g := Grant{Actor: e.Actor, Library: st.Library, Project: st.Library, Run: x.run.ID, Generation: "anonymous", Plan: key, Start: start, Expiry: start.Add(time.Minute), Limits: policy.Default(), Manual: !e.Automatic, File: t.File, Probe: p.Probe, Rights: "personal metadata/1"}
+		if e.Research != nil {
+			g.Limits = e.Research.Limits
+			g.Expiry = start.Add(time.Duration(e.Research.Seconds) * time.Second)
+		}
 		if p.Mode == "practice" && a.Provider == "datacite" {
 			addGap("practice · simulated source outage")
 			continue
@@ -317,7 +337,9 @@ func (e Execution) Discover(ctx context.Context, p Plan, q library.Question) (li
 				}
 			}
 		}
-		if !keep && !selection && a.Op != "recent" && len(resp.Page.Items) > 0 {
+		// An account balance probe must never appear as a topical hit.
+		balanceOnly := e.Research != nil && e.Research.Identifier == "" && a.Provider == "openalex" && a.Op == "resolve"
+		if !keep && !selection && !balanceOnly && a.Op != "recent" && len(resp.Page.Items) > 0 {
 			err = e.Guard(func() error { return x.keepPublic(q, t, &resp) })
 			if err != nil {
 				if err != library.Invalid && err != library.Denied && err != library.Capacity {

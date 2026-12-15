@@ -81,6 +81,9 @@ func describe(t reflect.Type, models M) M {
 		return M{"type": "object", "additionalProperties": describe(t.Elem(), models)}
 	case reflect.Struct:
 		name := t.Name()
+		if t == reflect.TypeFor[library.Description]() {
+			name = "PublicationDescription"
+		}
 		if t == reflect.TypeFor[provider.Profile]() {
 			name = "SourceProfile"
 		}
@@ -125,10 +128,11 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{Shelf{}, Collection{}, library.Description{}, provider.Research{}, Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
+		"note":        "run=string edition?=string claim=string reason=string",
 		"identity":    "service=string version=string metadata_only?=boolean contract=string health=string ready=string authentication=string credentials=string payable_usd=integer challenge?=string expires?=string origin?=string",
 		"problem":     "type=string title=string status=integer instance=string request_id?=string error=errorDetail",
 		"session":     "library=string csrf?=string announcements?=boolean briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
@@ -138,15 +142,16 @@ func models() M {
 		"revocation":  "actor=string", "sourceLimits": "provider=string disabled?=boolean rate?=number confirm?=string",
 		"limits": "limits=Limits reset?=boolean confirm?=string", "confirmation": "confirm?=string", "withdrawal": "edition=string confirm?=string",
 		"local":             "mode?=string revision?=integer plan?=string base?=string",
-		"job":               "job?=string state=string run?=string status_url?=string pages_processed?=integer",
+		"job":               "job?=string question?=string state=string run?=string status_url?=string pages_processed?=integer",
 		"sessionInput":      "operation=string provider=string value?=string remove?=boolean load?=boolean",
-		"capabilities":      "runtime_inputs=boolean sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
+		"researchResult":    "state=string job?=string status_url?=string run?=string question?=string total?=integer coverage_complete?=boolean sources?=Coverage[] confirm?=string expires?=string terms?=string providers?=string[] inputs?=string[] requests?=integer bytes?=integer seconds?=integer gaps?=Coverage[]? routes?=Query[] payable_usd?=integer",
+		"capabilities":      "metadata_only=boolean approved_searches=integer runtime_inputs=boolean sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
 		"watchList":         "enabled=boolean watches=Watch[]",
 		"watchApproval":     "request=WatchRequest confirm?=string",
 		"watchControl":      "action=string",
 		"watchState":        "id=string state=string",
 		"watchPreview":      "digest=string expires=string request=WatchRequest policy=string destinations=string[] retention=string[] forecast=Forecast[] remaining=Limits payable_usd=integer notice=string",
-		"delegation":        "operation=string library=string minutes=integer scopes=string[] watch?=string plan?=Plan confirm?=string",
+		"delegation":        "operation=string library=string minutes=integer scopes=string[] watch?=string plan?=Plan confirm?=string research?=Research[]",
 		"operationalClient": "token=string actor=string expires=string scopes=string[] role=string library=string",
 		"discovery":         "plan=Plan confirm?=string",
 		"disclosure":        "digest=string expires=string plan=Plan destinations=string[] session_inputs=string[] forecast=Forecast[] remaining=Limits deadline_seconds=integer payable_usd=integer notice=string",
@@ -157,7 +162,7 @@ func models() M {
 		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",
 		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
-		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[]", "imported": "edition=string count=integer",
+		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[] bibliography?=map:string", "imported": "edition=string count=integer",
 		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
 		"streamPreview": "digest=string hashes=map:string omissions=string[]? request=Export saved=boolean",
 		"exportChoice":  "run=string audience=string revision=integer format?=string",
@@ -179,6 +184,10 @@ func models() M {
 	responseModels(definitions)
 	describeClaim(definitions["claimRequest"].(M))
 	definitions["sessionInput"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true}
+	definitions["Collection"].(M)["required"] = []string{"name", "editions"}
+	research := definitions["Research"].(M)
+	research["required"] = []string{"query"}
+	research["additionalProperties"] = false
 	plan := definitions["Plan"].(M)
 	plan["required"] = []string{"mode", "pages", "question"}
 	plan["properties"].(M)["mode"] = M{"type": "string", "enum": []string{"practice", "connected"}}
@@ -186,13 +195,13 @@ func models() M {
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
 	definitions["upload"].(M)["properties"] = M{
 		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},
-		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (text, csl, pdf, bibtex or ris), title, version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
+		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (auto, text, csl, pdf, bibtex or ris), optional title, description (PublicationDescription), version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
 	}
 	// JSON Schema oneOf requires exactly one matching shape. A preview
 	// has no payload and a confirmed bundle always has a manifest.
 	definitions["Bundle"].(M)["required"] = []string{"schema", "request", "payloads", "hashes", "manifest"}
 	definitions["artifact"] = M{"oneOf": []M{schema("exportPreview"), schema("Bundle")}}
-	page := fields("total=integer next_cursor?=string")
+	page := fields("total=integer next_cursor?=string training?=boolean")
 	for key, prop := range definitions["Run"].(M)["properties"].(M) {
 		page["properties"].(M)[key] = prop
 	}
@@ -247,9 +256,12 @@ func describeOperation(op operation) M {
 	if op.Name == "brief" {
 		params = append(params, parameter("If-Match", "header", "string", false))
 	}
-	query := map[string]string{"brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"shelf": "text cursor lane limit", "related": "text cursor lane limit", "brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "coverage": "compact", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
+		if key == "compact" {
+			kind = "boolean"
+		}
 		if key == "revision" || key == "limit" || key == "start" || key == "end" || key == "number" {
 			kind = "integer"
 		}

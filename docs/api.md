@@ -28,6 +28,49 @@ fields in named objects. The schema itself allows additive changes. Keep
 session responses, tokens, transient lookup links and client grants out of
 logs and exported material.
 
+## Research API 1.2
+
+Use the [working grant and replay rules](integration.md). Send
+`POST /v1/research` with a fresh `Idempotency-Key` and
+`{"query":"shade canopy temperature","local":true}`. Drop `local` only
+when public disclosure is intended. A basic working token stays local.
+The service creates the question and result. Keep the returned identifiers.
+
+| Response | Next action |
+|---|---|
+| 200, `state=complete` | Read `run`. Check `coverage_complete` separately, even at zero hits. |
+| 200, `state=review` | Owner preview. Inspect `terms`, `providers`, `inputs`, `routes`, `gaps` and limits. Confirm the identical body plus `confirm` within five minutes under a fresh key. |
+| 202, `state=running` | Read `GET /v1/jobs/{job}` until terminal. Use `POST /v1/jobs/{job}/cancel` with `{}` and a fresh key to request cancellation. Earlier charges remain. |
+| 403, 409, 422 or 503 | Check the problem code, disclosure grant, changed intent or policy, supported URL, deadline and capacity. Never retry a dispatch with a changed key to bypass a refusal. |
+
+Optional fields are `sources` (profile IDs), `domain` (`academic`,
+`developments` or `all`), `kind`, `language`, `from` and `to` (publication
+dates), `pages` (1–4), `limit` (1–600, default 100), `requests` (1–48),
+`bytes` (1–12582912) and `seconds` (5–60). Use `citations:true` with a DOI
+and authorized OpenCitations. `balance_doi` allows a public DOI balance
+check before an anonymous OpenAlex topic request. Each connection can impose
+tighter limits. Set `base` to an earlier run to refresh the same search,
+adding `resume:true` for compatible incomplete provider work. A changed
+selection or time window can require a new search.
+
+- `GET /v1/runs/{run}/hits?limit=5&compact=true` shows edition IDs, source,
+  kind, family and rank where available. Continue with `cursor=` plus the
+  URL-encoded `next_cursor`. Inspect `/v1/runs/{run}/coverage` for receipts
+  and missing pages. Omit `compact` for permitted source observations.
+- `GET /v1/library` and `GET /v1/editions/{id}/related` accept `text`,
+  `lane`, `cursor` and `limit` (1–100). Check relation labels manually.
+  `GET /v1/activity` lists recent jobs. `POST /v1/collections` accepts
+  `name`, an ordered `editions` array of 1–100 IDs and an optional prior
+  collection run as `base`. It saves a new snapshot.
+- `POST /v1/imports` accepts multipart `file` plus `metadata` containing
+  `{"format":"auto","rights":{"retain":true,"display":true,"index":true,"basis":"authored"}}`
+  for original work. [Check intake rights](search.md) for other cases.
+  Owners can post a `PublicationDescription` to `/v1/editions/{id}/metadata`
+  to create a corrected local edition.
+- `POST /v1/notes` takes `run`, `edition`, `claim` and `reason`. Send the
+  current review revision in `If-Match`. The result stays unresolved.
+  Use the existing review and export interfaces for verified evidence.
+
 ## Try the disposable consumer
 
 Run `make build`, then `python3 scripts/client.py`. The [script](../scripts/client.py)

@@ -7,25 +7,20 @@ to session credentials, documents, additional pages or paid traffic.
 
 ## Try one offline
 
-Start a disposable instance using a built checkout.
+For a local exercise start `bin/lite-scholar serve --data "$(mktemp -d)" --port 0 --watches`
+and use the practice request below with a saved question ID. The production
+interface is reserved for actual searches. Automatic execution stays off
+unless explicitly authorized.
 
-```sh
-bin/lite-scholar serve --example --data "$(mktemp -d)" --watches
-```
-
-In **Search sources**, preview the offline exercise. Expand **Review a
-recurring search** and choose a frequency and maximum starts. Select
-**Dry run**. Review the exact route, allowed fields, dates and lifetime
-ceilings. Only **Authorize this schedule** saves it. Automatic mode requires
-an explicit checkbox. Otherwise use **Run due search** for each due slot.
-**Recurring searches** lists history and lets you pause, resume or revoke.
-
-For an independently authorized public watch, also enable a reviewed source
-using `--connect`. Use only one route with approved public terms. Review the
-provider's disclosure and retention terms separately. Restart without
-`--watches` to stop all execution. Previously approved watches remain stored,
-including their public terms. Do not display them to unauthorized users.
-The reduced private service does not start timers.
+For a reviewed public watch, use `scripts/start.sh --connect arxiv --watches`
+and search one public topic. Choose **Monitor** on a compatible single-source,
+one-page run. Expand **Review a recurring search**, choose the interval and
+ceiling and use **Dry run**. Check the disclosure, lifetime and cost. Only
+**Authorize this schedule** saves it. Explicitly opt in to automatic starts
+or use **Run due search**. **Activity → Scheduled searches** lists history
+and pause, resume and revoke controls. Restart without `--watches` to stop
+all execution. Previously approved schedules retain their public terms.
+The reduced service does not start timers.
 
 ## API
 

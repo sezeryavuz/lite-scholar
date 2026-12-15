@@ -36,6 +36,23 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 		fail(w, 403, "scope")
 		return
 	}
+	if k == "library" || k == "activity" || k == "editions" && op == "related" {
+		if p.Audience != "" || !p.allows("search:local") {
+			fail(w, 403, "scope")
+			return
+		}
+		if k == "activity" {
+			v, e = s.activity()
+		} else {
+			v, e = s.shelf(p, id, q)
+		}
+		if e != nil {
+			failure(w, e)
+		} else {
+			send(w, 200, v)
+		}
+		return
+	}
 	switch k {
 	case "watches":
 		if !p.allows("monitor:read") {
@@ -168,6 +185,16 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			// text even when the edition view itself is metadata-only.
 			run.Observations = nil
 		}
+		if q.Get("compact") == "true" {
+			run.Observations = nil
+			run.DiscoveryPlan = nil
+			run.Graph = nil
+			run.Context = nil
+			run.Windows = nil
+			for i, c := range run.Sources {
+				run.Sources[i] = library.Coverage{Source: c.Source, Operation: c.Operation, Status: c.Status, Reason: c.Reason, HTTP: c.HTTP, Observed: c.Observed, Skipped: c.Skipped, Attempts: c.Attempts}
+			}
+		}
 		if run.Status == "failed" && op == "hits" {
 			send(w, 503, run)
 			return
@@ -275,11 +302,23 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			}
 			total := len(run.Hits)
 			run.Hits = run.Hits[offset:end]
+			// Older libraries may have local snapshots that include
+			// demonstration records. Mark the page, never rewrite a run.
+			training := false
+			for i, h := range run.Hits {
+				if m, err := st.Edition(h.Edition); err == nil {
+					if p.Audience == "" && p.allows("search:local") {
+						run.Hits[i].Kind, run.Hits[i].Version = m.Kind, m.Version
+					}
+					training = training || m.Training()
+				}
+			}
 			v = struct {
 				library.Run
-				Next  string `json:"next_cursor,omitempty"`
-				Total int    `json:"total"`
-			}{run, next, total}
+				Next     string `json:"next_cursor,omitempty"`
+				Total    int    `json:"total"`
+				Training bool   `json:"training,omitempty"`
+			}{run, next, total, training}
 		default:
 			fail(w, 404, "not_found")
 			return
@@ -374,8 +413,10 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			m, err := st.Edition(id)
 			e = err
 			var authors, subjects []string
-			if e == nil && p.Role == "owner" && m.Rights.Index && m.Rights.Allows(st.Now()) {
+			var details map[string]string
+			if e == nil && p.Audience == "" && p.satisfies("search:local and bibliography:read") && m.Rights.Index && m.Rights.Allows(st.Now()) {
 				authors, subjects = m.Bibliography()
+				details = m.Details()
 			}
 			m.CSL = nil
 			if !p.allows("passages:read") {
@@ -386,6 +427,9 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 				m = sharedEdition(m, p.allows("passages:read"))
 			}
 			metadata := M{"edition": m, "warning": m.Warning(st.Now())}
+			if len(details) > 0 {
+				metadata["bibliography"] = details
+			}
 			if len(authors) > 0 {
 				metadata["authors"] = authors
 			}
@@ -509,6 +553,30 @@ func (s *Server) post(r *http.Request, p *Principal, b, file []byte, first *firs
 	k, id, op := parts(r.URL.Path)
 	if k == "watches" {
 		return s.watchAction(p, id, op, b)
+	}
+	if k == "collections" {
+		return s.collect(b)
+	}
+	if k == "notes" {
+		var n struct{ Run, Edition, Claim, Reason string }
+		if library.Decode(b, &n) != nil {
+			return errResult(library.Invalid)
+		}
+		return s.saveClaim(p, library.JSON(claimRequest{Run: n.Run, Edition: n.Edition, Claim: n.Claim, Reason: n.Reason, Stance: "unresolved", Form: "interpretation"}))
+	}
+	if k == "editions" && op == "metadata" {
+		var d library.Description
+		if p.Role != "owner" || library.Decode(b, &d) != nil {
+			return errResult(library.Invalid)
+		}
+		m, e := st.ReDescribe(id, d, p.Actor)
+		if e != nil {
+			return errResult(e)
+		}
+		return 201, M{"count": 1, "edition": m.ID}
+	}
+	if k == "research" {
+		return s.research(p, b)
 	}
 	if k == "discoveries" {
 		return s.discover(p, b)
@@ -793,12 +861,29 @@ func (s *Server) exportReply(w http.ResponseWriter, r *http.Request, p *Principa
 func (s *Server) importFile(r *http.Request, p *Principal, metadata, body []byte) (int, M) {
 	var info struct {
 		Title, Format, Version, Language, Identifier, Parent string
+		Description                                          library.Description
 		Rights                                               library.Rights
 	}
 	if len(body) == 0 || library.Decode(metadata, &info) != nil {
 		return errResult(library.Invalid)
 	}
 	_, parent, action := parts(r.URL.Path)
+	auto := info.Format == "" || info.Format == "auto"
+	if auto {
+		trimmed := bytes.TrimSpace(body)
+		switch {
+		case bytes.HasPrefix(body, []byte("%PDF-")):
+			info.Format = "pdf"
+		case bytes.HasPrefix(trimmed, []byte("[")):
+			info.Format = "csl"
+		case bytes.HasPrefix(trimmed, []byte("@")) && bytes.Contains(trimmed, []byte("{")):
+			info.Format = "bibtex"
+		case bytes.HasPrefix(trimmed, []byte("TY  -")):
+			info.Format = "ris"
+		default:
+			info.Format = "text"
+		}
+	}
 	if s.MetadataOnly && (action == "artifacts" || info.Format != "text" && info.Format != "csl") {
 		return 403, M{"error": M{"code": "metadata_only"}}
 	}
@@ -836,6 +921,25 @@ func (s *Server) importFile(r *http.Request, p *Principal, metadata, body []byte
 	}
 	var out []library.Edition
 	var e error
+	describe := func(text []byte, pdf map[string]string) error {
+		if info.Parent != "" || !auto && info.Title != "" && info.Description == (library.Description{}) {
+			return nil
+		}
+		d := info.Description
+		if info.Title != "" {
+			d.Title = info.Title
+		}
+		if info.Language != "" {
+			d.Language = info.Language
+		}
+		if info.Version != "" {
+			d.Version = info.Version
+		}
+		if !m.Rights.Index {
+			pdf = nil
+		}
+		return m.Describe(text, pdf, d)
+	}
 	switch info.Format {
 	case "pdf":
 		if !document.Available() || !m.Rights.Allows(s.Store.Now()) {
@@ -843,6 +947,9 @@ func (s *Server) importFile(r *http.Request, p *Principal, metadata, body []byte
 		}
 		doc, err := document.Read(r.Context(), document.Binary(), body, 0)
 		if err != nil {
+			return errResult(err)
+		}
+		if err := describe(doc.Text, doc.Metadata); err != nil {
 			return errResult(err)
 		}
 		m.Media = "application/pdf"
@@ -853,6 +960,9 @@ func (s *Server) importFile(r *http.Request, p *Principal, metadata, body []byte
 		m.Note += doc.Quality + " · visual review required"
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: doc.Text, Original: body}})
 	case "text":
+		if err := describe(body, nil); err != nil {
+			return errResult(err)
+		}
 		out, e = s.Store.Import([]library.Input{{Meta: m, Text: body}})
 	case "bibtex", "ris":
 		rows, err := exchange.Decode(info.Format, body, nil)
