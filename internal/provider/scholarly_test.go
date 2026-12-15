@@ -22,6 +22,21 @@ func scholarlyReply(body string) *http.Response {
 	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
 }
 
+func TestScholarlyTitleScreen(t *testing.T) {
+	for _, c := range []struct{ terms, lang, title, want string }{
+		{"exoplanet atmospheres", "en", "Earth atmospheres", "1/2"},
+		{"exoplanet atmospheres", "en", "EXOPLANET atmospheres", "2/2"},
+		{"exoplanet atmospheres", "en", "Exoplanetary atmosphere", "0/2"},
+		{"ÖTEGEZEGEN İKLİMİ iklimi", "tr", "Ötegezegen iklimi", "2/2"},
+		{"IŞIK", "tr", "Yıldız ışık eğrileri", "1/1"},
+		{"---", "tr", "Ötegezegen", ""},
+	} {
+		if got := titleTerms(Query{Terms: c.terms, Language: c.lang}, c.title); got != c.want {
+			t.Errorf("title screen %s, want %s", got, c.want)
+		}
+	}
+}
+
 func TestScholarlyTopicRoutes(t *testing.T) {
 	for _, id := range []string{"crossref", "arxiv", "openalex"} {
 		q := Query{Provider: id, Op: "search", Tag: "topic", Terms: "exoplanet atmospheres", Language: "en"}
@@ -33,7 +48,7 @@ func TestScholarlyTopicRoutes(t *testing.T) {
 		v := tm.Parameters
 		switch id {
 		case "crossref":
-			if v.Get("query.bibliographic") != q.Terms || v.Get("filter") != "type:journal-article" || v.Get("rows") != "10" || v.Get("cursor") != "*" || !strings.Contains(v.Get("select"), "updated-by") {
+			if v.Get("query.bibliographic") != q.Terms || v.Get("filter") != "type:journal-article" || v.Get("rows") != "10" || v.Get("sort") != "score" || v.Get("order") != "desc" || v.Get("cursor") != "*" || !strings.Contains(v.Get("select"), "updated-by") {
 				t.Fatal("journal selection")
 			}
 		case "arxiv":
@@ -90,6 +105,9 @@ func TestScholarlyMixedCoverage(t *testing.T) {
 	if err != nil || starts != 3 || r.Complete || len(r.Hits) != 3 || len(r.Observations) != 4 || len(r.Sources) != 3 {
 		t.Fatalf("mixed %v starts=%d hits=%d receipts=%d", err, starts, len(r.Hits), len(r.Observations))
 	}
+	if r.Observations[0].Fields["title_terms"] != "2/2" || r.Observations[2].Rank != 0 || r.Observations[2].Fields["title_terms"] != "" {
+		t.Fatal("confused a DOI lookup with topic discovery")
+	}
 	if r.Observations[0].Rank != 2 || r.Observations[1].Rank != 3 || r.Observations[3].Rank != 2 {
 		t.Fatal("source positions shifted")
 	}
@@ -111,6 +129,9 @@ func TestScholarlyMixedCoverage(t *testing.T) {
 			}
 		} else if m.Date != "2024-03" || m.Basis == "index" || m.Language != "tr" || !strings.Contains(m.Title, "Ötegezegen") {
 			t.Fatal("date or language")
+		}
+		if h.Votes["openalex"] != 0 {
+			t.Fatal("identifier lookup increased a family's score")
 		}
 		families[h.Family]++
 	}

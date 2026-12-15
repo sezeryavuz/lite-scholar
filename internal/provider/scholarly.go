@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"github.com/sezeryavuz/lite-scholar/internal/library"
 )
@@ -17,6 +19,36 @@ func scholarly(id string) bool {
 		return true
 	}
 	return false
+}
+
+// Compare distinct literal words in the approved route against one title.
+// This cue never changes provider position, coverage or study grouping.
+func titleTerms(q Query, title string) string {
+	tokens := func(s string) map[string]bool {
+		if q.Language == "tr" {
+			s = strings.ToLowerSpecial(unicode.TurkishCase, s)
+		} else {
+			s = strings.ToLower(s)
+		}
+		words := map[string]bool{}
+		for _, word := range strings.FieldsFunc(s, func(c rune) bool {
+			return !unicode.IsLetter(c) && !unicode.IsNumber(c) && !unicode.IsMark(c)
+		}) {
+			words[word] = true
+		}
+		return words
+	}
+	query, observed := tokens(q.Terms), tokens(title)
+	if len(query) == 0 {
+		return ""
+	}
+	found := 0
+	for word := range query {
+		if observed[word] {
+			found++
+		}
+	}
+	return strconv.Itoa(found) + "/" + strconv.Itoa(len(query))
 }
 
 // The stage and path are adapter constants and bounded array positions only.

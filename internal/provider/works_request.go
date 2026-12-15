@@ -98,7 +98,9 @@ func worksRequest(t *Template) error {
 		}
 		put("query.bibliographic", q.Terms)
 		put("select", "DOI,title,type,issued,author,container-title,update-to,updated-by")
-		t.Loss = "journal articles only · ten citations per page · language and full references not requested · review relevance and notices"
+		put("sort", "score")
+		put("order", "desc")
+		t.Loss = "journal articles only · ten citations by provider score · terms can match separately · language and full references not requested"
 	case "title":
 		put("query.title", q.Terms)
 		t.Loss = "title words only · review phrase and Boolean loss"

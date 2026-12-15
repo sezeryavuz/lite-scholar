@@ -22,7 +22,7 @@ def approved(preview, plan):
     return (url.scheme == "https" and url.netloc == "api.crossref.org" and url.path == "/works"
             and not url.fragment and parse_qs(url.query, keep_blank_values=True, strict_parsing=True) == {
                 "cursor": ["*"], "query.bibliographic": [TOPIC], "rows": ["10"],
-                "filter": ["type:journal-article"],
+                "filter": ["type:journal-article"], "sort": ["score"], "order": ["desc"],
                 "select": ["DOI,title,type,issued,author,container-title,update-to,updated-by"]})
 
 

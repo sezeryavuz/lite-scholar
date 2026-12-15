@@ -266,7 +266,7 @@ async function openRun(id,target){
   const count=new Set(hits.map(h=>h.study).filter(Boolean)).size
   const threads=new Set(hits.filter(h=>h.lane==='discussion'&&h.source!=='local'&&!h.selected_file).map(h=>h.family)).size
   $('coverage').replaceChildren(detail(coverage+' · '+quantity(count,'linked trial')+' · '+quantity(threads,'thread'),
-    ...run.sources.map(c=>el('p',[c.source,c.status,c.source==='oai_demo'?c.operation:'',quantity(c.observed||0,'observation'),c.omitted?c.omitted+' omitted locally':'',removedListings(c),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+(c.operation==='context'?' unvisited or unverified':' pending'):'',c.translation_loss,c.provider_translation?'Provider translation · '+c.provider_translation:'',c.selected_ids?.length?'Selected IDs · '+c.selected_ids.join(', '):'',c.request].filter(Boolean).join(' · '))),
+    ...run.sources.map(c=>el('p',[c.source,c.status,c.source==='oai_demo'||run.mode==='connected'?c.operation:'',quantity(c.observed||0,'observation'),c.omitted?c.omitted+' omitted locally':'',removedListings(c),c.reason,c.checkpoint,c.preserved?'retained · '+(c.finished||'check time unavailable'):'',quantity(c.attempts||0,'attempt'),c.cache&&c.cache!=='not cached'?'cache '+c.cache:'',c.shared_receipt?'shared request · counted once by the installation':'',c.page?'page '+c.page:'',c.total!=null?'source total '+c.total:'',c.frontier?.length?c.frontier.length+(c.operation==='context'?' unvisited or unverified':' pending'):'',c.translation_loss,c.provider_translation?'Provider translation · '+c.provider_translation:'',c.selected_ids?.length?'Selected IDs · '+c.selected_ids.join(', '):'',c.request].filter(Boolean).join(' · '))),
     el('p','Gaps and undated records require review. Threads, news and datasets add no independent trial confirmations.')))
   if(['simulation','context'].includes(run.mode)&&run.sources.some(x=>x.source==='hn_search'||x.source==='hn_official')) {
     const actions=row()
@@ -295,6 +295,7 @@ async function openRun(id,target){
   if(run.mode==='simulation'&&seeds.length)$('coverage').append(button('Trace citations',()=>pickGraph(seeds)))
   if(run.discovery_plan&&run.mode==='connected'){
     const current=run
+    titleScreen(current,$('coverage'))
     const actions=row(button(localize('Preview public refresh','Dış yenilemeyi önizle'),()=>previewPublic({...current.discovery_plan,base:current.id,resume:false})))
     if(!run.coverage_complete&&!run.discovery_plan.file_sha256)actions.append(button(localize('Preview missing routes','Eksik istekleri önizle'),()=>previewPublic({...current.discovery_plan,base:current.id,resume:true})))
     $('coverage').append(actions)
@@ -344,6 +345,10 @@ function filterLane(lane) {
     b.dataset.edition=h.edition
     const version=depositFacts(h)?.version
     b.append(el('small',h.lane+'  /  '+(h.date||'undated')),el('strong',h.title),el('span',[h.selected_file?'Local file · selected separately':h.source,version?'Version '+version:'',h.status,h.study].filter(Boolean).join(' · ')))
+    if(run.mode==='connected'){
+      const scores=(run.observations||[]).filter(o=>o.edition===h.edition&&o.fields?.title_terms)
+      if(scores.length)b.append(el('small',localize('Title words','Başlık sözcükleri')+' · '+scores.map(o=>[o.variant,o.fields.title_terms].filter(Boolean).join(' ')).join(', ')))
+    }
     if(h.date_review)b.append(el('div','Date review · '+h.date_review,'warning'))
     $('list').append(b)
   }
@@ -403,7 +408,8 @@ async function inspect(h,jump,evidenceID,target){
   const pdfNote=m.source==='local'&&m.media==='application/pdf'&&m.tool?.startsWith('PDFium ')&&m.note?.endsWith(reviewHint)
   if(m.note)out.append(el('p',pdfNote?'PDF extraction at import · '+m.note.slice(0,-reviewHint.length):m.note))
   savedAnnouncement(out,m)
-  academicDetails(out,h)
+  if(run.mode==='connected')scholarlyDetails(out,h,m)
+  else academicDetails(out,h)
   editionCopy(out,h,m)
   depositDetails(out,h)
   productDetails(out,h)

@@ -156,6 +156,8 @@ func projectPublicRecord(t Template, r Record, practice, hosted bool) (library.E
 		fields["work_type"] = r.Work.Kind
 		fields["authors"] = bibJoin(r.Work.Authors)
 		fields["publication_precision"] = r.Work.Precision
+		fields["retraction_flag"] = r.Work.Retracted
+		fields["pulled_flag"] = r.Work.Pulled
 		fields["updated"] = r.Updated
 		if r.Work.Kind == "preprint" || r.Work.Kind == "dataset" {
 			m.Kind = r.Work.Kind
@@ -283,6 +285,18 @@ func (x *simulationState) keepPublic(q library.Question, t Template, resp *Respo
 		}
 		inputs = append(inputs, library.Input{Meta: m, Text: resp.Page.Text, Original: resp.Original})
 		o := library.Observation{ID: library.ID("obs"), Route: library.Digest(t), Rights: m.Rights.Basis, Basis: m.Basis, Kind: m.Kind, Provider: a.Provider, Adapter: t.Mapper, Native: m.Native, Variant: a.Language, Rank: max(index+1, r.PagePosition) + a.Page*pageSize(a), Reason: x.run.Mode + " · " + a.Op, Captured: captured, Fields: fields}
+		if scholarly(a.Provider) {
+			switch a.Op {
+			case "resolve", "locate", "notices":
+				// Identifier confirmations have provenance but no search rank.
+				o.Rank = 0
+				o.Reason = a.Op + " lookup"
+			case "search":
+				if a.Tag == "topic" {
+					fields["title_terms"] = titleTerms(a, m.Title)
+				}
+			}
+		}
 		o.Digest = library.Digest([]any{m, fields})
 		observations = append(observations, o)
 	}
