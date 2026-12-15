@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add API 1.2 unified research, explicit destination and budget review,
+  exact one-use working grants, compact results and resumable coverage.
+- Add automatic local intake, PDF metadata, field origins, version-preserving
+  corrections, collections and scoped unresolved notes. Rebuild the PDF
+  helper with the service. The research schema and ledger are unchanged.
+- Provide a four-view English interface for supervision and one operation
+  across REST, CLI, Python and stdio MCP. Put exercises behind `--practice-ui`.
+  Use `scripts/start.sh` for a separate private installation.
+
 - Add ten-record scholarly topic pages, an OpenAlex DOI citation lookup,
   record-level diagnostics and title word counts. Preserve independent
   ranks and distinguish reported journal DOIs from preprint versions.

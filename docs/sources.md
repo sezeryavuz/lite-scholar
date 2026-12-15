@@ -2,7 +2,7 @@
 
 ## Inspect a route offline
 
-Open **Settings → Providers** as the owner. Expand a source, its **Origin and terms** and an operation. Inspect the disclosure and limits before trying the separate discovery simulator. Opening settings uses the local installation only. Source links in this view are inert. For the separate manual HTTPS path check [connection eligibility](connections.md). The offline catalog documents parser support. Only the runtime capability view reflects startup configuration, and a preview is required before any provider request.
+Production **Settings** lists each profile and its connection status. See the [owner guide](connections.md) and [unified search](api.md#research-api-12). The simulator procedures below use `bin/lite-scholar serve --practice-ui --data "$(mktemp -d)" --port 0` in isolation. In this mode **Settings → Providers** exposes the offline catalog for testing. No exercise is live acceptance.
 
 For a machine-readable register run the following in a [built checkout](../README.md#build-from-source). The command reads embedded public data. It needs no library, connection or account.
 

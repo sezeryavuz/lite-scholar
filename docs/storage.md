@@ -49,7 +49,7 @@ saved records. A posture change cannot convert a local library for hosting.
   95% inspect disposable files and recheck each operation. Disk or quota
   pressure can block work earlier. [Read-only export](api.md#export-when-space-is-tight)
   remains available. Deleting rows need not shrink a database file.
-- Settings → Providers → Storage shows the current breakdown. Preview lists
+- Settings → Storage shows the current breakdown. Preview lists
   eligible classes and age or size reasons. It excludes saved evidence,
   permissions, quotas, recovery and unrecognized entries. A changed file,
   unexpected owner, link or pending reservation invalidates cleanup.
@@ -112,7 +112,7 @@ GOFLAGS=-tags=sqlite_fts5,sqlite_omit_load_extension go test -count=1 -run 'Test
 
 ## Reading operator status
 
-In **Settings → Providers**, expand **Operator status**. The owner sees
+In the offline maintainer interface, expand **Settings → Providers → Operator status**. Production owners can also inspect `GET /v1/owner/providers`. The owner sees
 pending work, interrupted jobs, steps and outstanding gaps, the age of the
 last completed offline copy, and summary counts for each source. The newest
 100 snapshots are the reporting window. A notice identifies a truncated

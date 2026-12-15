@@ -5,6 +5,24 @@ after changes. Provider tests and assessment data are synthetic. The public
 checks do not establish independent judgments, grant data rights or authorize a
 release.
 
+## Agent and research workflow
+
+2026-12-15, full native macOS arm64 build. The following rows update the
+interface and grant boundaries of older milestones. Recorded failures and
+scientific review dependencies below still apply.
+
+| Area | Revision | State | Evidence or next gate |
+|---|---|---|---|
+| Fresh library, import, access, restart and offline replay | `a5456f0` | passed locally | [One working client](../examples/engine.py), three reports, duplicate imports, passage, two revoked grants, identical export. |
+| One search, authorization, disclosure and gaps | `a5456f0` | passed offline | [Route and discovery tests](../internal/provider/research_test.go) cover 16 topic profiles, duplicate destinations, two responding sources, 429, missing inputs, balance and result limits. [Grants](../internal/server/research_test.go) reject altered requests and reuse after dispatch. |
+| Interface and mobile | `a5456f0` | passed locally | [Chrome](../scripts/engine.cjs) with no provider requests, 1390, 375 and 320 CSS pixels, both color schemes, keyboard, file batch, screening, reader, disclosure refusal and revocation. Broader assistive technology review remains open. |
+| Data and permissions | `a5456f0` | passed locally | [Intake](../internal/server/intake_research_test.go), restricted fields, [REST](../scripts/client.py), [16, 22 and 25 listed CLI and MCP tools](../scripts/bridge.py). New records do not change the research schema or quota ledger. |
+| Integrity and upgrade | `a5456f0` | passed locally | [Study](../scripts/study.py) includes a physical PDF page, dissent and three identical replays. [Recovery](../scripts/recovery.py) with prior `1862b71` reproduced the original digest in three time zones. [Measurements](measurements.md#standalone-agent-exercise). |
+| Earlier regression pass | `9a940bc` | passed locally | `make check race`, ten packages in each pass, provider suite with OS outbound denial and `npm test`. Fixed a response schema collision and restored the limited reader projection. Subsequent targeted tests covered destination overlap and publication types. Check the Verify run on the exact head for both native targets and Docker. |
+| Live integration | `a5456f0` | untested | No live request in this iteration. The [prior samples](connections.md#scholarly-topic-checks) do not certify unified discovery or ranking. Review credentials, current rights, provider terms and quota before activation. |
+| Reduced deployment | `a5456f0` | untested on a hosted service | Local metadata only. New deployment, operating budget and backup verification require separate operator decisions. |
+| External dependencies and omissions | `a5456f0` | blocked or optional | [Held profiles](connections.md#source-matrix), independent multilingual relevance, OCR and citation review, additional package verification and release decisions remain separate. No general URL fetcher, remote MCP or model service. |
+
 ## Scholarly discovery
 
 2026-12-15 UTC. See [source-specific receipts and limits](connections.md#scholarly-topic-checks).

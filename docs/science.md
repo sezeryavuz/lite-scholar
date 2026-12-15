@@ -161,7 +161,7 @@ earlier thread.
 
 ## Review a cited summary
 
-Start `bin/lite-scholar serve --briefs --example --data "$(mktemp -d)"` on loopback. Only the signed-in owner can open **Findings → Review cited summary**. In a new study, enter the scope when comparing words in context, then attach that evidence to your paraphrase or interpretation. The view lists the original statements with their exact quotations. It makes no new inference, accepts no prompt and uses no model. Nothing runs in the background.
+Start `bin/lite-scholar serve --practice-ui --briefs --example --data "$(mktemp -d)"` on loopback. Only the signed-in owner can open **Findings → Review cited summary**. In a new study, enter the scope when comparing words in context, then attach that evidence to your paraphrase or interpretation. The view lists the original statements with their exact quotations. It makes no new inference, accepts no prompt and uses no model. Nothing runs in the background.
 
 * Check the coverage label and pending records first. In the sample, only the plot A finding has a confirmed quotation. The opposing abstract, discussion and unsupported claim stay separate. An unchecked notice status means the source still needs verification.
 * Follow **Inspect ev1 in e2**. Verify the edition, scope, passage and any original file. For each sentence, check whether the passage actually supports the words, considering population, method, limitations and direction. Retain challenges and conflicting observations. Do not count related versions as replications.

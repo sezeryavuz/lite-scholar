@@ -64,31 +64,47 @@ See the [evidence register](acceptance.md#scholarly-discovery).
 
 ### Find publications from an empty library
 
-After building, start the full service with only the intended profile.
-The following command creates an empty directory. Keep its path to reopen.
+Use a trusted full installation. Read the access and retention row for each source
+before enabling it. The following setup enables anonymous preprints, journal
+metadata and DOI registrations. It does not itself submit a question.
 
 ```sh
-study=$(mktemp -d)
-bin/lite-scholar serve --data "$study" --port 0 --connect arxiv
+scripts/start.sh --connect arxiv,crossref,datacite
 ```
 
-1. Open the printed loopback address. Enter the one-time code locally.
-   Save a question with **Search locally**. An empty library is expected.
-2. In **Search sources**, select `arxiv`, `search`, tag `topic`, query
-   language `en`, one page and only separately approved public words.
-   Leave the identifier empty. The equivalent route is
-   `{"provider":"arxiv","operation":"search","tag":"topic","terms":"exoplanet atmospheres","language":"en"}`.
-3. **Preview public search** shows the destination. Only **Allow and send**
-   starts discovery. Check permission and cost first. Every new page,
-   test, refresh and identifier lookup can consume a separate allowance.
-4. Check partial coverage and **Original result lists**. Inspect the source
-   ID, author, version, first submission and revision time in the reader.
-   A reported journal DOI is a lead. A local search of saved metadata can
-   miss candidates returned from abstracts. Preserve the original snapshot.
-5. Export locally, retain the approved digest separately, then stop and
-   reopen with `bin/lite-scholar serve --data "$study" --port 0`. Open the
-   saved run from **Library** without refreshing. The reduced service
-   supports a [separate, rights-reviewed citation import](private-service.md#move-a-reviewed-citation).
+1. Open the printed address. Sign in locally. **Settings** shows the enabled
+   profiles, pauses and remaining capacity. No account or API key is needed
+   for these three profiles.
+2. Enter a public topic such as `exoplanet atmospheres` in **Search**.
+   Check the recipients, normalized words and transfer ceiling in the preview.
+   Choose **Approve and search** only if you permit public disclosure and
+   personal retention. Choose **Search library only** for a private run.
+3. Check coverage for each source. Under **Source rankings**, compare title
+   overlap with the original provider order. A journal DOI reported by a
+   preprint still needs verification. Save the reviewed export digest separately.
+4. Reopen the same data with `scripts/start.sh` and use **Activity** to
+   inspect the original results without another request.
+
+### Account and credential choices
+
+Setup references checked on 2026-12-15. See the [source matrix](#source-matrix)
+for operation-level documentation and earlier review dates. No paid operation
+is enabled. Free access remains subject to shared quotas, terms and availability.
+
+| Intended use | What the owner supplies |
+|---|---|
+| [arXiv](https://info.arxiv.org/help/api/user-manual.html), [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/), [DataCite](https://support.datacite.org/docs/rate-limit) | No account. Optionally choose `crossref_polite` instead of `crossref` with a public contact in the Agent header. Overlapping requests are deduplicated. |
+| [OpenAlex](https://help.openalex.org/api/authentication/) | Enable `openalex` without a key. Resolve a DOI directly. For a topic, supply a public balance-check DOI under **Search options**. A missing allowance blocks the metered search. Account keys and prepaid overflow remain disabled. |
+| [PubMed](https://www.ncbi.nlm.nih.gov/books/NBK25497/) and [PMC ID converter](https://pmc.ncbi.nlm.nih.gov/tools/id-converter-api/) | Register the public tool contact with NCBI first. Select `pubmed` for search and summaries, `pmc_id` for identifier mapping. The PMC contact is public in the upstream URL. No NCBI API key is accepted. |
+| [OpenCitations](https://opencitations.net/accesstoken/) | Use `opencitations` anonymously or obtain a personal free token. Set it in the source settings. Use DOI citation expansion for incoming and outgoing links. |
+| OpenAIRE, DOAJ and TR Dizin | No account on the admitted metadata routes. DOAJ checks an activity window with local filtering, with possible reporting lag. Archive copies require [a separate decision](#route-examples). |
+| Public technical and news sources | No account on the listed routes. `hn_search` finds stories. `github` uses a public project topic. `stack` checks technical questions. Feeds filter the latest items locally. These contribute context. |
+
+A public contact is a deliberately published address, never a private login.
+Open **Settings** and expand the enabled source. **Set or replace** stores an
+input in the session. **Remove** erases it. Use **Use protected input** only
+with the verified [system credential boundary](#protected-runtime-input).
+The [reduced service](private-service.md) cannot make provider requests.
 
 ### Request and interpretation details
 
@@ -160,11 +176,10 @@ A profile-level `live_verified` flag remains false even for sampled operations.
 
 ## Choose a mode
 
-The default is local-only. **Search sources → Preview offline exercise**
-uses two fictional results and a simulated gap, with zero destinations.
-**Simulate discovery** has the larger set of fixed scenarios. Both use
-the real installation allowance. Practice and connected runs have separate
-mode values and cannot resume each other.
+The default is local-only. Only enable approved destinations. The separate
+maintainer interface (`serve --practice-ui` with a fresh data directory)
+uses authored records and consumes real installation allowance. It cannot
+start with provider connections. Production search excludes training records.
 
 For an independently authorized installation, the following startup allows
 one anonymous profile. Opening the application or its settings makes no
@@ -183,28 +198,25 @@ the larger **offline** parser inventory, including its original review
 conditions, estimates and fallback suggestions. A suggested fallback
 requires its own authorization. Nothing silently changes provider.
 
-1. Save a question with **Search locally**, even in an empty library.
-   In **Search sources**, enter only the public terms or identifier. Nothing
-   is copied automatically from the private question. A nonempty route
-   list replaces the form. Represent bilingual variants as separate
-   English and Turkish routes with reviewed public terms.
-2. Review exact destinations, permitted retention, credentials by name,
-   spacing and limits. A test uses one external request and stores no
-   results. It consumes both test and installation allowances. Test the
-   locator separately from a file. A graph test can check the count.
-3. Either confirm as owner or delegate this exact credential-free metadata
-   search **once**. Inspect every source and gap on the resulting snapshot.
-   Recheck permission before refresh. File requests cannot be delegated.
-   A missing archive, changed hash, unconfirmed edge, capped page or paused
-   source leaves an explicit gap.
+Use **Search options** to limit sources, type, dates, domain, language,
+pages, results or spending of the request allowance. Check coverage after
+every search. Unconfigured destinations remain outside the default scope.
+Automatic selection covers 16 topic profiles including the two Crossref
+modes. It chooses at most 12 routes. Requests are serialized. For an
+identifier it selects compatible resolution or citation operations. An
+explicit unsupported selection creates a gap. Related graph, notice,
+file and thread operations can use the lower-level [REST routes](#route-examples).
+A [working grant](integration.md#delegate-public-research) can authorize
+bounded public metadata requests ahead of time. Files require a separate
+owner decision.
 
 ## Configuration and limits
 
-- **Settings → Providers** allows lower installation ceilings and per-source
+- **Settings** allows lower installation ceilings and per-source
   pauses and spacing. Operator limits, provider rules, the installed
   profile and remaining capacity still bind every dispatch. No purchase,
   paid overflow or automatic credential fallback is supported.
-- **Connections and inputs** accepts only the contact or token specified
+- **Settings** accepts only the contact or token specified
   below, in a logged-in owner session. Save a replacement to rotate, or remove
   the input to disconnect. Operations use `POST /v1/owner/connection-input`
   with a new `operation` UUID, `provider` and either `value` or `remove:true`.

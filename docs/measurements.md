@@ -3,6 +3,30 @@
 These numbers describe generated data and the tested revision. They say
 nothing about live recall, service availability or costs incurred.
 
+## Standalone agent exercise
+
+macOS arm64 on 2026-12-15, `a5456f0`, Go 1.27.5 without race instrumentation.
+Run `python3 -B examples/engine.py` after `make build`. The foreground
+launcher used a new home and a free loopback port. The client imported
+three small text reports twice, searched, read one passage, exported,
+revoked access, stopped the process and repeated the export after restart.
+
+| Measurement | Observed |
+|---|---|
+| Service binary, separate from PDF support | 21,277,122 bytes |
+| Maximum resident set of a child across the two starts | 37,715,968 bytes |
+| Child user plus system CPU, cumulative after first and second stops | 0.060 s and 0.094 s |
+| Library file lengths while open, including transient files | 147,743 bytes |
+| Provider requests | 0 |
+
+The [bulk intake check](../scripts/intake.py) measured 1.596 s for 10,000
+records, 2.067 s of CPU across the exercise, high water 271,400,960 bytes
+and 101,130,240 bytes allocated. The two workloads differ. Neither includes
+a browser, network transfer or hosted memory measurement. A [restore
+rehearsal](../scripts/recovery.py) with a separately built `1862b71`
+predecessor took 0.107 s for verified rollback. Keep [monthly scenarios](#resource-cost-sensitivity)
+separate from native process observations.
+
 ## Shelf-10k-v1
 
 Revision `dd4161b`, 2026-12-13. The measurement host used macOS 26.0.1

@@ -1,5 +1,13 @@
 # Operating a single private instance
 
+For a personal installation follow the [loopback quickstart](../README.md#start-your-own-library).
+The launcher runs in the foreground on a free port with an independent data
+directory. For a supervised server use the authenticated entry point below.
+Keep the original installation stopped and its backup intact when switching
+a restored copy. An upgrade does not enable any source. Rebuild the PDF
+helper with the application for embedded metadata. No new database,
+container service, browser runtime or permanent worker is required.
+
 **Scope** — This guide covers the full image. A separate [private metadata profile](private-service.md) supports a smaller service with no reader or outbound dialer. No running service, deployment integration,
 automatic preview or public endpoint is required. The standard quickstart
 uses loopback. A network deployment needs separate decisions about privacy,
