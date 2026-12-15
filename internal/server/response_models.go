@@ -12,7 +12,7 @@ import (
 // A confirmation has a different response shape from a disclosure preview.
 // An owner never receives secret input in either response.
 func outputFor(op operation, code string) string {
-	if code == "202" && op.Name == "discover" {
+	if code == "202" && (op.Name == "discover" || op.Name == "research") {
 		return "job"
 	}
 	if code == "201" {

@@ -51,7 +51,7 @@ func (s *Server) capabilities(p *Principal) M {
 	for id, v := range p.inputs {
 		inputs[id] = v.expires.UTC().Format(time.RFC3339)
 	}
-	return M{"runtime_inputs": s.RuntimeInput != nil && p.Role == "owner", "sources": s.Connections.Capabilities(now), "inputs_until": inputs, "operational_scopes": operationalScopes, "payable_usd": 0, "discovery": p.allows("discovery:run"), "network": p.Role == "owner" && s.Connections.Enabled() || p.allowedPlan != ""}
+	return M{"runtime_inputs": s.RuntimeInput != nil && p.Role == "owner", "sources": s.Connections.Capabilities(now), "inputs_until": inputs, "operational_scopes": operationalScopes, "payable_usd": 0, "discovery": p.allows("discovery:run"), "network": !s.MetadataOnly && p.Role == "owner" && s.Connections.Enabled() || p.allowedPlan != "" || len(p.approved) > 0, "approved_searches": len(p.approved), "metadata_only": s.MetadataOnly}
 }
 
 // These actions issue or destroy secrets. Do not journal values or tokens.
@@ -115,7 +115,7 @@ func (s *Server) connectionInput(w http.ResponseWriter, p *Principal, b []byte) 
 	send(w, 200, s.capabilities(p))
 }
 
-var operationalScopes = []string{"records:read", "search:local", "passages:read", "import:write", "review:read", "export:create", "capacity:read", "monitor:read", "monitor:run", "discovery:run", "search:public"}
+var operationalScopes = []string{"research:public", "records:read", "search:local", "passages:read", "import:write", "review:read", "export:create", "capacity:read", "monitor:read", "monitor:run", "discovery:run", "search:public"}
 
 // An operational client is a short-lived delegate of this researcher in a
 // dedicated library. It never inherits provider credentials or owner controls.
@@ -125,6 +125,7 @@ func (s *Server) issueOperator(w http.ResponseWriter, owner *Principal, b []byte
 		Minutes                            int
 		Scopes                             []string
 		Plan                               *provider.Plan
+		Research                           []provider.Research
 	}
 	if library.Decode(b, &in) != nil || in.Library != owner.Library || in.Minutes < 1 || in.Minutes > 60 || len(s.sessions) >= 32 || !owner.consume(in.Operation) {
 		fail(w, 422, "invalid_grant_or_repeated_operation")
@@ -173,6 +174,10 @@ func (s *Server) issueOperator(w http.ResponseWriter, owner *Principal, b []byte
 		p.allowedPlan = approval.request
 		p.boundPolicy = approval.policy
 		owner.disclosure = disclosure{}
+	}
+	if !s.approveResearch(in.Research, &p, owner) {
+		fail(w, 403, "review_public_queries_and_limits")
+		return
 	}
 	tok := s.issue(p)
 	send(w, 201, M{"actor": p.Actor, "token": tok, "expires": p.Expiry, "role": p.Role, "scopes": p.Scopes, "library": p.Library})
@@ -254,8 +259,12 @@ func (s *Server) discover(p *Principal, b []byte) (int, M) {
 	if s.running != nil || s.stopping {
 		return 409, M{"error": M{"code": "discovery_busy"}}
 	}
+	return s.beginDiscovery(p, plan, q, labels, nil)
+}
+
+func (s *Server) beginDiscovery(p *Principal, plan provider.Plan, q library.Question, labels []string, sel *provider.Selection) (int, M) {
 	id := library.ID("job")
-	if _, err = s.Store.DB.Exec("insert into jobs values(?,'running','')", id); err != nil {
+	if _, err := s.Store.DB.Exec("insert into jobs values(?,'running','')", id); err != nil {
 		return errResult(err)
 	}
 	p.disclosure = disclosure{}
@@ -275,7 +284,7 @@ func (s *Server) discover(p *Principal, b []byte) (int, M) {
 		s.constrainCache()
 		ctx = s.cache.Attach(ctx, p.Actor, p.Library, "connected/1", plan.Base != "")
 	}
-	exec := provider.Execution{Store: s.Store, Ledger: s.Ledger, Actor: p.Actor, Connections: s.Connections, Inputs: inputs}
+	exec := provider.Execution{Research: sel, Automatic: sel != nil && p.Role != "owner", Store: s.Store, Ledger: s.Ledger, Actor: p.Actor, Connections: s.Connections, Inputs: inputs}
 	exec.Progress = func() { s.mu.Lock(); active.pages++; s.mu.Unlock() }
 	exec.Guard = func(save func() error) error {
 		s.mu.Lock()

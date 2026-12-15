@@ -4,6 +4,7 @@ package library
 import (
 	"database/sql"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -89,9 +90,11 @@ func phrases(s string) ([]string, error) {
 	return out, nil
 }
 
+var languageCode = regexp.MustCompile("^[a-z]{2,3}$")
+
 func (q Question) validateFilters() error {
 	f := q.restrictions()
-	if !one(f.Focus, "", "both", "research", "developments") || !one(f.Language, "", "en", "tr", "en-tr", "und") || !one(f.DateBasis, "", "source", "publication", "event", "first_seen") || !one(f.Undated, "", "review", "exclude", "only") || len(f.Kinds) > 24 || len(f.Source) > 80 || len(f.Author) > 256 || len(f.Subject) > 256 || strings.ContainsRune(f.Source+f.Author+f.Subject, 0) {
+	if !one(f.Focus, "", "both", "research", "developments") || f.Language != "" && f.Language != "en-tr" && !languageCode.MatchString(f.Language) || !one(f.DateBasis, "", "source", "publication", "event", "first_seen") || !one(f.Undated, "", "review", "exclude", "only") || len(f.Kinds) > 24 || len(f.Source) > 80 || len(f.Author) > 256 || len(f.Subject) > 256 || strings.ContainsRune(f.Source+f.Author+f.Subject, 0) {
 		return Invalid
 	}
 	for _, kind := range f.Kinds {
@@ -170,6 +173,12 @@ func compareDates(a, b string) int {
 	x, y := dateKey(a), dateKey(b)
 	n := min(len(x), len(y))
 	return strings.Compare(x[:n], y[:n])
+}
+
+// Include tests the exact same filters for local and remote candidates.
+func (q Question) Include(m Edition) bool { ok, _, _ := q.accepts(m); return ok }
+func (m Edition) Training() bool {
+	return m.Rights.Evidence == "synthetic fixture" || m.Source == "fixture" || strings.HasPrefix(m.Source, "practice_")
 }
 
 func (q Question) accepts(m Edition) (bool, string, string) {

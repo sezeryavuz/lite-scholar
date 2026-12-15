@@ -125,7 +125,7 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{provider.Research{}, Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
@@ -138,15 +138,16 @@ func models() M {
 		"revocation":  "actor=string", "sourceLimits": "provider=string disabled?=boolean rate?=number confirm?=string",
 		"limits": "limits=Limits reset?=boolean confirm?=string", "confirmation": "confirm?=string", "withdrawal": "edition=string confirm?=string",
 		"local":             "mode?=string revision?=integer plan?=string base?=string",
-		"job":               "job?=string state=string run?=string status_url?=string pages_processed?=integer",
+		"job":               "job?=string question?=string state=string run?=string status_url?=string pages_processed?=integer",
 		"sessionInput":      "operation=string provider=string value?=string remove?=boolean load?=boolean",
-		"capabilities":      "runtime_inputs=boolean sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
+		"researchResult":    "state=string run?=string question?=string total?=integer coverage_complete?=boolean sources?=Coverage[] confirm?=string expires?=string terms?=string providers?=string[] inputs?=string[] requests?=integer bytes?=integer seconds?=integer gaps?=Coverage[]? routes?=Query[] payable_usd?=integer",
+		"capabilities":      "metadata_only=boolean approved_searches=integer runtime_inputs=boolean sources=Capability[] inputs_until=map:string operational_scopes=string[] payable_usd=integer discovery=boolean network=boolean",
 		"watchList":         "enabled=boolean watches=Watch[]",
 		"watchApproval":     "request=WatchRequest confirm?=string",
 		"watchControl":      "action=string",
 		"watchState":        "id=string state=string",
 		"watchPreview":      "digest=string expires=string request=WatchRequest policy=string destinations=string[] retention=string[] forecast=Forecast[] remaining=Limits payable_usd=integer notice=string",
-		"delegation":        "operation=string library=string minutes=integer scopes=string[] watch?=string plan?=Plan confirm?=string",
+		"delegation":        "operation=string library=string minutes=integer scopes=string[] watch?=string plan?=Plan confirm?=string research?=Research[]",
 		"operationalClient": "token=string actor=string expires=string scopes=string[] role=string library=string",
 		"discovery":         "plan=Plan confirm?=string",
 		"disclosure":        "digest=string expires=string plan=Plan destinations=string[] session_inputs=string[] forecast=Forecast[] remaining=Limits deadline_seconds=integer payable_usd=integer notice=string",
@@ -179,6 +180,9 @@ func models() M {
 	responseModels(definitions)
 	describeClaim(definitions["claimRequest"].(M))
 	definitions["sessionInput"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true}
+	research := definitions["Research"].(M)
+	research["required"] = []string{"query"}
+	research["additionalProperties"] = false
 	plan := definitions["Plan"].(M)
 	plan["required"] = []string{"mode", "pages", "question"}
 	plan["properties"].(M)["mode"] = M{"type": "string", "enum": []string{"practice", "connected"}}
@@ -247,9 +251,12 @@ func describeOperation(op operation) M {
 	if op.Name == "brief" {
 		params = append(params, parameter("If-Match", "header", "string", false))
 	}
-	query := map[string]string{"brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit", "hits": "cursor lane limit", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
+		if key == "compact" {
+			kind = "boolean"
+		}
 		if key == "revision" || key == "limit" || key == "start" || key == "end" || key == "number" {
 			kind = "integer"
 		}

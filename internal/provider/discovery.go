@@ -260,6 +260,7 @@ func routeFor(id string) string {
 }
 
 type simulationState struct {
+	selection      *Selection
 	cloud          Record
 	expectedHash   string
 	pendingNotices map[string]map[string][]library.DepositChange
@@ -851,8 +852,20 @@ func (x *simulationState) rank(q library.Question, label string) (library.Run, e
 			if err != nil {
 				return x.run, err
 			}
+			if x.selection != nil && (!q.Include(m) || m.Training()) {
+				continue
+			}
+			if x.selection != nil && len(ids) >= 600 {
+				if len(x.run.Sources) == 0 || x.run.Sources[len(x.run.Sources)-1].Source != "ranking" {
+					x.run.Sources = append(x.run.Sources, library.Coverage{Source: "ranking", Status: "partial", Reason: "600 candidate limit"})
+				}
+				continue
+			}
 			ids = append(ids, h.Edition)
 			current := library.HitFor(m, label+h.Source, "", x.now())
+			if x.selection != nil {
+				linkIdentity(&current, m)
+			}
 			if family := x.hnFamilies[h.Edition]; family != "" {
 				current.Family = family
 			}
@@ -891,5 +904,8 @@ func (x *simulationState) rank(q library.Question, label string) (library.Run, e
 	}
 	x.run.Hits = library.FuseRanked(rows)
 	x.run.Recipe = library.CandidateRecipe
+	if x.selection != nil {
+		x.selection.Trim(&x.run)
+	}
 	return x.store.Freeze(q, x.run)
 }

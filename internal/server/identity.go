@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const apiVersion = "1.1.0"
+const apiVersion = "1.2.0"
 
 // A public verifier lets the service restart without receiving a signing
 // secret. Every signature is bound to the exact origin and a fresh challenge.

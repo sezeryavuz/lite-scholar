@@ -30,6 +30,7 @@ var assets embed.FS
 
 type M = map[string]any
 type Principal struct {
+	approved                             map[string]approvedResearch
 	watchPreview                         disclosure
 	watch                                string
 	abort                                context.CancelFunc
@@ -619,7 +620,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Store.Profile.Saved > 0 {
 		growth := int64((len(b)+len(file))*3 + 65536)
-		if path == "/v1/discoveries" || path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
+		if path == "/v1/research" || path == "/v1/discoveries" || path == "/v1/simulations" || path == "/v1/context" || path == "/v1/expansions" || strings.HasSuffix(path, "/step") {
 			growth += 32 * library.MiB
 		}
 		if strings.HasSuffix(path, "/runs") || strings.HasSuffix(path, "/attachments") {

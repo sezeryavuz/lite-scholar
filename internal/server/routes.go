@@ -168,6 +168,16 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request, p *Principal) {
 			// text even when the edition view itself is metadata-only.
 			run.Observations = nil
 		}
+		if q.Get("compact") == "true" {
+			run.Observations = nil
+			run.DiscoveryPlan = nil
+			run.Graph = nil
+			run.Context = nil
+			run.Windows = nil
+			for i, c := range run.Sources {
+				run.Sources[i] = library.Coverage{Source: c.Source, Operation: c.Operation, Status: c.Status, Reason: c.Reason, HTTP: c.HTTP, Observed: c.Observed, Skipped: c.Skipped, Attempts: c.Attempts}
+			}
+		}
 		if run.Status == "failed" && op == "hits" {
 			send(w, 503, run)
 			return
@@ -509,6 +519,9 @@ func (s *Server) post(r *http.Request, p *Principal, b, file []byte, first *firs
 	k, id, op := parts(r.URL.Path)
 	if k == "watches" {
 		return s.watchAction(p, id, op, b)
+	}
+	if k == "research" {
+		return s.research(p, b)
 	}
 	if k == "discoveries" {
 		return s.discover(p, b)

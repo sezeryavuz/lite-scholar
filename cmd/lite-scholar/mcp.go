@@ -129,4 +129,4 @@ func (c *apiClient) stdio(src io.Reader, dst io.Writer) int {
 	return 0
 }
 
-const bridgeVersion = "1.1.0"
+const bridgeVersion = "1.2.0"

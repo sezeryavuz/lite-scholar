@@ -18,6 +18,7 @@ const (
 )
 
 var operations = []operation{
+	{"POST", "/research", "research", "search:local and records:read", "Research", "researchResult", "200 202", "Search this library and eligible sources or resolve a supported identifier. Only an exact public grant or confirmed owner preview may send terms."},
 	{"GET", "/info", "identity", "public", "", "identity", "200", "Discover API version, health links and the current owner login method without credentials."},
 	{"GET", "/openapi.json", "contract", "public", "", "object", "200", "Read this interface without accessing a library."},
 	{"POST", "/session", "login", "bootstrap", "code", "session", "200", "Exchange one local code with the exact Origin header."},
