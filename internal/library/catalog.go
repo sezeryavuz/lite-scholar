@@ -41,34 +41,36 @@ func (r Rights) Allows(t time.Time) bool {
 }
 
 type Edition struct {
-	Announcement *PostDates      `json:"announcement,omitempty"`
-	AttachedTo   string          `json:"attached_to,omitempty"`
-	ID           string          `json:"id,omitempty"`
-	Work         string          `json:"work,omitempty"`
-	Study        string          `json:"study,omitempty"`
-	Version      string          `json:"version,omitempty"`
-	Title        string          `json:"title,omitempty"`
-	Abstract     string          `json:"abstract,omitempty"`
-	Kind         string          `json:"kind,omitempty"`
-	Language     string          `json:"language,omitempty"`
-	Date         string          `json:"date,omitempty"`
-	Basis        string          `json:"date_basis,omitempty"`
-	Link         string          `json:"link,omitempty"`
-	DOI          string          `json:"doi,omitempty"`
-	Source       string          `json:"source,omitempty"`
-	Native       string          `json:"native,omitempty"`
-	Status       string          `json:"status,omitempty"`
-	Checked      string          `json:"checked,omitempty"`
-	Retrieved    string          `json:"retrieved_at,omitempty"`
-	Supersedes   string          `json:"supersedes,omitempty"`
-	Note         string          `json:"note,omitempty"`
-	Rights       Rights          `json:"rights,omitempty"`
-	Hash         string          `json:"sha256,omitempty"`
-	Original     string          `json:"original,omitempty"`
-	Media        string          `json:"media,omitempty"`
-	Bytes        int             `json:"bytes,omitempty"`
-	Tool         string          `json:"tool,omitempty"`
-	CSL          json.RawMessage `json:"csl,omitempty"`
+	Origins      map[string]string `json:"origins,omitempty"`
+	Conflicts    []string          `json:"conflicts,omitempty"`
+	Announcement *PostDates        `json:"announcement,omitempty"`
+	AttachedTo   string            `json:"attached_to,omitempty"`
+	ID           string            `json:"id,omitempty"`
+	Work         string            `json:"work,omitempty"`
+	Study        string            `json:"study,omitempty"`
+	Version      string            `json:"version,omitempty"`
+	Title        string            `json:"title,omitempty"`
+	Abstract     string            `json:"abstract,omitempty"`
+	Kind         string            `json:"kind,omitempty"`
+	Language     string            `json:"language,omitempty"`
+	Date         string            `json:"date,omitempty"`
+	Basis        string            `json:"date_basis,omitempty"`
+	Link         string            `json:"link,omitempty"`
+	DOI          string            `json:"doi,omitempty"`
+	Source       string            `json:"source,omitempty"`
+	Native       string            `json:"native,omitempty"`
+	Status       string            `json:"status,omitempty"`
+	Checked      string            `json:"checked,omitempty"`
+	Retrieved    string            `json:"retrieved_at,omitempty"`
+	Supersedes   string            `json:"supersedes,omitempty"`
+	Note         string            `json:"note,omitempty"`
+	Rights       Rights            `json:"rights,omitempty"`
+	Hash         string            `json:"sha256,omitempty"`
+	Original     string            `json:"original,omitempty"`
+	Media        string            `json:"media,omitempty"`
+	Bytes        int               `json:"bytes,omitempty"`
+	Tool         string            `json:"tool,omitempty"`
+	CSL          json.RawMessage   `json:"csl,omitempty"`
 }
 
 func (m Edition) Lane() string {

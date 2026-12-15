@@ -115,7 +115,7 @@ func (s *Server) connectionInput(w http.ResponseWriter, p *Principal, b []byte) 
 	send(w, 200, s.capabilities(p))
 }
 
-var operationalScopes = []string{"research:public", "records:read", "search:local", "passages:read", "import:write", "review:read", "export:create", "capacity:read", "monitor:read", "monitor:run", "discovery:run", "search:public"}
+var operationalScopes = []string{"notes:write", "research:public", "records:read", "search:local", "passages:read", "import:write", "review:read", "export:create", "capacity:read", "monitor:read", "monitor:run", "discovery:run", "search:public"}
 
 // An operational client is a short-lived delegate of this researcher in a
 // dedicated library. It never inherits provider credentials or owner controls.

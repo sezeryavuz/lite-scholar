@@ -18,6 +18,12 @@ const (
 )
 
 var operations = []operation{
+	{"GET", "/library", "shelf", "records:read and search:local", "", "Shelf", "200", "Browse the current library by title, source or DOI."},
+	{"GET", "/editions/{id}/related", "related", "records:read and search:local", "", "Shelf", "200", "Compare matching files, versions and possible duplicates. No automatic identity decision."},
+	{"POST", "/editions/{id}/metadata", "describeEdition", "owner", "Description", "imported", "201", "Make a new local edition with manually corrected metadata and the existing permission."},
+	{"GET", "/activity", "activity", "records:read and search:local", "", "job[]", "200", "Read the latest 50 operations in this working library."},
+	{"POST", "/collections", "collect", "records:read and search:local", "Collection", "saved", "201", "Save an ordered selection of visible editions as a new collection revision."},
+	{"POST", "/notes", "researchNote", "notes:write and records:read and search:local", "note", "revision", "201", "Record an unresolved interpretation. Grants no review, quotation or approval power."},
 	{"POST", "/research", "research", "search:local and records:read", "Research", "researchResult", "200 202", "Search this library and eligible sources or resolve a supported identifier. Only an exact public grant or confirmed owner preview may send terms."},
 	{"GET", "/info", "identity", "public", "", "identity", "200", "Discover API version, health links and the current owner login method without credentials."},
 	{"GET", "/openapi.json", "contract", "public", "", "object", "200", "Read this interface without accessing a library."},

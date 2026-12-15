@@ -567,6 +567,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// after a concurrent request has finished and before returning
 		// cached locations or coordinates. No write is dispatched twice.
 		if k, id, action := parts(path); k == "editions" && status >= 200 && status < 300 {
+			if action == "metadata" {
+				if saved, ok := v["edition"].(string); ok {
+					if _, err := s.Store.Edition(saved); err != nil {
+						failure(w, err)
+						return
+					}
+				}
+			}
 			if action == "locate" {
 				if _, err := s.Store.Read(id, false); err != nil {
 					failure(w, err)

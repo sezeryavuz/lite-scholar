@@ -42,9 +42,10 @@ type Page struct {
 	Pixels   []byte  `json:"-"`
 }
 type Document struct {
-	Pages   []Page
-	Text    []byte
-	Quality string
+	Metadata map[string]string `json:"-"`
+	Pages    []Page
+	Text     []byte
+	Quality  string
 }
 
 func Binary() string { exe, _ := os.Executable(); return filepath.Join(filepath.Dir(exe), "lite-pdf") }
@@ -124,7 +125,8 @@ func Read(parent context.Context, helper string, data []byte, page int) (Documen
 func decode(b []byte, selected int) (Document, error) {
 	var d Document
 	d.Quality = "mapped"
-	if !bytes.HasPrefix(b, []byte("LSP3")) {
+	metadata := bytes.HasPrefix(b, []byte("LSP4"))
+	if !metadata && !bytes.HasPrefix(b, []byte("LSP3")) {
 		return d, invalid
 	}
 	b = b[4:]
@@ -139,6 +141,21 @@ func decode(b []byte, selected int) (Document, error) {
 	count := number()
 	if count < 1 || count > 200 || selected > count {
 		return d, invalid
+	}
+	if metadata {
+		d.Metadata = map[string]string{}
+		for _, key := range []string{"title", "authors", "keyword"} {
+			n := number()
+			if n < 0 || n > 2048 || n%2 != 0 || n > len(b) {
+				return d, invalid
+			}
+			data := make([]uint16, n/2)
+			for j := range data {
+				data[j] = binary.LittleEndian.Uint16(b[2*j:])
+			}
+			d.Metadata[key] = strings.TrimRight(string(utf16.Decode(data)), "\x00")
+			b = b[n:]
+		}
 	}
 	for i := 1; i <= count; i++ {
 		if selected != 0 && selected != i {

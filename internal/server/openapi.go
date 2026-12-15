@@ -125,10 +125,11 @@ func describe(t reflect.Type, models M) M {
 }
 func models() M {
 	definitions := M{}
-	for _, model := range []any{provider.Research{}, Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
+	for _, model := range []any{Shelf{}, Collection{}, library.Description{}, provider.Research{}, Watch{}, WatchRequest{}, claimRequest{}, linkRequest{}, library.AttachmentPage{}, library.Inspection{}, library.Brief{}, library.Findings{}, library.ReviewState{}, library.Run{}, provider.Plan{}, provider.Capability{}, library.Question{}, library.Event{}, library.Passage{}, library.Change{}, library.Edition{}, library.Bundle{}, library.Alert{}, library.Subscription{}, policy.Limits{}, provider.SourceOptions{}, provider.Scenario{}, provider.ThreadRequest{}, provider.Expansion{}, provider.ScheduleRequest{}} {
 		describe(reflect.TypeOf(model), definitions)
 	}
 	for name, params := range map[string]string{
+		"note":        "run=string edition?=string claim=string reason=string",
 		"identity":    "service=string version=string metadata_only?=boolean contract=string health=string ready=string authentication=string credentials=string payable_usd=integer challenge?=string expires?=string origin?=string",
 		"problem":     "type=string title=string status=integer instance=string request_id?=string error=errorDetail",
 		"session":     "library=string csrf?=string announcements?=boolean briefs?=boolean role?=string revision?=integer audience?=string scopes?=string[]?",
@@ -158,7 +159,7 @@ func models() M {
 		"context": "request=ThreadRequest confirm?=string", "expansion": "request=Expansion confirm?=string",
 		"subscription": "request=ScheduleRequest confirm?=string", "step": "at?=string outages?=string[]",
 		"revision": "id=string revision=integer", "saved": "question=string run=string status?=string", "questionID": "question=string revision=integer",
-		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[]", "imported": "edition=string count=integer",
+		"metadata": "edition=Edition warning=string identifier_warning?=string authors?=string[] subjects?=string[] bibliography?=map:string", "imported": "edition=string count=integer",
 		"integrity": "sha256=string original_sha256?=string checked=boolean", "digest": "digest=string",
 		"streamPreview": "digest=string hashes=map:string omissions=string[]? request=Export saved=boolean",
 		"exportChoice":  "run=string audience=string revision=integer format?=string",
@@ -180,6 +181,7 @@ func models() M {
 	responseModels(definitions)
 	describeClaim(definitions["claimRequest"].(M))
 	definitions["sessionInput"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true}
+	definitions["Collection"].(M)["required"] = []string{"name", "editions"}
 	research := definitions["Research"].(M)
 	research["required"] = []string{"query"}
 	research["additionalProperties"] = false
@@ -190,7 +192,7 @@ func models() M {
 	definitions["binding"].(M)["properties"].(M)["value"] = M{"type": "string", "writeOnly": true, "description": "Session-only synthetic input beginning with fixture-. Real credentials prohibited."}
 	definitions["upload"].(M)["properties"] = M{
 		"file":     M{"type": "string", "format": "binary", "description": "Local bytes, never a path or URL."},
-		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (text, csl, pdf, bibtex or ris), title, version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
+		"metadata": M{"type": "string", "description": "UTF-8 JSON with format (auto, text, csl, pdf, bibtex or ris), optional title, description (Description), version, language, identifier and rights. An attachment also needs parent and its own explicit rights."},
 	}
 	// JSON Schema oneOf requires exactly one matching shape. A preview
 	// has no payload and a confirmed bundle always has a manifest.
@@ -251,7 +253,7 @@ func describeOperation(op operation) M {
 	if op.Name == "brief" {
 		params = append(params, parameter("If-Match", "header", "string", false))
 	}
-	query := map[string]string{"brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
+	query := map[string]string{"shelf": "text cursor lane limit", "related": "text cursor lane limit", "brief": "revision", "streamBundle": "revision audience", "streamPreview": "revision audience", "attachments": "cursor", "snapshot": "cursor lane limit compact", "hits": "cursor lane limit compact", "compare": "base", "alertHistory": "cursor limit", "passage": "section start end", "findings": "revision", "pageImage": "number"}[op.Name]
 	for _, key := range strings.Fields(query) {
 		kind := "string"
 		if key == "compact" {
