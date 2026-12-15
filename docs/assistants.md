@@ -15,9 +15,17 @@ future records. Keep the client ID. Choose the shortest duration, at most
 
 | Launch profile | Tools and server requirements |
 |---|---|
-| `read` (default) | `profile`, `results`, `coverage`, `edition` and permitted `passage` for a pinned snapshot. Extra tools require working scopes. `sources` and `history` describe a working library. `usage` needs capacity read. `findings` and `export` require additional [scopes](integration.md#pick-the-smallest-grant). |
-| `research` | Adds `question` and `search` for private local work. Select the required records and local search pair. |
-| `discovery` | Adds `discovery`, `cancel` and `run_watch`. Practice needs discovery permission. Connected execution needs a separately reviewed exact plan or a [specific watch](watches.md). |
+| `read` (default, 12 listed) | `profile`, `results`, `coverage`, `edition` and permitted `passage` for a pinned snapshot. Extra tools require working scopes. `sources` and `history` describe a working library. `usage` needs capacity read. `findings` and `export` require additional [scopes](integration.md#pick-the-smallest-grant). |
+| `research` (14 listed) | Adds `question` and `search` for private local work. Select the required records and local search pair. |
+| `discovery` (17 listed) | Adds `discovery`, `cancel` and `run_watch`. Practice needs discovery permission. Connected execution needs a separately reviewed exact plan or a [specific watch](watches.md). |
+
+The [stdio check](../scripts/bridge.py) compares each initialized MCP
+`tools/list` response with `client --profile PROFILE tools`. Counts include
+`job` and `schedules`. All three lists contain `usage`, but a working grant
+limited to `records:read` and `search:local` receives HTTP 403 for it.
+Both `discovery` and `run_watch` carry `openWorldHint: true`. A due connected
+watch can send previously authorized terms immediately, without a new
+interactive preview. Reading the schedule makes no provider request.
 
 A launch profile restricts the available commands. The server checks the
 grant on every operation. A snapshot reader cannot switch libraries, launch

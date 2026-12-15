@@ -1,6 +1,7 @@
 """SPDX-License-Identifier: Apache-2.0
 Independent stdio protocol client. No assistant, account or provider required.
 """
+from contextlib import contextmanager
 import base64
 import hashlib
 import json
@@ -34,12 +35,9 @@ def key():
     return secrets.token_hex(12)
 
 
-def test(owner):
-    app, actor = delegate(owner, ["records:read", "search:local", "discovery:run", "passages:read",
-                                  "export:create", "review:read", "import:write", "capacity:read"])
-    first = add_text(app, "plot A", "Shade reduced noon canopy temperature by 2 C in plot A.")
-    add_text(app, "plot B", "Shade did not reduce noon canopy temperature.")
-    with launch(app, "mcp", "--profile", "discovery") as proc:
+@contextmanager
+def session(app, profile):
+    with launch(app, "mcp", "--profile", profile) as proc:
         def rpc(method, params, notification=False, error=None):
             msg = dict(jsonrpc="2.0", method=method, params=params)
             if not notification:
@@ -67,6 +65,37 @@ def test(owner):
                                        clientInfo=dict(name="protocol-harness", version="1")))
         assert hello["protocolVersion"] == "2025-11-25"
         rpc("notifications/initialized", {}, True)
+        yield rpc, call
+        proc.stdin.close()
+        assert proc.wait(timeout=5) == 0
+
+
+def inventories(owner):
+    app, actor = delegate(owner, ["records:read", "search:local"])
+    previous = set()
+    for profile, count in [("read", 12), ("research", 14), ("discovery", 17)]:
+        with session(app, profile) as (rpc, call):
+            catalog = rpc("tools/list", {})
+            cli = sp.check_output([binary, "client", "--profile", profile, "tools"])
+            assert json.loads(cli) == catalog
+            names = {tool["name"] for tool in catalog["tools"]}
+            assert previous < names and len(names) == len(catalog["tools"]) == count
+            previous = names
+            external = {t["name"] for t in catalog["tools"] if t["annotations"]["openWorldHint"]}
+            assert external == ({"discovery", "run_watch"} if profile == "discovery" else set())
+            assert call("profile")["library"] == app.call("/v1/session")["library"]
+            assert call("usage", True)["status"] == 403
+            print(profile, count, "listed via MCP and CLI, capacity denied")
+    owner.call("/v1/owner/revoke-client", {"actor": actor})
+    app.call("/v1/session", want=401)
+
+
+def test(owner):
+    app, actor = delegate(owner, ["records:read", "search:local", "discovery:run", "passages:read",
+                                  "export:create", "review:read", "import:write", "capacity:read"])
+    first = add_text(app, "plot A", "Shade reduced noon canopy temperature by 2 C in plot A.")
+    add_text(app, "plot B", "Shade did not reduce noon canopy temperature.")
+    with session(app, "discovery") as (rpc, call):
         tools = {t["name"] for t in rpc("tools/list", {})["tools"]}
         assert "discovery" in tools and "admin" not in tools
         assert call("fetch", True, url="https://example.invalid")["status"] == 0
@@ -106,8 +135,6 @@ def test(owner):
             assert cli.returncode == 0 and json.loads(data)["data"]["hits"] == first_page["hits"]
         owner.call("/v1/owner/revoke-client", {"actor": actor})
         assert call("profile", True)["status"] == 401
-        proc.stdin.close()
-        assert proc.wait(timeout=5) == 0
     print("Verified stdio negotiation, scopes, CLI/REST equality, paging, replay, partial coverage and revocation")
 
 
@@ -115,4 +142,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="lite-bridge-") as tmp:
         keys = sp.run([binary, "owner-new"], capture_output=True, check=True)
         with disposable(binary, Path(tmp) / "data", keys.stdout, keys.stderr.decode().split()[-1]) as owner:
+            inventories(owner)
             test(owner)
