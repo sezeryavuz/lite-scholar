@@ -145,7 +145,7 @@ func TestStructuredResponses(t *testing.T) {
 		{"capabilities", "capabilities"}, {"usage", "usage"}, {"questions", "searches"}, {"question", "searches/q1"}, {"listRuns", "searches/q1/runs"},
 		{"subscriptions", "subscriptions"}, {"alerts", "alerts"}, {"alertHistory", "alerts/stream"},
 		{"snapshot", "runs/s1"}, {"hits", "runs/s1/hits?limit=1"}, {"compare", "runs/s1/diff?base=s0"}, {"events", "runs/s1/reviews"},
-		{"integrity", "editions/e2/integrity"}, {"passage", "editions/e2/passages?section=Results"},
+		{"readingPage", "editions/e2/reading?number=1"}, {"integrity", "editions/e2/integrity"}, {"passage", "editions/e2/passages?section=Results"},
 		{"streamPreview", fmt.Sprintf("runs/s1/stream-preview?revision=%d&audience=local", s.Store.Revision())},
 		{"session", "session"}, {"collection", "collections"}, {"capacity", "capacity"}, {"catalog", "providers"},
 		{"arrivals", "owner/discovery"}, {"settings", "owner/providers"}, {"panel", "runs/s1/screening"},

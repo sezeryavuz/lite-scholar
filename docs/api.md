@@ -614,6 +614,20 @@ server recomputes the map, rejects alterations and verifies it on local
 replay. Redacted handoffs omit this aid. No map changes the search index,
 saved question, rank, source bytes or quotation digest.
 
+## Read without creating a search
+
+The owner session can request `GET /v1/editions/{id}/reading?number=1`.
+The response identifies the edition and its text SHA-256, one-based `number`,
+total `count`, `text` and original UTF-8 byte bounds `[start,end)`. For a PDF,
+`physical` is true. The same number selects the isolated PNG rendition at
+`GET /v1/editions/{id}/page?number=1`. A text layer over 64 KiB is shortened
+with `truncated` set. For other documents these are consecutive reading
+sections up to 4096 bytes. Section numbers have no printed-page meaning.
+
+Each request checks display permission and stored bytes. Invalid numbers
+return 422. Clients and shared snapshots cannot use this reading endpoint.
+Keep using the scoped passage interface for quotes and verification.
+
 ## Draw a PDF selection
 
 Use `locator.boxes` when provided. Each normalized display rectangle is
